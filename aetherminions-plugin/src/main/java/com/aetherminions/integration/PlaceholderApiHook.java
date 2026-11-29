@@ -135,6 +135,14 @@ public final class PlaceholderApiHook extends PlaceholderExpansion {
             case "hunger" -> String.valueOf(snap.hunger());
             case "max_hunger" -> String.valueOf(snap.maxHunger());
             case "stats" -> String.valueOf(snap.stats());
+            case "recent_sales" -> {
+                var a = runtime.actor(snap.id());
+                yield a != null ? com.aetherminions.util.NumberFormatUtil.formatCompact(a.recentSalesRevenue()) : "0";
+            }
+            case "recent_items" -> {
+                var a = runtime.actor(snap.id());
+                yield a != null ? String.valueOf(a.recentSalesItems()) : "0";
+            }
             case "exp" -> String.valueOf(snap.exp());
             case "items" -> String.valueOf(snap.totalStoredItems());
             case "max_items" -> String.valueOf(snap.maxStorageItems());

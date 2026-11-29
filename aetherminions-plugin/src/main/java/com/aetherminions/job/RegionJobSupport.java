@@ -112,6 +112,24 @@ public final class RegionJobSupport {
         return true;
     }
 
+    /** Resolves the effective Bukkit tool for a job: custom player tool if enabled & present, else level default hand tool. */
+    public static ItemStack resolveEffectiveTool(
+        MinionSnapshot snapshot,
+        JobSpec.JobLevelSpec level,
+        JobServices services
+    ) {
+        if (services.config().main().gameplay().tools().enabled() && snapshot.hasCustomTool()) {
+            ItemStack custom = ToolSupport.deserializeTool(snapshot.customToolBytes());
+            if (custom != null && !custom.getType().isAir()) {
+                return custom;
+            }
+        }
+        var itemFactory = services.itemFactory();
+        return itemFactory != null
+            ? itemFactory.buildBukkit(level.handTool(), snapshot.ownerId(), snapshot.ownerName())
+            : new ItemStack(Material.AIR);
+    }
+
     public static boolean isSupportedChestBlock(@Nullable Block block) {
         if (block == null) {
             return false;

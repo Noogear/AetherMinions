@@ -101,6 +101,9 @@ public final class MinionRuntime implements JobServices {
     private final ConcurrentHashMap<UUID, MinionActor> actorsById = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<UUID, Set<UUID>> actorIdsByOwner = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, Set<UUID>> actorIdsByWorld = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<ChunkKey, Set<UUID>> actorIdsByChunk = new ConcurrentHashMap<>();
+    private final SellNotifierService sellNotifier;
+    private final com.aetherminions.integration.RegionQuotaBridge regionQuotaBridge = new com.aetherminions.integration.RegionQuotaBridge();
     private final ConcurrentHashMap<BlockPos, UUID> actorIdByPos = new ConcurrentHashMap<>();
     private final Set<UUID> dirtyActorIds = ConcurrentHashMap.newKeySet();
     private final ConcurrentLinkedQueue<MinionLogEntry> pendingLogs = new ConcurrentLinkedQueue<>();
@@ -153,6 +156,7 @@ public final class MinionRuntime implements JobServices {
         this.luckPermsBridge = new LuckPermsBridge(plugin, plugin.getLogger(), this.limitService::invalidate);
         this.limitService.attachLuckPerms(this.luckPermsBridge);
         this.jobRegistry = new JobRegistry();
+        this.sellNotifier = new SellNotifierService(plugin, config);
 
         this.shardGroup = new WorkerShardGroup(
             main.performance().workerThreads(),
@@ -177,6 +181,7 @@ public final class MinionRuntime implements JobServices {
             this.interactionListenerHandle = PacketEvents.getAPI().getEventManager().registerListener(interactionRouter);
         }
         shardGroup.startAll();
+        sellNotifier.start();
 
         WorkerShard primary = shardGroup.primaryShard();
         schedulePeriodicFlush(primary);
@@ -240,6 +245,7 @@ public final class MinionRuntime implements JobServices {
         if (!running.compareAndSet(true, false)) {
             return;
         }
+        sellNotifier.stop();
         try {
             // Capture every actor state synchronously before stopping shards so nothing is lost.
             List<MinionStorage.StoredMinion> finalSnapshots = new ArrayList<>(actorsById.size());
@@ -382,6 +388,10 @@ public final class MinionRuntime implements JobServices {
         if (worldSet != null) {
             worldSet.remove(minionId);
         }
+        Set<UUID> chunkSet = actorIdsByChunk.get(ChunkKey.of(snap.position()));
+        if (chunkSet != null) {
+            chunkSet.remove(minionId);
+        }
         dirtyActorIds.remove(minionId);
 
         actor.shard().unregisterTickable(minionId, actor.shard()::decrementAssignedLoad);
@@ -412,6 +422,7 @@ public final class MinionRuntime implements JobServices {
         spatialIndex.setViewDistances(main.performance().entityViewRadius(), main.performance().hologramViewRadius());
         interactionRouter.setDebounceMs(main.performance().interactionDebounceMs());
         limitService.invalidateAll();
+        sellNotifier.start();
         skinService.clearAll();
         for (Player p : Bukkit.getOnlinePlayers()) {
             skinService.cachePlayerTextures(p);
@@ -518,6 +529,10 @@ public final class MinionRuntime implements JobServices {
         actorIdByPos.put(stored.position(), stored.id());
         actorIdsByOwner.computeIfAbsent(stored.ownerId(), ignored -> ConcurrentHashMap.newKeySet()).add(stored.id());
         actorIdsByWorld.computeIfAbsent(stored.position().world().toLowerCase(Locale.ROOT), ignored -> ConcurrentHashMap.newKeySet()).add(stored.id());
+        actorIdsByChunk.computeIfAbsent(ChunkKey.of(stored.position()), ignored -> ConcurrentHashMap.newKeySet()).add(stored.id());
+        if (!loadedChunks.isLoaded(stored.position())) {
+            actor.setDormant(true);
+        }
 
         interactionRouter.registerAll(stored.id(), sceneNode.clickableEntityIds());
         spatialIndex.registerNode(sceneNode, shard);
@@ -653,6 +668,114 @@ public final class MinionRuntime implements JobServices {
     @Override
     public ProtectionService protection() {
         return protectionService;
+    }
+
+    @Override
+    public SellNotifierService sellNotifier() {
+        return sellNotifier;
+    }
+
+    public int countChunkMinions(ChunkKey chunkKey) {
+        Set<UUID> ids = actorIdsByChunk.get(chunkKey);
+        return ids == null ? 0 : ids.size();
+    }
+
+    public Collection<MinionActor> chunkMinions(ChunkKey chunkKey) {
+        Set<UUID> ids = actorIdsByChunk.get(chunkKey);
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        List<MinionActor> list = new ArrayList<>(ids.size());
+        for (UUID id : ids) {
+            MinionActor a = actorsById.get(id);
+            if (a != null) {
+                list.add(a);
+            }
+        }
+        return list;
+    }
+
+    public com.aetherminions.integration.RegionQuotaBridge regionQuotaBridge() {
+        return regionQuotaBridge;
+    }
+
+    public int countRegionMinions(com.aetherminions.api.port.RegionQuotaProvider.RegionIdentity targetRegion, String worldName) {
+        if (targetRegion == null || worldName == null) {
+            return 0;
+        }
+        String targetKey = targetRegion.compositeKey();
+        int count = 0;
+        for (MinionActor actor : worldMinions(worldName)) {
+            org.bukkit.Location loc = actor.snapshot().position().toCenterLocation();
+            if (loc == null) continue;
+            var resolved = regionQuotaBridge.resolveRegion(loc);
+            if (resolved != null && targetKey.equals(resolved.compositeKey())) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    public void onChunkLoaded(String worldName, int chunkX, int chunkZ) {
+        ChunkKey key = new ChunkKey(worldName, chunkX, chunkZ);
+        boolean catchup = config.main().gameplay().offlineCatchup().enabled();
+        long now = System.currentTimeMillis();
+        for (MinionActor actor : chunkMinions(key)) {
+            actor.shard().execute(() -> {
+                actor.setDormant(false);
+                if (catchup) {
+                    OfflineCatchupService.runForActor(actor, config, now);
+                }
+            });
+        }
+    }
+
+    public void triggerOfflineCatchupForOwner(Player player) {
+        if (!config.main().gameplay().offlineCatchup().enabled()) {
+            return;
+        }
+        Set<UUID> owned = actorIdsByOwner.get(player.getUniqueId());
+        if (owned == null || owned.isEmpty()) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        java.util.concurrent.atomic.AtomicInteger totalItems = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.atomic.AtomicInteger activeCount = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.atomic.AtomicInteger pending = new java.util.concurrent.atomic.AtomicInteger(owned.size());
+        for (UUID id : owned) {
+            MinionActor actor = actorsById.get(id);
+            if (actor == null) {
+                pending.decrementAndGet();
+                continue;
+            }
+            actor.shard().execute(() -> {
+                int produced = OfflineCatchupService.runForActor(actor, config, now);
+                if (produced > 0) {
+                    totalItems.addAndGet(produced);
+                    activeCount.incrementAndGet();
+                }
+                if (pending.decrementAndGet() == 0 && totalItems.get() > 0
+                    && config.main().gameplay().offlineCatchup().notifyOwner()) {
+                    player.getScheduler().run(plugin, t -> {
+                        if (player.isOnline()) {
+                            config.messages().send(
+                                player,
+                                "offline-catchup-summary",
+                                MessageService.unparsed("minions", String.valueOf(activeCount.get())),
+                                MessageService.unparsed("items", String.valueOf(totalItems.get()))
+                            );
+                        }
+                    }, null);
+                }
+            });
+        }
+    }
+
+    public void onChunkUnloaded(String worldName, int chunkX, int chunkZ) {
+        ChunkKey key = new ChunkKey(worldName, chunkX, chunkZ);
+        for (MinionActor actor : chunkMinions(key)) {
+            actor.shard().execute(() -> actor.setDormant(true));
+        }
     }
 
     @Override

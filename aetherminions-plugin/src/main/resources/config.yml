@@ -48,6 +48,26 @@ gameplay:
   number-format: "#,##0.00"
   allow-leader-break-other-minions: true
   sync-protection-check-on-work: true
+  compact-number-format: true
+  sales-summary-interval-ticks: 12000
+  sales-window-seconds: 600
+  max-collector-pickup-delay: 32767
+  # 玩家自带附魔工具槽与可选耐久消耗配置
+  tools:
+    enabled: true
+    require-player-tool: false
+    consume-durability: false
+    respect-unbreaking: true
+    prevent-break: true
+    allow-mending: true
+    efficiency-speed-bonus-per-level: 0.06
+  # 离线收益补算（不强载区块，上线或区块加载时按饱食/存储/耐久上限折算）
+  offline-catchup:
+    enabled: false
+    max-hours: 24
+    efficiency-multiplier: 0.5
+    consume-hunger: true
+    notify-owner: true
   # 进阶行为策略配置
   advanced:
     # 内部存储满仓时策略: PAUSE(暂停等待) / DROP(溢出掉落脚下) / DISCARD(抛弃)
@@ -130,6 +150,8 @@ world-filter:
 # 放置数量上限与权限组配置
 place-limits:
   per-job-type-limit: false
+  max-per-region: 0
+  max-per-chunk: 0
   groups:
     - permission: "aetherminions.limit.default"
       limit: 3

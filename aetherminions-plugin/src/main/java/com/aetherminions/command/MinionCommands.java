@@ -155,6 +155,22 @@ public final class MinionCommands {
                         if (p != null) menuEngine.openLogsMenu(p, true);
                         return Command.SINGLE_SUCCESS;
                     }))
+                .then(Commands.literal("giveupgrade")
+                    .requires(src -> src.getSender().hasPermission("aetherminions.admin.give"))
+                    .then(Commands.argument("target", ArgumentTypes.player())
+                        .then(Commands.argument("module", StringArgumentType.word())
+                            .suggests((ctx, builder) -> {
+                                com.aetherminions.job.UpgradeModuleService.allModules().keySet().forEach(builder::suggest);
+                                return builder.buildFuture();
+                            })
+                            .executes(ctx -> executeGiveUpgrade(ctx.getSource().getSender(),
+                                ctx.getArgument("target", PlayerSelectorArgumentResolver.class).resolve(ctx.getSource()),
+                                StringArgumentType.getString(ctx, "module"), 1))
+                            .then(Commands.argument("amount", IntegerArgumentType.integer(1, 64))
+                                .executes(ctx -> executeGiveUpgrade(ctx.getSource().getSender(),
+                                    ctx.getArgument("target", PlayerSelectorArgumentResolver.class).resolve(ctx.getSource()),
+                                    StringArgumentType.getString(ctx, "module"),
+                                    IntegerArgumentType.getInteger(ctx, "amount")))))))
                 .then(Commands.literal("reload")
                     .requires(src -> src.getSender().hasPermission("aetherminions.admin.reload"))
                     .executes(ctx -> {
@@ -275,5 +291,24 @@ public final class MinionCommands {
         }
         runtime.config().messages().send(sender, "player-only");
         return null;
+    }
+
+    private int executeGiveUpgrade(CommandSender sender, List<Player> targets, String moduleId, int amount) {
+        ItemStack stack = com.aetherminions.job.UpgradeModuleService.buildModuleItem(moduleId, amount);
+        if (stack == null) {
+            sender.sendMessage("Unknown upgrade module: " + moduleId);
+            return 0;
+        }
+        for (Player target : targets) {
+            target.getScheduler().run(plugin, t ->
+                {
+                    var rem = target.getInventory().addItem(stack.clone());
+                    for (ItemStack left : rem.values()) {
+                        target.getWorld().dropItemNaturally(target.getLocation(), left);
+                    }
+                }, null);
+        }
+        sender.sendMessage("Gave " + amount + "x " + moduleId + " to " + targets.size() + " player(s).");
+        return Command.SINGLE_SUCCESS;
     }
 }

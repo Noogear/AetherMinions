@@ -5,6 +5,7 @@ import com.aetherminions.api.model.MinionFacing;
 import com.aetherminions.api.model.MinionLogEntry;
 import com.aetherminions.api.model.MinionSettings;
 import com.aetherminions.api.model.MinionStorageEntry;
+import com.aetherminions.api.model.MinionUpgradeEntry;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
@@ -34,8 +35,34 @@ public interface MinionStorage {
         @Nullable BlockPos linkedChest,
         MinionSettings settings,
         Set<UUID> trustedPlayers,
-        List<MinionStorageEntry> storage
+        List<MinionStorageEntry> storage,
+        @Nullable byte[] customToolBytes,
+        long lastWorkAt,
+        List<MinionUpgradeEntry> upgrades
     ) {
+        public StoredMinion(
+            UUID id,
+            UUID ownerId,
+            String ownerName,
+            String jobId,
+            String customName,
+            BlockPos position,
+            MinionFacing facing,
+            int level,
+            long stats,
+            int exp,
+            int hunger,
+            @Nullable String skinId,
+            @Nullable BlockPos linkedChest,
+            MinionSettings settings,
+            Set<UUID> trustedPlayers,
+            List<MinionStorageEntry> storage
+        ) {
+            this(
+                id, ownerId, ownerName, jobId, customName, position, facing, level, stats, exp, hunger,
+                skinId, linkedChest, settings, trustedPlayers, storage, null, 0L, List.of()
+            );
+        }
     }
 
     CompletableFuture<Void> init();

@@ -59,6 +59,22 @@ public final class LimitService {
         return best;
     }
 
+    public int maxPerRegion(Player player) {
+        if (hasPermission(player, "aetherminions.bypass.limit")) {
+            return Integer.MAX_VALUE;
+        }
+        int max = config.main().placeLimits().maxPerRegion();
+        return max <= 0 ? Integer.MAX_VALUE : max;
+    }
+
+    public int maxPerChunk(Player player) {
+        if (hasPermission(player, "aetherminions.bypass.limit")) {
+            return Integer.MAX_VALUE;
+        }
+        int max = config.main().placeLimits().maxPerChunk();
+        return max <= 0 ? Integer.MAX_VALUE : max;
+    }
+
     public void invalidate(@Nullable UUID playerId) {
         if (playerId != null) {
             cache.remove(playerId);

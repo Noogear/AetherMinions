@@ -55,7 +55,13 @@ public final class FisherJob implements JobStrategy {
         JobSpec.JobExtras extras = job.extras();
         int luckLevel = 0;
         int lureLevel = 0;
-        if (extras.fisherScaleWithTool() && level.handTool() != null) {
+        if (services.config().main().gameplay().tools().enabled() && snapshot.hasCustomTool()) {
+            ItemStack customRod = ToolSupport.deserializeTool(snapshot.customToolBytes());
+            if (customRod != null) {
+                luckLevel = ToolSupport.luckOfTheSeaLevel(customRod);
+                lureLevel = customRod.getEnchantmentLevel(org.bukkit.enchantments.Enchantment.LURE);
+            }
+        } else if (extras.fisherScaleWithTool() && level.handTool() != null) {
             var enchants = level.handTool().enchantments();
             luckLevel = enchants.getOrDefault(org.bukkit.NamespacedKey.minecraft("luck_of_the_sea"), 0);
             lureLevel = enchants.getOrDefault(org.bukkit.NamespacedKey.minecraft("lure"), 0);

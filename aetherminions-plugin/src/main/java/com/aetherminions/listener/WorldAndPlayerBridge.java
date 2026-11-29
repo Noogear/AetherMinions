@@ -51,11 +51,13 @@ public final class WorldAndPlayerBridge implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onChunkLoad(ChunkLoadEvent event) {
         runtime.loadedChunks().markLoaded(event.getWorld().getName(), event.getChunk().getX(), event.getChunk().getZ());
+        runtime.onChunkLoaded(event.getWorld().getName(), event.getChunk().getX(), event.getChunk().getZ());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onChunkUnload(ChunkUnloadEvent event) {
         runtime.loadedChunks().markUnloaded(event.getWorld().getName(), event.getChunk().getX(), event.getChunk().getZ());
+        runtime.onChunkUnloaded(event.getWorld().getName(), event.getChunk().getX(), event.getChunk().getZ());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -68,6 +70,7 @@ public final class WorldAndPlayerBridge implements Listener {
         Player player = event.getPlayer();
         runtime.onlineOwners().markOnline(player.getUniqueId());
         runtime.updateOwnerName(player.getUniqueId(), player.getName());
+        runtime.triggerOfflineCatchupForOwner(player);
         runtime.skinService().cachePlayerTextures(player);
         runtime.spatialIndex().trackPlayerJoinOrTeleport(player, player.getLocation(), runtime.shardGroup().primaryShard());
     }
@@ -286,6 +289,27 @@ public final class WorldAndPlayerBridge implements Listener {
             runtime.config().messages().send(player, "limit-reached", MessageService.unparsed("max", String.valueOf(maxAllowed)));
             runtime.config().sounds().play(player, "error");
             return;
+        }
+        int maxChunk = runtime.limits().maxPerChunk(player);
+        if (maxChunk != Integer.MAX_VALUE) {
+            int chunkCount = runtime.countChunkMinions(com.aetherminions.runtime.ChunkKey.of(targetPos));
+            if (chunkCount >= maxChunk) {
+                runtime.config().messages().send(player, "limit-chunk-reached", MessageService.unparsed("max", String.valueOf(maxChunk)));
+                runtime.config().sounds().play(player, "error");
+                return;
+            }
+        }
+        int maxRegion = runtime.limits().maxPerRegion(player);
+        if (maxRegion != Integer.MAX_VALUE) {
+            var regionId = runtime.regionQuotaBridge().resolveRegion(targetBlock.getLocation());
+            if (regionId != null) {
+                int regionCount = runtime.countRegionMinions(regionId, targetPos.world());
+                if (regionCount >= maxRegion) {
+                    runtime.config().messages().send(player, "limit-region-reached", MessageService.unparsed("max", String.valueOf(maxRegion)));
+                    runtime.config().sounds().play(player, "error");
+                    return;
+                }
+            }
         }
 
         if (!runtime.protection().canPlace(player, targetBlock, targetBlock.getLocation())) {

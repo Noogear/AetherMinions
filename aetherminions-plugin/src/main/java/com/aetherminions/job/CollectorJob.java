@@ -65,7 +65,7 @@ public final class CollectorJob implements JobStrategy {
         }
 
         JobSpec.JobExtras extras = job.extras();
-        double range = level.range();
+        double range = level.range() + UpgradeModuleService.extraRange(snapshot);
         boolean unlimitedOrDrop = snapshot.linkedChest() != null
             || level.autoSell()
             || !snapshot.settings().storageEnabled()
@@ -83,6 +83,10 @@ public final class CollectorJob implements JobStrategy {
                 continue;
             }
             if (RegionJobSupport.isNotCollectible(item)) {
+                continue;
+            }
+            int maxPickupDelay = services.config().main().gameplay().maxCollectorPickupDelay();
+            if (item.getPickupDelay() >= maxPickupDelay) {
                 continue;
             }
             ItemStack stack = item.getItemStack();

@@ -1,0 +1,102 @@
+# 方块生成矿工配置（在周围空位按配置生成矿石并自动采集，无需搭建刷石机）
+strategy: generator
+translated-name: "生成矿工工偶"
+custom-name: "{owner} 的生成矿工"
+model-type: ARMOR_STAND
+player-skin: "mirror"
+shop-price: 4000.0
+show-on-shop: true
+feed-money-price: 60.0
+
+place-item:
+  material: "DIAMOND_PICKAXE"
+  name: "<#47D4FF>{job_name} <gray>[<gold>Lv.{level}<gray>]"
+  lore:
+    - "<gray>在脚下周围自动生成矿石并采集，无需刷石机"
+    - "<gray>支持装备附魔镐生效时运与精准采集"
+    - "<gray>等级: <gold>{level} <gray>| 饱食度: <green>{hunger}<gray>/<dark_green>{max_hunger}"
+
+armor:
+  color: "#00CED1"
+  helmet:
+    material: "PLAYER_HEAD"
+    skin: "mirror"
+  chestplate:
+    material: "LEATHER_CHESTPLATE"
+  leggings:
+    material: "LEATHER_LEGGINGS"
+  boots:
+    material: "LEATHER_BOOTS"
+
+particle:
+  type: "ENCHANT"
+  chance: 70.0
+  count: 3
+
+filter:
+  mode: WHITE_LIST
+  targets:
+    - "COBBLESTONE"
+    - "COAL_ORE"
+    - "IRON_ORE"
+    - "COPPER_ORE"
+    - "GOLD_ORE"
+
+exp-rewards:
+  default: 2
+  entries:
+    IRON_ORE: 3
+    GOLD_ORE: 4
+
+levels:
+  "1":
+    action-ticks: 60
+    move-ticks: 20
+    talk-ticks: 400
+    max-storage: 128
+    max-hunger: 120
+    range: 1
+    upgrade-price: 0
+    hand:
+      material: "IRON_PICKAXE"
+    drop-exp-chance: 30.0
+    smelt-ability: false
+    sell-ability: false
+    auto-smelt: false
+    auto-sell: false
+    sell-multiplier: 1.0
+    tax-percent: 6.0
+  "2":
+    action-ticks: 45
+    move-ticks: 20
+    talk-ticks: 400
+    max-storage: 256
+    max-hunger: 160
+    range: 2
+    upgrade-price: 4500
+    hand:
+      material: "DIAMOND_PICKAXE"
+    drop-exp-chance: 45.0
+    smelt-ability: true
+    sell-ability: false
+    auto-smelt: false
+    auto-sell: false
+    sell-multiplier: 1.05
+    tax-percent: 5.0
+  "3":
+    action-ticks: 30
+    move-ticks: 20
+    talk-ticks: 400
+    max-storage: 512
+    max-hunger: 220
+    range: 2
+    upgrade-price: 12000
+    hand:
+      material: "NETHERITE_PICKAXE"
+    drop-exp-chance: 65.0
+    smelt-ability: true
+    sell-ability: true
+    auto-smelt: true
+    auto-sell: false
+    sell-multiplier: 1.1
+    tax-percent: 3.0

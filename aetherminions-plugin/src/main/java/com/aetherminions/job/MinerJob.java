@@ -45,10 +45,7 @@ public final class MinerJob implements JobStrategy {
         if (dispatcher == null || !actor.tryBeginRegionJob()) {
             return;
         }
-        ItemFactory itemFactory = services.itemFactory();
-        ItemStack handTool = itemFactory != null
-            ? itemFactory.buildBukkit(level.handTool(), snapshot.ownerId(), snapshot.ownerName())
-            : new ItemStack(Material.IRON_PICKAXE);
+        ItemStack handTool = RegionJobSupport.resolveEffectiveTool(snapshot, level, services);
 
         boolean submitted = dispatcher.submitChunkTask(snapshot.position(), () -> {
             try {
@@ -81,7 +78,7 @@ public final class MinerJob implements JobStrategy {
         JobSpec.JobExtras extras = job.extras();
         String scanMode = extras.minerScanMode();
         int yOff = extras.minerYOffset();
-        int range = level.range();
+        int range = level.range() + UpgradeModuleService.extraRange(snapshot);
         List<Block> candidates = new ArrayList<>();
 
         if ("CUBE".equals(scanMode)) {

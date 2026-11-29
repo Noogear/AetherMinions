@@ -538,6 +538,11 @@ public final class SparrowMenuEngine {
                 runtime.config().messages().send(player, "chest-linking-prompt");
                 runtime.config().sounds().play(player, "ui-click");
             }
+            case "manage_tool" -> handleManageToolClick(player, actor, click);
+            case "open_upgrades" -> {
+                runtime.config().sounds().play(player, "ui-click");
+                openUpgradesMenu(player, actor.id(), click.window());
+            }
             case "pickup" -> handlePickupFromGui(player, actor, click.window());
             case "teleport" -> {
                 click.window().close();
@@ -545,6 +550,184 @@ public final class SparrowMenuEngine {
             }
             default -> runtime.config().sounds().play(player, "ui-click");
         }
+    }
+
+
+
+    public void openUpgradesMenu(Player player, UUID minionId, @Nullable Window parent) {
+        MinionActor actor = runtime.actor(minionId);
+        if (actor == null) {
+            runtime.config().messages().send(player, "minion-not-found");
+            return;
+        }
+        MinionSnapshot initial = actor.snapshot();
+        MenuLayoutSpec layout = MenuSupport.resolveLayout(
+            runtime,
+            "upgrades",
+            "<#47D4FF>插件槽管理 - {name}",
+            "#########",
+            "##1#2#3##",
+            "###B#Q###"
+        );
+        MutableSignal<MinionSnapshot> signal = Signal.of(initial, (a, b) -> a.revision() == b.revision());
+        var pane = MenuSupport.createPaneBuilder(layout, runtime, player);
+
+        for (Map.Entry<Character, MenuLayoutSpec.ButtonSpec> entry : layout.buttons().entrySet()) {
+            char sym = entry.getKey();
+            MenuLayoutSpec.ButtonSpec btn = entry.getValue();
+            String action = btn.action() == null ? "" : btn.action().trim().toLowerCase(Locale.ROOT);
+            if ("back".equals(action) || "close".equals(action) || !action.startsWith("upgrade_slot_")) {
+                continue;
+            }
+            int slotIndex = Integer.parseInt(action.substring("upgrade_slot_".length()));
+            ItemBuilder itemBuilder = MenuSupport.reactiveButton(
+                runtime,
+                player,
+                btn.item(),
+                signal,
+                snap -> MenuSupport.snapshotResolvers(runtime, snap),
+                click -> handleUpgradeSlotClick(player, actor, slotIndex, click)
+            );
+            pane.addIngredient(sym, itemBuilder);
+        }
+
+        MenuSupport.bindStandardNavigation(
+            pane,
+            layout,
+            runtime,
+            player,
+            null,
+            btn -> null,
+            MenuSupport.snapshotResolvers(runtime, initial)
+        );
+        Component title = runtime.config().messages().deserialize(layout.title(), MenuSupport.snapshotResolvers(runtime, initial));
+        MenuSupport.openOrNavigate(parent, player, title, pane.build(), runtime, actor, signal);
+    }
+
+    private void handleUpgradeSlotClick(
+        Player player,
+        MinionActor actor,
+        int slotIndex,
+        net.momirealms.sparrow.ui.item.click.ItemClick click
+    ) {
+        MinionSnapshot snap = actor.snapshot();
+        int unlocked = com.aetherminions.job.UpgradeModuleService.unlockedSlotCount(snap.level());
+        if (slotIndex >= unlocked) {
+            runtime.config().messages().send(player, "upgrade-slot-locked");
+            runtime.config().sounds().play(player, "error");
+            return;
+        }
+        if (click.clickType().isRightClick()) {
+            actor.shard().execute(() -> {
+                var removed = actor.removeUpgrade(player.getUniqueId(), player.getName(), slotIndex);
+                player.getScheduler().run(runtime.plugin(), t -> {
+                    if (removed == null) {
+                        runtime.config().sounds().play(player, "error");
+                        return;
+                    }
+                    if (!removed.isTimed() && !removed.isExpired(System.currentTimeMillis())) {
+                        ItemStack back = com.aetherminions.job.ToolSupport.deserializeTool(removed.itemBytes());
+                        if (back != null && !back.getType().isAir()) {
+                            MenuSupport.giveOrDropAtPlayer(player, List.of(back));
+                        }
+                    }
+                    runtime.config().messages().send(player, "upgrade-unequipped",
+                        MessageService.unparsed("slot", String.valueOf(slotIndex + 1)));
+                    runtime.config().sounds().play(player, "ui-click");
+                }, null);
+            });
+            return;
+        }
+        ItemStack inHand = player.getInventory().getItemInMainHand();
+        var spec = com.aetherminions.job.UpgradeModuleService.resolveFromItem(inHand);
+        if (spec == null) {
+            runtime.config().messages().send(player, "upgrade-invalid");
+            runtime.config().sounds().play(player, "error");
+            return;
+        }
+        ItemStack single = inHand.clone();
+        single.setAmount(1);
+        byte[] bytes = com.aetherminions.job.ToolSupport.serializeTool(single);
+        if (inHand.getAmount() <= 1) {
+            player.getInventory().setItemInMainHand(null);
+        } else {
+            ItemStack rem = inHand.clone();
+            rem.setAmount(inHand.getAmount() - 1);
+            player.getInventory().setItemInMainHand(rem);
+        }
+        long expireAt = spec.isTimed() ? System.currentTimeMillis() + spec.durationMillis() : 0L;
+        var entry = new com.aetherminions.api.model.MinionUpgradeEntry(slotIndex, spec.id(), bytes != null ? bytes : new byte[0], expireAt);
+        actor.shard().execute(() -> {
+            var prev = actor.installUpgrade(player.getUniqueId(), player.getName(), entry);
+            player.getScheduler().run(runtime.plugin(), t -> {
+                if (prev != null && !prev.isTimed() && !prev.isExpired(System.currentTimeMillis())) {
+                    ItemStack back = com.aetherminions.job.ToolSupport.deserializeTool(prev.itemBytes());
+                    if (back != null && !back.getType().isAir()) {
+                        MenuSupport.giveOrDropAtPlayer(player, List.of(back));
+                    }
+                }
+                runtime.config().messages().send(player, "upgrade-equipped",
+                    MessageService.unparsed("module", spec.displayName()),
+                    MessageService.unparsed("slot", String.valueOf(slotIndex + 1)));
+                runtime.config().sounds().play(player, "minion-upgraded");
+            }, null);
+        });
+    }
+
+    private void handleManageToolClick(
+        Player player,
+        MinionActor actor,
+        net.momirealms.sparrow.ui.item.click.ItemClick click
+    ) {
+        MinionSnapshot snap = actor.snapshot();
+        if (!runtime.config().main().gameplay().tools().enabled()
+            || !com.aetherminions.job.ToolSupport.supportsTool(actor.strategy().id())) {
+            runtime.config().messages().send(player, "tool-unsupported");
+            runtime.config().sounds().play(player, "error");
+            return;
+        }
+        boolean isRight = click.clickType().isRightClick();
+        if (isRight) {
+            actor.shard().execute(() -> {
+                ItemStack prev = actor.unequipCustomTool(player.getUniqueId(), player.getName());
+                player.getScheduler().run(runtime.plugin(), t -> {
+                    if (prev != null && !prev.getType().isAir()) {
+                        MenuSupport.giveOrDropAtPlayer(player, List.of(prev));
+                        runtime.config().messages().send(player, "tool-unequipped");
+                        runtime.config().sounds().play(player, "ui-click");
+                    } else {
+                        runtime.config().sounds().play(player, "error");
+                    }
+                }, null);
+            });
+            return;
+        }
+        ItemStack inHand = player.getInventory().getItemInMainHand();
+        if (!com.aetherminions.job.ToolSupport.isValidToolForJob(actor.strategy().id(), inHand)) {
+            runtime.config().messages().send(player, "tool-invalid");
+            runtime.config().sounds().play(player, "error");
+            return;
+        }
+        ItemStack toEquip = inHand.clone();
+        toEquip.setAmount(1);
+        if (inHand.getAmount() <= 1) {
+            player.getInventory().setItemInMainHand(null);
+        } else {
+            ItemStack rem = inHand.clone();
+            rem.setAmount(inHand.getAmount() - 1);
+            player.getInventory().setItemInMainHand(rem);
+        }
+        actor.shard().execute(() -> {
+            ItemStack prev = actor.equipCustomTool(player.getUniqueId(), player.getName(), toEquip);
+            player.getScheduler().run(runtime.plugin(), t -> {
+                if (prev != null && !prev.getType().isAir()) {
+                    MenuSupport.giveOrDropAtPlayer(player, List.of(prev));
+                }
+                runtime.config().messages().send(player, "tool-equipped",
+                    MessageService.unparsed("tool", toEquip.getType().name()));
+                runtime.config().sounds().play(player, "minion-upgraded");
+            }, null);
+        });
     }
 
     private void handlePickupFromGui(Player player, MinionActor actor, @Nullable Window window) {
@@ -582,9 +765,17 @@ public final class SparrowMenuEngine {
         }
         actor.shard().execute(() -> {
             List<ItemStack> storedItems = actor.takeAllStorage();
+            ItemStack refundedTool = actor.customTool();
+            List<ItemStack> refundedUpgrades = actor.drainRefundableUpgradeItems();
             runtime.removeAndDestroyMinion(actor.id(), player.getUniqueId(), player.getName(), MinionLogType.BREAK);
+            List<ItemStack> returned = new ArrayList<>(1 + (refundedTool != null ? 1 : 0) + refundedUpgrades.size());
+            returned.add(placerItem);
+            if (refundedTool != null && !refundedTool.getType().isAir()) {
+                returned.add(refundedTool);
+            }
+            returned.addAll(refundedUpgrades);
             player.getScheduler().run(runtime.plugin(), t -> {
-                MenuSupport.giveOrDropAtPlayer(player, List.of(placerItem));
+                MenuSupport.giveOrDropAtPlayer(player, returned);
                 runtime.config().messages().send(player, "minion-picked-up");
                 runtime.config().sounds().play(player, "minion-picked-up");
             }, null);

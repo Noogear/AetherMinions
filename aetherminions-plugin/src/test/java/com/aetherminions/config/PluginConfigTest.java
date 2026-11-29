@@ -33,8 +33,8 @@ class PluginConfigTest {
         assertFalse(diagnostics.hasErrors(), () -> "Config load errors:\n" + diagnostics.formatAll());
         assertFalse(diagnostics.hasWarnings(), () -> "Unexpected config warnings:\n" + diagnostics.formatAll());
 
-        assertEquals(8, config.jobs().size(), "Should load all 8 built-in jobs");
-        assertEquals(12, config.menus().size(), "Should load all 12 SparrowUI menu layouts");
+        assertEquals(11, config.jobs().size(), "Should load all 11 built-in jobs");
+        assertEquals(13, config.menus().size(), "Should load all 13 SparrowUI menu layouts");
 
         JobSpec miner = config.job("miner");
         assertNotNull(miner);

@@ -299,6 +299,10 @@ public final class JobSpec {
         return filterMode;
     }
 
+    public Set<String> filterTargets() {
+        return filterTargetsUpper;
+    }
+
     public boolean isTargetAllowed(String targetName) {
         boolean matched = filterTargetsUpper.contains(targetName.toUpperCase(Locale.ROOT));
         return filterMode.allows(matched);

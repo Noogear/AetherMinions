@@ -22,6 +22,9 @@ public final class JobRegistry {
         register(new FeederJob());
         register(new CollectorJob());
         register(new SellerJob());
+        register(new BlockGeneratorJob());
+        register(new SpawnerJob());
+        register(new HealerJob());
     }
 
     public void register(JobStrategy strategy) {

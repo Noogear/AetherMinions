@@ -91,4 +91,8 @@ public interface JobServices {
     Collection<MinionActor> worldMinions(String worldName);
 
     void deliverFeedPulse(MinionActor target, UUID sourceMinionId, int hungerAmount);
+
+    default @Nullable com.aetherminions.runtime.SellNotifierService sellNotifier() {
+        return null;
+    }
 }

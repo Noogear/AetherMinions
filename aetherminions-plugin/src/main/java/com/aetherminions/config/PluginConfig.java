@@ -38,7 +38,10 @@ public final class PluginConfig {
         "jobs/slayer.yml",
         "jobs/feeder.yml",
         "jobs/collector.yml",
-        "jobs/seller.yml"
+        "jobs/seller.yml",
+        "jobs/generator.yml",
+        "jobs/spawner.yml",
+        "jobs/healer.yml"
     };
 
     private static final String[] DEFAULT_MENU_RESOURCES = {
@@ -53,7 +56,8 @@ public final class PluginConfig {
         "menus/particles.yml",
         "menus/feed_food.yml",
         "menus/logs.yml",
-        "menus/admin_minions.yml"
+        "menus/admin_minions.yml",
+        "menus/upgrades.yml"
     };
 
     private final ConfigManager configManager;

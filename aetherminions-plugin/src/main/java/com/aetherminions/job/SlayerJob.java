@@ -139,13 +139,20 @@ public final class SlayerJob implements JobStrategy {
             || snapshot.totalStoredItems() < snapshot.maxStorageItems()
             || services.config().main().gameplay().overflowPolicy() == com.aetherminions.config.MainConfig.OverflowPolicy.DROP;
 
+        ItemStack customWeapon = services.config().main().gameplay().tools().enabled() && snapshot.hasCustomTool()
+            ? ToolSupport.deserializeTool(snapshot.customToolBytes())
+            : null;
         double effectiveDamage = computeWeaponDamage(level, extras);
-        int fireAspect = extras.slayerScaleWithTool() && level.handTool() != null
-            ? level.handTool().enchantments().getOrDefault(org.bukkit.NamespacedKey.minecraft("fire_aspect"), 0)
-            : 0;
-        int looting = extras.slayerScaleWithTool() && level.handTool() != null
-            ? level.handTool().enchantments().getOrDefault(org.bukkit.NamespacedKey.minecraft("looting"), 0)
-            : 0;
+        int fireAspect = customWeapon != null
+            ? customWeapon.getEnchantmentLevel(org.bukkit.enchantments.Enchantment.FIRE_ASPECT)
+            : (extras.slayerScaleWithTool() && level.handTool() != null
+                ? level.handTool().enchantments().getOrDefault(org.bukkit.NamespacedKey.minecraft("fire_aspect"), 0)
+                : 0);
+        int looting = customWeapon != null
+            ? customWeapon.getEnchantmentLevel(org.bukkit.enchantments.Enchantment.LOOTING)
+            : (extras.slayerScaleWithTool() && level.handTool() != null
+                ? level.handTool().enchantments().getOrDefault(org.bukkit.NamespacedKey.minecraft("looting"), 0)
+                : 0);
 
         List<ItemStack> allDrops = new ArrayList<>();
         List<BlockPos> points = new ArrayList<>(targets.size());
@@ -159,10 +166,12 @@ public final class SlayerJob implements JobStrategy {
             DeathCapture capture = new DeathCapture(target.getUniqueId(), collectLoot);
             ACTIVE_CAPTURE.set(capture);
             try {
+                double targetDamage = effectiveDamage
+                    + (customWeapon != null ? ToolSupport.slayerBonusDamage(customWeapon, target.getType().name()) : 0.0);
                 if (extras.actLikePlayer() && onlineOwner != null) {
-                    target.damage(effectiveDamage, onlineOwner);
+                    target.damage(targetDamage, onlineOwner);
                 } else {
-                    target.damage(effectiveDamage);
+                    target.damage(targetDamage);
                 }
             } finally {
                 ACTIVE_CAPTURE.remove();

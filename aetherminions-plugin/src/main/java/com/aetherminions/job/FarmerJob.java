@@ -42,10 +42,7 @@ public final class FarmerJob implements JobStrategy {
         if (dispatcher == null || !actor.tryBeginRegionJob()) {
             return;
         }
-        ItemFactory itemFactory = services.itemFactory();
-        ItemStack handTool = itemFactory != null
-            ? itemFactory.buildBukkit(level.handTool(), snapshot.ownerId(), snapshot.ownerName())
-            : new ItemStack(Material.IRON_HOE);
+        ItemStack handTool = RegionJobSupport.resolveEffectiveTool(snapshot, level, services);
 
         boolean submitted = dispatcher.submitChunkTask(snapshot.position(), () -> {
             try {

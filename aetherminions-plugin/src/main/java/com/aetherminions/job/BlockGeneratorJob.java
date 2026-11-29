@@ -1,0 +1,150 @@
+package com.aetherminions.job;
+
+import com.aetherminions.actor.MinionActor;
+import com.aetherminions.api.model.BlockPos;
+import com.aetherminions.api.model.MinionSnapshot;
+import com.aetherminions.config.JobSpec;
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
+
+/**
+ * Block Generator Miner strategy (Hypixel / Miner-Spawner style):
+ * places configured resource blocks into empty spots within range, or mines an existing
+ * generated block when spots are filled — eliminating the need for cobblestone generators.
+ */
+public final class BlockGeneratorJob implements JobStrategy {
+
+    private static final List<Material> DEFAULT_RESOURCES = List.of(
+        Material.COBBLESTONE,
+        Material.COAL_ORE,
+        Material.IRON_ORE,
+        Material.COPPER_ORE,
+        Material.GOLD_ORE
+    );
+
+    @Override
+    public String id() {
+        return "generator";
+    }
+
+    @Override
+    public void executeAsyncTick(
+        MinionActor actor,
+        JobSpec job,
+        JobSpec.JobLevelSpec level,
+        MinionSnapshot snapshot,
+        JobServices services
+    ) {
+        var dispatcher = services.regionDispatcher();
+        if (dispatcher == null || !actor.tryBeginRegionJob()) {
+            return;
+        }
+        ItemStack handTool = RegionJobSupport.resolveEffectiveTool(snapshot, level, services);
+        boolean submitted = dispatcher.submitChunkTask(snapshot.position(), () -> {
+            try {
+                runRegionStep(actor, job, level, snapshot, services, handTool);
+            } finally {
+                actor.finishRegionJob();
+            }
+        });
+        if (!submitted) {
+            actor.finishRegionJob();
+        }
+    }
+
+    private static void runRegionStep(
+        MinionActor actor,
+        JobSpec job,
+        JobSpec.JobLevelSpec level,
+        MinionSnapshot snapshot,
+        JobServices services,
+        ItemStack handTool
+    ) {
+        BlockPos origin = snapshot.position();
+        World world = RegionJobSupport.resolveLoadedWorld(origin);
+        if (world == null) {
+            return;
+        }
+        Player owner = Bukkit.getPlayer(snapshot.ownerId());
+        int range = Math.max(1, Math.min(4, level.range() + UpgradeModuleService.extraRange(snapshot)));
+        int targetY = origin.y() - 1;
+
+        List<Block> airSlots = new ArrayList<>();
+        List<Block> mineableSlots = new ArrayList<>();
+        for (int dx = -range; dx <= range; dx++) {
+            for (int dz = -range; dz <= range; dz++) {
+                if (dx == 0 && dz == 0) {
+                    continue;
+                }
+                int tx = origin.x() + dx;
+                int tz = origin.z() + dz;
+                if (!RegionJobSupport.isBlockLoaded(world, tx, tz)) {
+                    continue;
+                }
+                Block b = world.getBlockAt(tx, targetY, tz);
+                Material mat = b.getType();
+                if (mat.isAir()) {
+                    if (RegionJobSupport.canPlaceBlock(services, snapshot, owner, b)) {
+                        airSlots.add(b);
+                    }
+                } else if (job.isTargetAllowed(mat.name())
+                    && RegionJobSupport.canBreakBlock(services, snapshot, owner, b)) {
+                    mineableSlots.add(b);
+                }
+            }
+        }
+
+        // Phase A: fill an empty slot with a generated block
+        if (!airSlots.isEmpty()) {
+            Block chosen = airSlots.get(ThreadLocalRandom.current().nextInt(airSlots.size()));
+            if (!RegionJobSupport.firePreWorkEvent(snapshot, List.of(chosen), List.of(), List.of())) {
+                return;
+            }
+            Material mat = pickResourceMaterial(job);
+            chosen.setType(mat, false);
+            BlockPos pos = BlockPos.of(chosen.getLocation());
+            actor.submitWorkOutcome(new WorkOutcome(1, List.of(), 0, List.of(pos), false));
+            return;
+        }
+
+        // Phase B: mine one of the generated blocks with the effective (possibly enchanted) tool
+        if (mineableSlots.isEmpty()) {
+            return;
+        }
+        Block target = mineableSlots.get(ThreadLocalRandom.current().nextInt(mineableSlots.size()));
+        if (!RegionJobSupport.firePreWorkEvent(snapshot, List.of(target), List.of(), List.of())) {
+            return;
+        }
+        Material brokenType = target.getType();
+        List<ItemStack> drops = new ArrayList<>(target.getDrops(handTool));
+        target.setType(Material.AIR, false);
+
+        int exp = ThreadLocalRandom.current().nextDouble(100.0) < level.dropExpChance()
+            ? job.expFor(brokenType.name())
+            : 0;
+        RegionJobSupport.ProcessedDrops processed = RegionJobSupport.processProducedDrops(
+            services, world, snapshot, job, level, owner, drops
+        );
+        actor.submitWorkOutcome(WorkOutcome.processed(1, processed, exp, List.of(BlockPos.of(target.getLocation())), true));
+    }
+
+    private static Material pickResourceMaterial(JobSpec job) {
+        List<String> list = new ArrayList<>(job.filterTargets());
+        if (list != null && !list.isEmpty()) {
+            String pick = list.get(ThreadLocalRandom.current().nextInt(list.size()));
+            Material mat = Material.matchMaterial(pick);
+            if (mat != null && mat.isBlock() && !mat.isAir()) {
+                return mat;
+            }
+        }
+        return DEFAULT_RESOURCES.get(ThreadLocalRandom.current().nextInt(DEFAULT_RESOURCES.size()));
+    }
+}

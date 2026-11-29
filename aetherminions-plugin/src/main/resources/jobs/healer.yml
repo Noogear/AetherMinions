@@ -1,0 +1,87 @@
+# 治疗增益工偶配置（为范围内主人及受信任成员回复生命、饱食度与生命恢复效果）
+strategy: healer
+translated-name: "治疗工偶"
+custom-name: "{owner} 的治疗师"
+model-type: PLAYER
+player-skin: "mirror"
+shop-price: 3800.0
+show-on-shop: true
+feed-money-price: 50.0
+
+place-item:
+  material: "GOLDEN_APPLE"
+  name: "<#47D4FF>{job_name} <gray>[<gold>Lv.{level}<gray>]"
+  lore:
+    - "<gray>定期为附近主人与受信任好友回复血量与饱食度"
+    - "<gray>Lv.3 起额外提供生命恢复增益效果"
+    - "<gray>等级: <gold>{level} <gray>| 饱食度: <green>{hunger}<gray>/<dark_green>{max_hunger}"
+
+armor:
+  color: "#FF69B4"
+  helmet:
+    material: "PLAYER_HEAD"
+    skin: "mirror"
+  chestplate:
+    material: "LEATHER_CHESTPLATE"
+  leggings:
+    material: "LEATHER_LEGGINGS"
+  boots:
+    material: "LEATHER_BOOTS"
+
+particle:
+  type: "HEART"
+  chance: 85.0
+  count: 3
+
+levels:
+  "1":
+    action-ticks: 100
+    move-ticks: 25
+    talk-ticks: 450
+    max-storage: 64
+    max-hunger: 120
+    range: 4
+    upgrade-price: 0
+    hand:
+      material: "GOLDEN_APPLE"
+    drop-exp-chance: 0.0
+    smelt-ability: false
+    sell-ability: false
+    auto-smelt: false
+    auto-sell: false
+    sell-multiplier: 1.0
+    tax-percent: 5.0
+  "2":
+    action-ticks: 75
+    move-ticks: 25
+    talk-ticks: 450
+    max-storage: 64
+    max-hunger: 160
+    range: 6
+    upgrade-price: 4500
+    hand:
+      material: "GOLDEN_APPLE"
+    drop-exp-chance: 0.0
+    smelt-ability: false
+    sell-ability: false
+    auto-smelt: false
+    auto-sell: false
+    sell-multiplier: 1.0
+    tax-percent: 5.0
+  "3":
+    action-ticks: 55
+    move-ticks: 25
+    talk-ticks: 450
+    max-storage: 64
+    max-hunger: 220
+    range: 8
+    upgrade-price: 10000
+    hand:
+      material: "ENCHANTED_GOLDEN_APPLE"
+    drop-exp-chance: 0.0
+    smelt-ability: false
+    sell-ability: false
+    auto-smelt: false
+    auto-sell: false
+    sell-multiplier: 1.0
+    tax-percent: 5.0

@@ -15,6 +15,11 @@ import com.aetherminions.api.model.MinionLogType;
 import com.aetherminions.api.model.MinionSettings;
 import com.aetherminions.api.model.MinionSnapshot;
 import com.aetherminions.api.model.MinionStorageEntry;
+import com.aetherminions.api.model.MinionUpgradeEntry;
+import com.aetherminions.job.ToolSupport;
+import com.aetherminions.runtime.SlidingSalesTracker;
+import com.aetherminions.util.NumberFormatUtil;
+import io.github.retrooper.packetevents.util.SpigotConversionUtil;
 import com.aetherminions.appearance.ItemFactory;
 import com.aetherminions.appearance.SkinService;
 import com.aetherminions.config.JobSpec;
@@ -97,6 +102,11 @@ public final class MinionActor {
     private MinionSettings settings;
     private final Set<UUID> trustedPlayers = new LinkedHashSet<>();
     private final List<MinionStorageEntry> storage = new ArrayList<>();
+    private final List<MinionUpgradeEntry> upgrades = new ArrayList<>();
+    private final SlidingSalesTracker salesTracker = new SlidingSalesTracker();
+    private @Nullable byte[] customToolBytes;
+    private long lastWorkAt;
+    private volatile boolean dormant = false;
 
     private long revision = 1L;
     private volatile MinionSnapshot cachedSnapshot;
@@ -142,6 +152,11 @@ public final class MinionActor {
         if (stored.storage() != null) {
             this.storage.addAll(stored.storage());
         }
+        this.customToolBytes = stored.customToolBytes();
+        this.lastWorkAt = stored.lastWorkAt() > 0L ? stored.lastWorkAt() : System.currentTimeMillis();
+        if (stored.upgrades() != null) {
+            this.upgrades.addAll(stored.upgrades());
+        }
         this.shard = shard;
         this.services = services;
         this.entityIdAllocator = entityIdAllocator;
@@ -174,6 +189,162 @@ public final class MinionActor {
 
     public MinionSnapshot snapshot() {
         return cachedSnapshot;
+    }
+
+    public boolean isDormant() {
+        return dormant;
+    }
+
+    public void setDormant(boolean dormant) {
+        if (this.dormant == dormant) {
+            return;
+        }
+        this.dormant = dormant;
+        if (dormant) {
+            this.lastWorkAt = System.currentTimeMillis();
+            services.markDirty(id);
+        }
+    }
+
+    public long lastWorkAt() {
+        return lastWorkAt;
+    }
+
+    public void touchLastWorkAt(long timestampMs) {
+        if (timestampMs > this.lastWorkAt) {
+            this.lastWorkAt = timestampMs;
+        }
+    }
+
+    public SlidingSalesTracker salesTracker() {
+        return salesTracker;
+    }
+
+    public double recentSalesRevenue() {
+        long windowMs = services.config().main().gameplay().salesWindowSeconds() * 1000L;
+        return salesTracker.queryRecentRevenue(System.currentTimeMillis(), windowMs);
+    }
+
+    public long recentSalesItems() {
+        long windowMs = services.config().main().gameplay().salesWindowSeconds() * 1000L;
+        return salesTracker.queryRecentItems(System.currentTimeMillis(), windowMs);
+    }
+
+    public @Nullable ItemStack customTool() {
+        return ToolSupport.deserializeTool(customToolBytes);
+    }
+
+    /** Equips or swaps a player-supplied enchanted tool, returning the previously equipped tool if any. */
+    public @Nullable ItemStack equipCustomTool(UUID actorId, String actorName, @Nullable ItemStack nextTool) {
+        ItemStack previous = ToolSupport.deserializeTool(this.customToolBytes);
+        byte[] serialized = ToolSupport.serializeTool(nextTool);
+        this.customToolBytes = serialized;
+        applyEquipmentToSceneNode();
+        publishChange(true);
+        syncVisualAndAlertState(services.config().main(), resolveLevelSpec());
+        if (nextTool != null && !nextTool.getType().isAir()) {
+            log(actorId, actorName, MinionLogType.TOOL_EQUIP, nextTool.getType().name());
+        } else if (previous != null) {
+            log(actorId, actorName, MinionLogType.TOOL_UNEQUIP, previous.getType().name());
+        }
+        return previous;
+    }
+
+    public @Nullable ItemStack unequipCustomTool(UUID actorId, String actorName) {
+        if (this.customToolBytes == null) {
+            return null;
+        }
+        return equipCustomTool(actorId, actorName, null);
+    }
+
+    public List<MinionUpgradeEntry> upgrades() {
+        return List.copyOf(upgrades);
+    }
+
+    public boolean hasActiveUpgrade(String moduleId) {
+        long now = System.currentTimeMillis();
+        for (MinionUpgradeEntry u : upgrades) {
+            if (u.moduleId().equalsIgnoreCase(moduleId) && !u.isExpired(now)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public @Nullable MinionUpgradeEntry installUpgrade(UUID actorId, String actorName, MinionUpgradeEntry next) {
+        MinionUpgradeEntry previous = null;
+        for (int i = 0; i < upgrades.size(); i++) {
+            if (upgrades.get(i).slotIndex() == next.slotIndex()) {
+                previous = upgrades.set(i, next);
+                break;
+            }
+        }
+        if (previous == null) {
+            upgrades.add(next);
+        }
+        publishChange(true);
+        log(actorId, actorName, MinionLogType.UPGRADE_EQUIP, next.moduleId() + "@" + next.slotIndex());
+        return previous;
+    }
+
+    public @Nullable MinionUpgradeEntry removeUpgrade(UUID actorId, String actorName, int slotIndex) {
+        for (int i = 0; i < upgrades.size(); i++) {
+            if (upgrades.get(i).slotIndex() == slotIndex) {
+                MinionUpgradeEntry removed = upgrades.remove(i);
+                publishChange(true);
+                log(actorId, actorName, MinionLogType.UPGRADE_UNEQUIP, removed.moduleId() + "@" + slotIndex);
+                return removed;
+            }
+        }
+        return null;
+    }
+
+    public List<ItemStack> drainRefundableUpgradeItems() {
+        if (upgrades.isEmpty()) {
+            return List.of();
+        }
+        long now = System.currentTimeMillis();
+        List<ItemStack> out = new ArrayList<>();
+        for (MinionUpgradeEntry entry : upgrades) {
+            if (entry.isTimed() || entry.isExpired(now)) {
+                continue;
+            }
+            ItemStack item = ToolSupport.deserializeTool(entry.itemBytes());
+            if (item != null && !item.getType().isAir()) {
+                out.add(item);
+            }
+        }
+        upgrades.clear();
+        return out;
+    }
+
+    public int applyOfflineCatchup(int cycles, int hungerConsumed, List<ItemStack> producedDrops, int expGained, double directSellGross, int directSellItems) {
+        if (cycles <= 0 && producedDrops.isEmpty() && directSellItems <= 0) {
+            this.lastWorkAt = System.currentTimeMillis();
+            return 0;
+        }
+        JobSpec job = resolveJobSpec();
+        JobSpec.JobLevelSpec lv = job != null ? job.levelConfig(level) : null;
+        int maxStorage = lv != null ? lv.maxStorage() : 64;
+        if (hungerConsumed > 0) {
+            this.hunger = Math.max(0, this.hunger - hungerConsumed);
+        }
+        this.stats += Math.max(0, cycles);
+        this.exp += Math.max(0, expGained);
+        int inserted = 0;
+        if (directSellItems > 0 && directSellGross > 0.0 && lv != null) {
+            finalizeEconomySale(directSellItems, directSellGross, lv);
+            inserted += directSellItems;
+        }
+        if (!producedDrops.isEmpty()) {
+            StorageInsertResult res = insertIntoStorageWithOverflow(producedDrops, maxStorage);
+            inserted += res.inserted();
+        }
+        this.lastWorkAt = System.currentTimeMillis();
+        publishChange(true);
+        syncVisualAndAlertState(services.config().main(), lv);
+        log(ownerId, ownerName, MinionLogType.OFFLINE_CATCHUP, "cycles=" + cycles + ",items=" + inserted);
+        return inserted;
     }
 
     public void addSnapshotListener(Consumer<MinionSnapshot> listener) {
@@ -237,8 +408,14 @@ public final class MinionActor {
             }
         }
 
-        if (!settings.working()) {
+        if (dormant || !settings.working()) {
             return;
+        }
+        if (!upgrades.isEmpty()) {
+            long now = System.currentTimeMillis();
+            if (upgrades.removeIf(u -> u.isExpired(now))) {
+                publishChange(false);
+            }
         }
         if (main.gameplay().requireOwnerOnlineToWork() && !services.isOwnerOnline(ownerId)) {
             return;
@@ -249,12 +426,32 @@ public final class MinionActor {
         if (!main.gameplay().disableHunger() && hunger <= 0) {
             return;
         }
+        MainConfig.ToolSettings toolCfg = main.gameplay().tools();
+        ItemStack customToolItem = toolCfg.enabled() ? ToolSupport.deserializeTool(customToolBytes) : null;
+        if (toolCfg.enabled() && ToolSupport.supportsTool(strategy.id())) {
+            if (toolCfg.requirePlayerTool() && customToolItem == null) {
+                return;
+            }
+            if (ToolSupport.isDepletedForWork(customToolItem, toolCfg)) {
+                return;
+            }
+        }
 
         advanceIdleHeadLook(main, lv);
         advanceTalkTrigger(main, lv);
 
+        double speedMul = ToolSupport.speedMultiplier(strategy.id(), customToolItem, toolCfg);
+        if (hasActiveUpgrade("fuel_coal")) {
+            speedMul *= 0.85;
+        } else if (hasActiveUpgrade("fuel_lava")) {
+            speedMul *= 0.75;
+        } else if (hasActiveUpgrade("fuel_plasma")) {
+            speedMul *= 0.65;
+        }
+        int effectiveInterval = Math.max(4, (int) Math.round(lv.actionIntervalTicks() * speedMul));
+
         actionTicks++;
-        if (actionTicks >= lv.actionIntervalTicks()) {
+        if (actionTicks >= effectiveInterval) {
             actionTicks = 0;
             boolean blockedByFullStorage = strategy.requiresAvailableStorage()
                 && !lv.autoSell()
@@ -379,7 +576,31 @@ public final class MinionActor {
         }
         if (outcome.workCount() > 0) {
             stats += outcome.workCount();
+            this.lastWorkAt = System.currentTimeMillis();
             changed = true;
+            MainConfig.ToolSettings toolCfg = main.gameplay().tools();
+            if (toolCfg.enabled() && toolCfg.consumeDurability() && customToolBytes != null
+                && ToolSupport.supportsTool(strategy.id())) {
+                ItemStack currentTool = ToolSupport.deserializeTool(customToolBytes);
+                ToolSupport.DurabilityOutcome dmg = ToolSupport.consumeDurability(
+                    currentTool, outcome.workCount(), this.exp, toolCfg
+                );
+                if (dmg.expConsumed() > 0) {
+                    this.exp = Math.max(0, this.exp - dmg.expConsumed());
+                }
+                if (dmg.changed()) {
+                    this.customToolBytes = ToolSupport.serializeTool(dmg.updatedTool());
+                    applyEquipmentToSceneNode();
+                    if (dmg.status() == ToolSupport.DurabilityStatus.PAUSED_LOW_DURABILITY) {
+                        this.settings = this.settings.withWorking(false);
+                        log(id, customName, MinionLogType.TOOL_BREAK, "PAUSED_LOW_DURABILITY");
+                        services.notifyOwner(ownerId, "tool-paused-durability", MessageService.unparsed("name", customName));
+                    } else if (dmg.status() == ToolSupport.DurabilityStatus.BROKEN) {
+                        log(id, customName, MinionLogType.TOOL_BREAK, "BROKEN");
+                        services.notifyOwner(ownerId, "tool-broken", MessageService.unparsed("name", customName));
+                    }
+                }
+            }
         }
         if (outcome.expGained() > 0) {
             exp += outcome.expGained();
@@ -402,11 +623,13 @@ public final class MinionActor {
 
         List<ItemStack> finalDrops = outcome.drops();
         if (!finalDrops.isEmpty()) {
-            if (lv.autoSmelt() && (!outcome.dropsPreProcessed() || !main.gameplay().smeltBeforeChest())) {
+            boolean effectiveAutoSmelt = lv.autoSmelt() || hasActiveUpgrade("auto_smelter");
+            if (effectiveAutoSmelt && (!outcome.dropsPreProcessed() || !main.gameplay().smeltBeforeChest())) {
                 finalDrops = com.aetherminions.job.RegionJobSupport.applySmeltMapping(finalDrops, services.config().smeltMap());
             }
             List<ItemStack> unplaced;
-            if (lv.autoSell() && (!outcome.dropsPreProcessed() || !main.gameplay().sellBeforeChest())) {
+            boolean effectiveAutoSell = lv.autoSell() || hasActiveUpgrade("auto_seller");
+            if (effectiveAutoSell && (!outcome.dropsPreProcessed() || !main.gameplay().sellBeforeChest())) {
                 List<ItemStack> unsold = sellDirectStacksReturningRemainder(finalDrops, lv);
                 if (unsold.size() < finalDrops.size()) {
                     changed = true;
@@ -421,6 +644,9 @@ public final class MinionActor {
                 if (settings.storageEnabled()) {
                     StorageInsertResult inserted = insertIntoStorageWithOverflow(unplaced, lv.maxStorage());
                     if (inserted.inserted() > 0) {
+                        if (hasActiveUpgrade("compactor")) {
+                            com.aetherminions.job.UpgradeModuleService.compactStorageInPlace(storage);
+                        }
                         changed = true;
                     }
                     overflow = inserted.overflow();
@@ -904,7 +1130,10 @@ public final class MinionActor {
             linkedChest,
             settings,
             Set.copyOf(trustedPlayers),
-            List.copyOf(storage)
+            List.copyOf(storage),
+            customToolBytes,
+            lastWorkAt,
+            List.copyOf(upgrades)
         );
     }
 
@@ -958,6 +1187,12 @@ public final class MinionActor {
             return SellSummary.EMPTY;
         }
         services.economy().deposit(seller, net);
+        long windowMs = services.config().main().gameplay().salesWindowSeconds() * 1000L;
+        salesTracker.record(System.currentTimeMillis(), windowMs, itemsSold, net);
+        var notifier = services.sellNotifier();
+        if (notifier != null) {
+            notifier.recordSale(ownerId, itemsSold, net);
+        }
         services.dispatchEvent(new MinionSellEvent(cachedSnapshot, itemsSold, gross, net, taxPct));
         return new SellSummary(itemsSold, gross, net, taxPct);
     }
@@ -1208,7 +1443,14 @@ public final class MinionActor {
         putEquip(map, EquipmentSlot.CHEST_PLATE, factory.buildPacketItem(chest, ownerId, ownerName));
         putEquip(map, EquipmentSlot.LEGGINGS, factory.buildPacketItem(legs, ownerId, ownerName));
         putEquip(map, EquipmentSlot.BOOTS, factory.buildPacketItem(boots, ownerId, ownerName));
-        putEquip(map, EquipmentSlot.MAIN_HAND, factory.buildPacketItem(lv.handTool(), ownerId, ownerName));
+        ItemStack customHand = services.config().main().gameplay().tools().enabled()
+            ? ToolSupport.deserializeTool(customToolBytes)
+            : null;
+        if (customHand != null && !customHand.getType().isAir()) {
+            putEquip(map, EquipmentSlot.MAIN_HAND, SpigotConversionUtil.fromBukkitItemStack(customHand));
+        } else {
+            putEquip(map, EquipmentSlot.MAIN_HAND, factory.buildPacketItem(lv.handTool(), ownerId, ownerName));
+        }
         return map;
     }
 
@@ -1344,7 +1586,10 @@ public final class MinionActor {
             List.copyOf(storage),
             maxStorage,
             totalStoredItems(),
-            revision
+            revision,
+            customToolBytes,
+            lastWorkAt,
+            List.copyOf(upgrades)
         );
     }
 
@@ -1360,10 +1605,9 @@ public final class MinionActor {
     }
 
     private String formatNumber(double value) {
-        try {
-            return new DecimalFormat(services.config().main().gameplay().numberFormat()).format(value);
-        } catch (IllegalArgumentException ignored) {
-            return String.format("%.2f", value);
+        if (services.config().main().gameplay().compactNumberFormat()) {
+            return NumberFormatUtil.formatCompact(value);
         }
+        return NumberFormatUtil.formatStandard(value, services.config().main().gameplay().numberFormat());
     }
 }

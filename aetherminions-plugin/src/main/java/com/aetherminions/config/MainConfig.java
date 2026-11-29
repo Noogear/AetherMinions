@@ -275,6 +275,40 @@ public record MainConfig(
         }
     }
 
+    public record ToolSettings(
+        @Default("true") boolean enabled,
+        @Default("false") boolean requirePlayerTool,
+        @Default("false") boolean consumeDurability,
+        @Default("true") boolean respectUnbreaking,
+        @Default("true") boolean preventBreak,
+        @Default("true") boolean allowMending,
+        @Default("0.06") double efficiencySpeedBonusPerLevel
+    ) {
+        public static final ToolSettings DEFAULT = new ToolSettings(true, false, false, true, true, true, 0.06);
+
+        public ToolSettings {
+            if (efficiencySpeedBonusPerLevel < 0.0 || !Double.isFinite(efficiencySpeedBonusPerLevel)) {
+                efficiencySpeedBonusPerLevel = 0.06;
+            }
+        }
+    }
+
+    public record OfflineCatchupSettings(
+        @Default("false") boolean enabled,
+        @Default("24") @Range(min = 1, max = 720) int maxHours,
+        @Default("0.5") double efficiencyMultiplier,
+        @Default("true") boolean consumeHunger,
+        @Default("true") boolean notifyOwner
+    ) {
+        public static final OfflineCatchupSettings DEFAULT = new OfflineCatchupSettings(false, 24, 0.5, true, true);
+
+        public OfflineCatchupSettings {
+            if (maxHours <= 0) maxHours = 24;
+            if (!Double.isFinite(efficiencyMultiplier) || efficiencyMultiplier <= 0.0) efficiencyMultiplier = 0.5;
+            if (efficiencyMultiplier > 2.0) efficiencyMultiplier = 2.0;
+        }
+    }
+
     public record GameplaySettings(
         boolean requireOwnerOnlineToWork,
         boolean enableAuditLogs,
@@ -292,19 +326,35 @@ public record MainConfig(
         boolean syncProtectionCheckOnWork,
         AdvancedGameplaySettings advanced,
         ClickBindings clickActions,
-        VisualSettings visuals
+        VisualSettings visuals,
+        ToolSettings tools,
+        OfflineCatchupSettings offlineCatchup,
+        @Default("true") boolean compactNumberFormat,
+        @Default("12000") @Range(min = 0, max = 720000) int salesSummaryIntervalTicks,
+        @Default("600") @Range(min = 60, max = 86400) int salesWindowSeconds,
+        @Default("32767") @Range(min = 0, max = 32767) int maxCollectorPickupDelay
     ) {
         public static final GameplaySettings DEFAULT = new GameplaySettings(
             true, true, false, false, false, 3, 100.0, 48, 32, true, true, "#,##0.00", true, true,
             AdvancedGameplaySettings.DEFAULT,
             ClickBindings.DEFAULT,
-            VisualSettings.DEFAULT
+            VisualSettings.DEFAULT,
+            ToolSettings.DEFAULT,
+            OfflineCatchupSettings.DEFAULT,
+            true,
+            12000,
+            600,
+            32767
         );
 
         public GameplaySettings {
             if (advanced == null) advanced = AdvancedGameplaySettings.DEFAULT;
             if (clickActions == null) clickActions = ClickBindings.DEFAULT;
             if (visuals == null) visuals = VisualSettings.DEFAULT;
+            if (tools == null) tools = ToolSettings.DEFAULT;
+            if (offlineCatchup == null) offlineCatchup = OfflineCatchupSettings.DEFAULT;
+            if (salesWindowSeconds < 60) salesWindowSeconds = 600;
+            if (maxCollectorPickupDelay <= 0) maxCollectorPickupDelay = 32767;
         }
 
         public GameplaySettings(
@@ -330,7 +380,13 @@ public record MainConfig(
                 syncProtectionCheckOnWork,
                 AdvancedGameplaySettings.DEFAULT,
                 ClickBindings.DEFAULT,
-                VisualSettings.DEFAULT
+                VisualSettings.DEFAULT,
+                ToolSettings.DEFAULT,
+                OfflineCatchupSettings.DEFAULT,
+                true,
+                12000,
+                600,
+                32767
             );
         }
 
@@ -536,7 +592,11 @@ public record MainConfig(
         @Comment("是否按每个工种单独计算放置上限，false 表示共享全局总上限")
         boolean perJobTypeLimit,
         @Comment("上限权限组：玩家同时拥有多个权限时取最大上限")
-        List<LimitGroup> groups
+        List<LimitGroup> groups,
+        @Comment("单个岛屿/领地内所有玩家共享的最大工偶总数（0=不限制，防止多小号堆满工偶）")
+        @Default("0") @Range(min = 0, max = 10000) int maxPerRegion,
+        @Comment("单个区块内允许放置的最大工偶数量（0=不限制，防止农场扎堆拖慢 Folia 区域线程）")
+        @Default("0") @Range(min = 0, max = 1000) int maxPerChunk
     ) {
         public static final PlaceLimitSettings DEFAULT = new PlaceLimitSettings(
             false,
@@ -544,8 +604,14 @@ public record MainConfig(
                 new LimitGroup("aetherminions.limit.default", 3),
                 new LimitGroup("aetherminions.limit.vip", 6),
                 new LimitGroup("aetherminions.limit.mvp", 12)
-            )
+            ),
+            0,
+            0
         );
+
+        public PlaceLimitSettings(boolean perJobTypeLimit, List<LimitGroup> groups) {
+            this(perJobTypeLimit, groups, 0, 0);
+        }
     }
 
     public record FeedFoodSpec(

@@ -72,6 +72,21 @@ messages:
   admin-reloaded: "{prefix}<green>AetherMinions 配置与工种模板热重载成功！共加载 <aqua>{jobs}</aqua> 个工种、<yellow>{skins}</yellow> 套皮肤。"
   admin-about: "{prefix}<#47D4FF>AetherMinions <gray>v{version} | 异步分片数: <aqua>{shards}</aqua> | 当前在线工偶数: <yellow>{minions}</yellow>"
 
+  seller-summary: "<green>最近工偶自动出售汇总: 共 <yellow>{count} <green>笔，<yellow>{amount} <green>件物品，净收益 <gold>{money}</gold>。"
+  tool-equipped: "<green>已为工偶装备自定义工具 <aqua>{tool}</aqua>。"
+  tool-unequipped: "<yellow>已取回工偶装备的自定义工具。"
+  tool-invalid: "<red>主手物品不是该工种可用的有效工具。"
+  tool-unsupported: "<red>当前工种不支持装备自定义工具或功能已关闭。"
+  tool-paused-durability: "<yellow>工偶 <aqua>{name}</aqua> 的工具耐久即将耗尽，已自动暂停以防损毁！"
+  tool-broken: "<red>工偶 <aqua>{name}</aqua> 装备的工具耐久耗尽已损坏。"
+  upgrade-equipped: "<green>已将插件模块 <aqua>{module}</aqua> 安装到槽位 <gold>#{slot}</gold>。"
+  upgrade-unequipped: "<yellow>已从槽位 <gold>#{slot}</gold> 卸下插件模块。"
+  upgrade-slot-locked: "<red>该插件槽尚未解锁，请先提升工偶等级。"
+  upgrade-invalid: "<red>主手物品不是有效的工偶插件模块或燃料。"
+  offline-catchup-summary: "<green>离线补算完成: 离线期间 <aqua>{minions}</aqua> 名工偶共补算产出 <yellow>{items}</yellow> 件物品。"
+  limit-region-reached: "<red>当前岛屿/领地内的工偶数量已达上限 (<gold>{max}</gold>)。"
+  limit-chunk-reached: "<red>当前区块内的工偶数量已达上限 (<gold>{max}</gold>)。"
+
 talk-lines:
   - "<gray>「今天也是元气满满的劳作日，老板 <aqua>{owner}</aqua>！」"
   - "<gray>「我已经认真完成 <yellow>{stat}</yellow> 次作业啦~」"

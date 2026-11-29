@@ -1,7 +1,7 @@
 # 单个工偶主控面板（点击实体打开，基于 Signal 实时刷新状态）
 title: "<#47D4FF>工偶管理 <gray>- <white>{name}"
 rows:
-  - "####I####"
+  - "##W#I#O##"
   - "#S#+#R#E#"
   - "#F#M#C#T#"
   - "#G#U#K#P#"
@@ -125,6 +125,21 @@ buttons:
     action: "back"
     material: "DARK_OAK_DOOR"
     name: "<aqua>返回"
+  W:
+    action: "manage_tool"
+    material: "DIAMOND_PICKAXE"
+    name: "<aqua><bold>自定义附魔工具槽"
+    lore:
+      - "<gray>装备玩家自带附魔工具（支持时运/精准采集/抢夺/效率等）"
+      - "<green>左键 <gray>» 装备/替换主手所持工具"
+      - "<yellow>右键 <gray>» 取回当前装备的工具"
+  O:
+    action: "open_upgrades"
+    material: "NETHER_STAR"
+    name: "<gold><bold>插件槽与加速燃料"
+    lore:
+      - "<gray>管理压缩机、自动熔炼、自动出售、范围扩张与燃料"
+      - "<green>点击打开插件槽面板"
   Q:
     action: "close"
     material: "BARRIER"

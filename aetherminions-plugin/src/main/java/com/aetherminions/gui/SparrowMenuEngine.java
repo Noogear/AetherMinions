@@ -20,6 +20,8 @@ import net.momirealms.sparrow.ui.inventory.VirtualInventory;
 import net.momirealms.sparrow.ui.item.Item;
 import net.momirealms.sparrow.ui.item.ItemBuilder;
 import net.momirealms.sparrow.ui.pane.Element;
+import net.momirealms.sparrow.ui.pane.NormalPane;
+import net.momirealms.sparrow.ui.item.guard.ItemGuards;
 import net.momirealms.sparrow.ui.pane.Pane;
 import net.momirealms.sparrow.ui.pane.page.Page;
 import net.momirealms.sparrow.ui.state.MutableSignal;
@@ -64,6 +66,8 @@ public final class SparrowMenuEngine {
 
     private final MinionRuntime runtime;
     private final MinionServiceImpl service;
+    private volatile @Nullable MenuLayoutSpec cachedMainLayout;
+    private volatile @Nullable NormalPane cachedMainPane;
 
     public SparrowMenuEngine(MinionRuntime runtime, MinionServiceImpl service) {
         this.runtime = runtime;
@@ -210,40 +214,95 @@ public final class SparrowMenuEngine {
             "#.......#",
             "#########"
         );
-        var pane = MenuSupport.createPaneBuilder(layout, runtime, player);
-        MenuSupport.bindStandardNavigation(pane, layout, runtime, player, null, btn -> switch (btn.action().toLowerCase(Locale.ROOT)) {
-            case "my_minions" -> click -> {
-                runtime.config().sounds().play(player, "ui-click");
-                openMyMinionsMenu(player, click.window());
-            };
-            case "shop" -> click -> {
-                runtime.config().sounds().play(player, "ui-click");
-                openShopMenu(player, click.window());
-            };
-            case "logs" -> click -> {
-                runtime.config().sounds().play(player, "ui-click");
-                openLogsMenu(player, false, click.window());
-            };
-            case "admin_minions" -> click -> {
-                if (!player.hasPermission("aetherminions.admin")) {
-                    runtime.config().messages().send(player, "no-permission");
-                    runtime.config().sounds().play(player, "error");
-                    return;
-                }
-                runtime.config().sounds().play(player, "ui-click");
-                openAdminMinionsMenu(player, click.window());
-            };
-            default -> click -> runtime.config().sounds().play(player, "ui-click");
-        });
+        NormalPane sharedPane = getOrCompileSharedMainPane(layout);
         MenuSupport.openOrNavigate(
             parent,
             player,
             runtime.config().messages().deserialize(layout.title()),
-            pane.build(),
+            sharedPane,
             runtime,
             null,
             null
         );
+    }
+
+    /**
+     * Compiles a globally shared frozen {@link NormalPane} for {@code main.yml}.
+     * Static icons use {@code setItemProviderConstant}, while viewer-dependent icons
+     * (such as {@code skin: mirror} or {@code {placeholder}} / {@code %papi%} templates)
+     * evaluate dynamically via {@code ctx.player()} so no cross-viewer data ever leaks.
+     */
+    private NormalPane getOrCompileSharedMainPane(MenuLayoutSpec layout) {
+        if (cachedMainLayout == layout && cachedMainPane != null) {
+            return cachedMainPane;
+        }
+        synchronized (this) {
+            if (cachedMainLayout == layout && cachedMainPane != null) {
+                return cachedMainPane;
+            }
+            Pane.Builder<NormalPane, ?> pane = Pane.builder(layout.structure());
+            if (layout.fillerItem() != null && layout.structure().contains("#") && !layout.buttons().containsKey('#')) {
+                pane.addIngredient('#', MenuSupport.resolveFillerItem(layout, runtime, null));
+            }
+            for (Map.Entry<Character, MenuLayoutSpec.ButtonSpec> entry : layout.buttons().entrySet()) {
+                char sym = entry.getKey();
+                MenuLayoutSpec.ButtonSpec btn = entry.getValue();
+                if (btn.item() == null || !layout.structure().contains(String.valueOf(sym))) {
+                    continue;
+                }
+                String action = btn.action() == null ? "" : btn.action().trim().toLowerCase(Locale.ROOT);
+                var itemBuilder = net.momirealms.sparrow.ui.item.Item.builder()
+                    .addClickGuard(ItemGuards.throttle(MenuSupport.DEFAULT_CLICK_THROTTLE_MS));
+                if (MenuLayoutSpec.isStrictlyStatic(btn.item())) {
+                    itemBuilder.setItemProviderConstant(runtime.itemFactory().buildBukkit(btn.item(), null, ""));
+                } else {
+                    ItemTemplateSpec template = btn.item();
+                    itemBuilder.setItemProvider(ctx ->
+                        runtime.itemFactory().buildBukkit(template, ctx.player().getUniqueId(), ctx.player().getName())
+                    );
+                }
+                itemBuilder.addClickHandler(click -> {
+                    Player viewer = click.player();
+                    switch (action) {
+                        case "my_minions" -> {
+                            runtime.config().sounds().play(viewer, "ui-click");
+                            openMyMinionsMenu(viewer, click.window());
+                        }
+                        case "shop" -> {
+                            runtime.config().sounds().play(viewer, "ui-click");
+                            openShopMenu(viewer, click.window());
+                        }
+                        case "logs" -> {
+                            runtime.config().sounds().play(viewer, "ui-click");
+                            openLogsMenu(viewer, false, click.window());
+                        }
+                        case "admin_minions" -> {
+                            if (!viewer.hasPermission("aetherminions.admin")) {
+                                runtime.config().messages().send(viewer, "no-permission");
+                                runtime.config().sounds().play(viewer, "error");
+                                return;
+                            }
+                            runtime.config().sounds().play(viewer, "ui-click");
+                            openAdminMinionsMenu(viewer, click.window());
+                        }
+                        case "back" -> {
+                            runtime.config().sounds().play(viewer, "ui-click");
+                            click.window().backOrClose();
+                        }
+                        case "close" -> {
+                            runtime.config().sounds().play(viewer, "ui-click");
+                            click.window().close();
+                        }
+                        default -> runtime.config().sounds().play(viewer, "ui-click");
+                    }
+                });
+                pane.addIngredient(sym, itemBuilder.build());
+            }
+            NormalPane frozen = pane.setFrozen(true).build();
+            this.cachedMainLayout = layout;
+            this.cachedMainPane = frozen;
+            return frozen;
+        }
     }
 
     public void openMyMinionsMenu(Player player) {

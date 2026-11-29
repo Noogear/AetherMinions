@@ -11,6 +11,7 @@ import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import net.momirealms.sparrow.ui.item.Item;
 import net.momirealms.sparrow.ui.item.ItemBuilder;
 import net.momirealms.sparrow.ui.item.click.ItemClick;
+import net.momirealms.sparrow.ui.item.guard.ItemGuards;
 import net.momirealms.sparrow.ui.pane.NormalPane;
 import net.momirealms.sparrow.ui.pane.Pane;
 import net.momirealms.sparrow.ui.pane.page.Page;
@@ -40,6 +41,10 @@ import java.util.function.Function;
  */
 final class MenuSupport {
 
+    static final long DEFAULT_CLICK_THROTTLE_MS = 100L;
+    private static final java.util.Map<MenuLayoutSpec, Item> STATIC_FILLER_CACHE =
+        java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
     private MenuSupport() {
     }
 
@@ -59,12 +64,26 @@ final class MenuSupport {
     }
 
     static Pane.Builder<NormalPane, ?> createPaneBuilder(MenuLayoutSpec layout, MinionRuntime runtime, Player viewer) {
-        Pane.Builder<NormalPane, ?> pane = Pane.builder(layout.patternArray());
-        if (layout.fillerItem() != null && containsChar(layout.patternArray(), '#') && !layout.buttons().containsKey('#')) {
-            ItemStack filler = runtime.itemFactory().buildBukkit(layout.fillerItem(), viewer.getUniqueId(), viewer.getName());
-            pane.addIngredient('#', Item.simple(filler));
+        Pane.Builder<NormalPane, ?> pane = Pane.builder(layout.structure());
+        if (layout.fillerItem() != null && layout.structure().contains("#") && !layout.buttons().containsKey('#')) {
+            pane.addIngredient('#', resolveFillerItem(layout, runtime, viewer));
         }
         return pane;
+    }
+
+    static Item resolveFillerItem(MenuLayoutSpec layout, MinionRuntime runtime, @Nullable Player viewer) {
+        ItemTemplateSpec fillerSpec = layout.fillerItem();
+        if (fillerSpec == null) {
+            return Item.EMPTY;
+        }
+        if (MenuLayoutSpec.isStrictlyStatic(fillerSpec)) {
+            return STATIC_FILLER_CACHE.computeIfAbsent(layout, key ->
+                Item.simple(runtime.itemFactory().buildBukkit(fillerSpec, null, ""))
+            );
+        }
+        return Item.builder()
+            .setItemProvider(ctx -> runtime.itemFactory().buildBukkit(fillerSpec, ctx.player().getUniqueId(), ctx.player().getName()))
+            .build();
     }
 
     static void bindStandardNavigation(
@@ -95,6 +114,7 @@ final class MenuSupport {
                 ItemStack icon = runtime.itemFactory().buildBukkit(btn.item(), viewer.getUniqueId(), viewer.getName(), titleResolvers);
                 pane.addIngredient(sym, Item.builder()
                     .setItemProviderConstant(icon)
+                    .addClickGuard(ItemGuards.throttle(DEFAULT_CLICK_THROTTLE_MS))
                     .addClickHandler(click -> {
                         runtime.config().sounds().play(viewer, "ui-click");
                         click.window().backOrClose();
@@ -105,6 +125,7 @@ final class MenuSupport {
                 ItemStack icon = runtime.itemFactory().buildBukkit(btn.item(), viewer.getUniqueId(), viewer.getName(), titleResolvers);
                 pane.addIngredient(sym, Item.builder()
                     .setItemProviderConstant(icon)
+                    .addClickGuard(ItemGuards.throttle(DEFAULT_CLICK_THROTTLE_MS))
                     .addClickHandler(click -> {
                         runtime.config().sounds().play(viewer, "ui-click");
                         click.window().close();
@@ -114,7 +135,10 @@ final class MenuSupport {
             Consumer<ItemClick> handler = customActionResolver.apply(btn);
             if (handler != null) {
                 ItemStack icon = runtime.itemFactory().buildBukkit(btn.item(), viewer.getUniqueId(), viewer.getName(), titleResolvers);
-                pane.addIngredient(sym, Item.builder().setItemProviderConstant(icon).addClickHandler(handler));
+                pane.addIngredient(sym, Item.builder()
+                    .setItemProviderConstant(icon)
+                    .addClickGuard(ItemGuards.throttle(DEFAULT_CLICK_THROTTLE_MS))
+                    .addClickHandler(handler));
             }
         }
     }
@@ -128,6 +152,7 @@ final class MenuSupport {
     ) {
         return Item.builder()
             .dependsOn(page.page(), page.count())
+            .addClickGuard(ItemGuards.throttle(DEFAULT_CLICK_THROTTLE_MS))
             .setItemProvider(ctx -> {
                 int current = page.page().get() + 1;
                 int total = Math.max(1, page.count().get());

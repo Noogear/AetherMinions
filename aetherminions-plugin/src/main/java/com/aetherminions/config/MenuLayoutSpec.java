@@ -2,6 +2,7 @@ package com.aetherminions.config;
 
 import com.aether.config.view.ConfigSection;
 import com.aetherminions.api.appearance.ItemTemplateSpec;
+import net.momirealms.sparrow.ui.pane.Structure;
 import org.bukkit.Material;
 import org.jetbrains.annotations.Nullable;
 
@@ -49,6 +50,7 @@ public final class MenuLayoutSpec {
     private final Map<Character, ButtonSpec> buttons;
     private final @Nullable ItemTemplateSpec templateItem;
     private final @Nullable ItemTemplateSpec fillerItem;
+    private final Structure structure;
 
     public MenuLayoutSpec(
         String id,
@@ -64,6 +66,7 @@ public final class MenuLayoutSpec {
         this.buttons = Map.copyOf(buttons);
         this.templateItem = templateItem;
         this.fillerItem = fillerItem;
+        this.structure = Structure.of(this.rows.toArray(String[]::new));
     }
 
     public String id() {
@@ -74,8 +77,29 @@ public final class MenuLayoutSpec {
         return title;
     }
 
+    public Structure structure() {
+        return structure;
+    }
+
     public String[] patternArray() {
         return rows.toArray(String[]::new);
+    }
+
+    public static boolean isStrictlyStatic(@Nullable ItemTemplateSpec spec) {
+        if (spec == null) return true;
+        if (spec.skullSkin() != null && spec.skullSkin().getClass().getSimpleName().toLowerCase(java.util.Locale.ROOT).contains("mirror")) return false;
+        if (containsDynamic(spec.displayName())) return false;
+        for (String line : spec.lore()) {
+            if (containsDynamic(line)) return false;
+        }
+        return true;
+    }
+
+    private static boolean containsDynamic(@Nullable String s) {
+        if (s == null || s.isEmpty()) return false;
+        if (s.indexOf('{') >= 0) return true;
+        int pct = s.indexOf('%');
+        return pct >= 0 && s.indexOf('%', pct + 1) > pct;
     }
 
     public Map<Character, ButtonSpec> buttons() {

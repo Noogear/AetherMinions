@@ -1,0 +1,39 @@
+# 管理员全服工偶总览菜单 (/aminion list)
+title: "<red><bold>全服工偶管理 <gray>(<yellow>{count}<gray>)"
+rows:
+  - "#########"
+  - "#.......#"
+  - "#.......#"
+  - "#.......#"
+  - "###<#>#B#"
+
+filler-item:
+  material: "BLACK_STAINED_GLASS_PANE"
+  name: " "
+
+template-item:
+  material: "PLAYER_HEAD"
+  skin: "mirror"
+  name: "<gold>{name} <gray>[<aqua>{owner}<gray>]"
+  lore:
+    - "<gray>工种: <white>{job_name} <gray>| 等级: <gold>Lv.{level}"
+    - "<gray>状态: {status} <gray>| 饱食度: <green>{hunger}<gray>/<dark_green>{max_hunger}"
+    - "<gray>存储: <yellow>{items}<gray>/<gold>{max_items} <gray>| 累计: <aqua>{stat}"
+    - "<gray>位置: <white>{world} ({x}, {y}, {z})"
+    - ""
+    - "<green>左键 <gray>» 立即传送查看"
+    - "<aqua>右键 <gray>» 强制打开该工偶管理面板"
+
+buttons:
+  "<":
+    action: "prev_page"
+    material: "ARROW"
+    name: "<yellow>上一页 <gray>({page}/{total_pages})"
+  ">":
+    action: "next_page"
+    material: "ARROW"
+    name: "<yellow>下一页 <gray>({page}/{total_pages})"
+  B:
+    action: "back"
+    material: "DARK_OAK_DOOR"
+    name: "<aqua>返回"

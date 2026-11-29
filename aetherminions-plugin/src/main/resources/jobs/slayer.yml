@@ -1,0 +1,117 @@
+# 猎手工偶配置（默认采用 PLAYER 真人模型，攻击范围内允许的生物并安全收取掉落物）
+strategy: slayer
+translated-name: "猎手工偶"
+custom-name: "{owner} 的猎手"
+model-type: PLAYER
+player-skin: "mirror"
+shop-price: 2500.0
+show-on-shop: true
+feed-money-price: 60.0
+
+place-item:
+  material: "DIAMOND_SWORD"
+  name: "<#47D4FF>{job_name} <gray>[<gold>Lv.{level}<gray>]"
+  lore:
+    - "<gray>使用 <gold>PLAYER 真人玩家模型 <gray>出战"
+    - "<gray>自动攻击周围怪物并精准回收战利品与经验"
+    - "<gray>等级: <gold>{level} <gray>| 饱食度: <green>{hunger}<gray>/<dark_green>{max_hunger}"
+
+armor:
+  color: "#B22222"
+  helmet:
+    material: "IRON_HELMET"
+  chestplate:
+    material: "IRON_CHESTPLATE"
+  leggings:
+    material: "IRON_LEGGINGS"
+  boots:
+    material: "IRON_BOOTS"
+
+particle:
+  type: "SWEEP_ATTACK"
+  chance: 70.0
+  count: 1
+
+filter:
+  mode: WHITE_LIST
+  targets:
+    - "ZOMBIE"
+    - "SKELETON"
+    - "CREEPER"
+    - "SPIDER"
+    - "CAVE_SPIDER"
+    - "ENDERMAN"
+    - "BLAZE"
+    - "WITHER_SKELETON"
+    - "SLIME"
+    - "MAGMA_CUBE"
+    - "DROWNED"
+    - "PIGLIN"
+    - "COW"
+    - "PIG"
+    - "SHEEP"
+    - "CHICKEN"
+
+exp:
+  DEFAULT: 5
+  ENDERMAN: 10
+  BLAZE: 12
+
+levels:
+  "1":
+    action-ticks: 60
+    move-ticks: 30
+    talk-ticks: 420
+    max-storage: 192
+    max-hunger: 120
+    range: 3
+    upgrade-price: 0
+    hand:
+      material: "IRON_SWORD"
+    drop-exp-chance: 60.0
+    smelt-ability: false
+    sell-ability: true
+    auto-smelt: false
+    auto-sell: false
+    sell-multiplier: 1.0
+    tax-percent: 6.0
+  "2":
+    action-ticks: 40
+    move-ticks: 25
+    talk-ticks: 420
+    max-storage: 384
+    max-hunger: 180
+    range: 4
+    upgrade-price: 4500
+    hand:
+      material: "DIAMOND_SWORD"
+    drop-exp-chance: 80.0
+    smelt-ability: false
+    sell-ability: true
+    auto-smelt: false
+    auto-sell: false
+    sell-multiplier: 1.1
+    tax-percent: 4.0
+  "3":
+    action-ticks: 25
+    move-ticks: 20
+    talk-ticks: 420
+    max-storage: 768
+    max-hunger: 250
+    range: 5
+    upgrade-price: 12000
+    hand:
+      material: "NETHERITE_SWORD"
+    drop-exp-chance: 100.0
+    smelt-ability: false
+    sell-ability: true
+    auto-smelt: false
+    auto-sell: false
+    sell-multiplier: 1.2
+    tax-percent: 2.0
+
+extras:
+  slayer-damage: 24.0
+  act-like-player: true
+  slayer-scale-with-tool: true
+  slayer-max-targets-per-tick: 6

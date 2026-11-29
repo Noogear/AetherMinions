@@ -1,0 +1,221 @@
+package com.aetherminions.actor;
+
+import com.aether.config.core.ResourceProvider;
+import com.aetherminions.api.model.BlockPos;
+import com.aetherminions.api.model.MinionFacing;
+import com.aetherminions.api.model.MinionLogEntry;
+import com.aetherminions.api.model.MinionSettings;
+import com.aetherminions.api.model.MinionSnapshot;
+import com.aetherminions.appearance.ItemFactory;
+import com.aetherminions.appearance.SkinService;
+import com.aetherminions.config.PluginConfig;
+import com.aether.protection.ProtectionService;
+import com.aetherminions.integration.VaultEconomyBridge;
+import com.aetherminions.integration.WorthService;
+import com.aetherminions.job.FeederJob;
+import com.aetherminions.job.JobServices;
+import com.aetherminions.job.MinerJob;
+import com.aetherminions.packet.MinionSceneNode;
+import com.aetherminions.packet.PacketDispatcher;
+import com.aetherminions.packet.PacketInteractionRouter;
+import com.aetherminions.packet.StaticMinionSpatialIndex;
+import com.aetherminions.runtime.LoadedChunkRegistry;
+import com.aetherminions.runtime.OnlineOwnerRegistry;
+import com.aetherminions.runtime.RegionWorkDispatcher;
+import com.aetherminions.runtime.WorkerShard;
+import com.aetherminions.runtime.WorkerShardGroup;
+import com.aetherminions.storage.MinionStorage;
+import com.github.retrooper.packetevents.wrapper.PacketWrapper;
+import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
+import org.bukkit.event.Event;
+import org.bukkit.plugin.Plugin;
+import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
+import java.util.Collection;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class ActorAndFeederTest {
+
+    @Test
+    void actorMutationsAndAsyncFeederJobExecuteCleanlyOnShard(@TempDir Path tempDir) throws Exception {
+        ResourceProvider classpathProvider = path -> {
+            String normalized = path.startsWith("/") ? path.substring(1) : path;
+            return ActorAndFeederTest.class.getClassLoader().getResourceAsStream(normalized);
+        };
+        PluginConfig cfg = new PluginConfig(PluginConfig.createConfigManager(), tempDir, classpathProvider, d -> {});
+        WorkerShardGroup shards = new WorkerShardGroup(1, null, err -> fail(err));
+        shards.startAll();
+        WorkerShard shard = shards.primaryShard();
+
+        try {
+            FakeServices services = new FakeServices(cfg);
+            UUID ownerId = UUID.randomUUID();
+            UUID minerId = UUID.randomUUID();
+            UUID feederId = UUID.randomUUID();
+
+            MinionActor hungryMiner = new MinionActor(
+                new MinionStorage.StoredMinion(
+                    minerId, ownerId, "Bob", "miner", "矿工一号",
+                    new BlockPos("world", 10, 64, 10), MinionFacing.NORTH,
+                    1, 0L, 0, 20, null, null, MinionSettings.DEFAULTS, Set.of(), List.of()
+                ),
+                new MinerJob(), shard, services, null, null
+            );
+
+            MinionActor feeder = new MinionActor(
+                new MinionStorage.StoredMinion(
+                    feederId, ownerId, "Bob", "feeder", "供餐员",
+                    new BlockPos("world", 13, 64, 10), MinionFacing.SOUTH,
+                    1, 0L, 0, 100, null, null, MinionSettings.DEFAULTS, Set.of(), List.of()
+                ),
+                new FeederJob(), shard, services, null, null
+            );
+            MinionActor secondHungryFeeder = new MinionActor(
+                new MinionStorage.StoredMinion(
+                    UUID.randomUUID(), ownerId, "Bob", "feeder", "供餐员二号",
+                    new BlockPos("world", 12, 64, 10), MinionFacing.NORTH,
+                    1, 0L, 0, 15, null, null, MinionSettings.DEFAULTS, Set.of(), List.of()
+                ),
+                new FeederJob(), shard, services, null, null
+            );
+            services.actors.add(hungryMiner);
+            services.actors.add(feeder);
+            services.actors.add(secondHungryFeeder);
+
+            AtomicInteger snapshotUpdates = new AtomicInteger();
+            CountDownLatch bothUpdatedLatch = new CountDownLatch(2);
+            hungryMiner.addSnapshotListener(snap -> {
+                snapshotUpdates.incrementAndGet();
+                if (snap.hunger() > 20) {
+                    bothUpdatedLatch.countDown();
+                }
+            });
+            feeder.addSnapshotListener(snap -> {
+                if (snap.stats() >= 1 && snap.hunger() == 99) {
+                    bothUpdatedLatch.countDown();
+                }
+            });
+
+            // Trigger FeederJob purely asynchronously on the shard thread
+            shard.execute(() -> new FeederJob().executeAsyncTick(
+                feeder,
+                cfg.job("feeder"),
+                cfg.job("feeder").levelConfig(1),
+                feeder.snapshot(),
+                services
+            ));
+
+            assertTrue(bothUpdatedLatch.await(3, TimeUnit.SECONDS), "FeederJob should update both feeder and hungry minion asynchronously");
+            assertEquals(30, hungryMiner.snapshot().hunger());
+            assertEquals(15, secondHungryFeeder.snapshot().hunger(), "Feeder should skip other feeders by default");
+            assertTrue(feeder.snapshot().stats() >= 1);
+            assertEquals(99, feeder.snapshot().hunger());
+            assertFalse(services.logs.isEmpty(), "Feed action should record audit log");
+
+            CountDownLatch stateLatch = new CountDownLatch(1);
+            shard.execute(() -> {
+                hungryMiner.rotateClockwise(ownerId, "Bob");
+                hungryMiner.rename(ownerId, "Bob", "一个非常长非常长超过三十二个字符限制的名字测试文本ABCDEFGHIJK");
+                hungryMiner.addTrusted(ownerId, "Bob", UUID.randomUUID(), "Friend");
+                // Test auto-unlink on invalidated chest outcome
+                hungryMiner.linkChest(ownerId, "Bob", new BlockPos("world", 10, 64, 11));
+                hungryMiner.completeWorkCycle(new com.aetherminions.job.JobStrategy.WorkOutcome(
+                    1, List.of(), 2, List.of(), false, null, true, 0, 0.0, true
+                ));
+                stateLatch.countDown();
+            });
+            assertTrue(stateLatch.await(3, TimeUnit.SECONDS));
+
+            MinionSnapshot after = hungryMiner.snapshot();
+            assertEquals(MinionFacing.EAST, after.facing());
+            assertTrue(after.displayName().length() <= cfg.main().gameplay().maxNameLength());
+            assertEquals(1, after.trustedPlayers().size());
+            assertNull(after.linkedChest(), "Broken/invalidated chest should auto-unlink");
+            assertTrue(snapshotUpdates.get() >= 4);
+
+            // Verify resetName restores job template name and free upgrade succeeds without Vault & refills hunger
+            CountDownLatch resetLatch = new CountDownLatch(1);
+            shard.execute(() -> {
+                hungryMiner.resetName(ownerId, "Bob");
+                resetLatch.countDown();
+            });
+            assertTrue(resetLatch.await(3, TimeUnit.SECONDS));
+            assertEquals("Bob 的矿工", hungryMiner.snapshot().displayName());
+
+            org.bukkit.entity.Player ownerProxy = (org.bukkit.entity.Player) java.lang.reflect.Proxy.newProxyInstance(
+                org.bukkit.entity.Player.class.getClassLoader(),
+                new Class<?>[]{org.bukkit.entity.Player.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "getUniqueId" -> ownerId;
+                    case "getName" -> "Bob";
+                    default -> null;
+                }
+            );
+            // Paid upgrade fails gracefully when Vault is absent
+            CountDownLatch paidFailLatch = new CountDownLatch(1);
+            final MinionActor.UpgradeResult[] paidRes = new MinionActor.UpgradeResult[1];
+            shard.execute(() -> {
+                paidRes[0] = hungryMiner.upgrade(ownerProxy);
+                paidFailLatch.countDown();
+            });
+            assertTrue(paidFailLatch.await(3, TimeUnit.SECONDS));
+            assertFalse(paidRes[0].success());
+            assertEquals("upgrade-no-money", paidRes[0].messageKey());
+        } finally {
+            shards.shutdownAll(1500L);
+        }
+    }
+
+    private static final class FakeServices implements JobServices {
+        final PluginConfig cfg;
+        final OnlineOwnerRegistry owners = new OnlineOwnerRegistry();
+        final LoadedChunkRegistry chunks = new LoadedChunkRegistry();
+        final WorthService worth;
+        final VaultEconomyBridge economy = new VaultEconomyBridge();
+        final List<MinionActor> actors = new CopyOnWriteArrayList<>();
+        final List<MinionLogEntry> logs = new CopyOnWriteArrayList<>();
+
+        FakeServices(PluginConfig cfg) {
+            this.cfg = cfg;
+            this.worth = new WorthService(cfg);
+        }
+
+        @Override public @Nullable Plugin plugin() { return null; }
+        @Override public PluginConfig config() { return cfg; }
+        @Override public @Nullable RegionWorkDispatcher regionDispatcher() { return null; }
+        @Override public @Nullable ProtectionService protection() { return null; }
+        @Override public WorthService worth() { return worth; }
+        @Override public VaultEconomyBridge economy() { return economy; }
+        @Override public @Nullable StaticMinionSpatialIndex spatialIndex() { return null; }
+        @Override public @Nullable PacketDispatcher packetDispatcher() { return null; }
+        @Override public @Nullable PacketInteractionRouter interactionRouter() { return null; }
+        @Override public @Nullable SkinService skinService() { return null; }
+        @Override public @Nullable ItemFactory itemFactory() { return null; }
+        @Override public OnlineOwnerRegistry onlineOwners() { return owners; }
+        @Override public LoadedChunkRegistry loadedChunks() { return chunks; }
+        @Override public void emitParticles(UUID minionId, @Nullable String particleName, List<BlockPos> points, int count) {}
+        @Override public void refreshHologramViewers(MinionSceneNode node) {}
+        @Override public void syncModelReplacement(MinionSceneNode node, int oldPrimaryId, @Nullable WorkerShard shard) {}
+        @Override public void syncHologramToggle(MinionSceneNode node) {}
+        @Override public void sendNodeUpdatePackets(UUID minionId, List<PacketWrapper<?>> packets) {}
+        @Override public void dispatchEvent(Event event) {}
+        @Override public void appendLog(MinionLogEntry entry) { logs.add(entry); }
+        @Override public void markDirty(UUID minionId) {}
+        @Override public void notifyOwner(UUID ownerId, String messageKey, TagResolver... resolvers) {}
+        @Override public Collection<MinionActor> worldMinions(String worldName) { return actors; }
+        @Override public void deliverFeedPulse(MinionActor target, UUID sourceMinionId, int hungerAmount) {
+            target.shard().execute(() -> target.applyFeedPulse(hungerAmount, sourceMinionId));
+        }
+    }
+}

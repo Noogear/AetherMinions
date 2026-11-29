@@ -1,0 +1,49 @@
+# 工偶开关设置与铁砧改名菜单
+title: "<#47D4FF>工偶功能设置"
+rows:
+  - "#########"
+  - "#W#H#P#S#"
+  - "###N#B###"
+
+filler-item:
+  material: "GRAY_STAINED_GLASS_PANE"
+  name: " "
+
+buttons:
+  W:
+    action: "toggle_working"
+    material: "LEVER"
+    name: "<aqua>工作总开关 <gray>[{status}<gray>]"
+    lore:
+      - "<gray>控制该工偶是否执行周期性劳作"
+      - "<yellow>点击切换工作 / 暂停"
+  H:
+    action: "toggle_hologram"
+    material: "OAK_SIGN"
+    name: "<green>头顶全息开关 <gray>[<white>{hologram}<gray>]"
+    lore:
+      - "<gray>切换 TextDisplay 纯发包全息显示"
+  P:
+    action: "toggle_particle"
+    material: "FIREWORK_ROCKET"
+    name: "<gold>粒子特效开关 <gray>[<white>{particle}<gray>]"
+    lore:
+      - "<gray>控制作业时是否发送粒子特效包"
+  S:
+    action: "toggle_storage"
+    material: "CHEST"
+    name: "<yellow>内部存储收集 <gray>[<white>{storage_state}<gray>]"
+    lore:
+      - "<gray>关闭后仅向绑定的关联箱子输出"
+  N:
+    action: "rename"
+    material: "ANVIL"
+    name: "<light_purple><bold>铁砧重命名"
+    lore:
+      - "<gray>当前名称: <white>{name}"
+      - "<green>左键 <gray>» 打开铁砧修改工偶昵称"
+      - "<gold>右键 <gray>» 恢复工种默认名称"
+  B:
+    action: "back"
+    material: "DARK_OAK_DOOR"
+    name: "<aqua>返回工偶面板"

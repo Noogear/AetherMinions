@@ -1,0 +1,77 @@
+name: AetherMinions
+version: '${version}'
+main: com.aetherminions.AetherMinionsPlugin
+api-version: '1.21.4'
+folia-supported: true
+authors:
+  - AetherMinions
+description: High-performance sharded async pure-packet Minions plugin for Paper & Folia 1.21.4+ ~ 26.3
+
+dependencies:
+  server:
+    packetevents:
+      load: BEFORE
+      required: true
+      join-classpath: true
+    Vault:
+      load: BEFORE
+      required: false
+      join-classpath: true
+    PlaceholderAPI:
+      load: BEFORE
+      required: false
+      join-classpath: true
+    SkinsRestorer:
+      load: BEFORE
+      required: false
+      join-classpath: true
+    LuckPerms:
+      load: BEFORE
+      required: false
+      join-classpath: true
+    CraftEngine:
+      load: BEFORE
+      required: false
+      join-classpath: true
+    AetherChests:
+      load: BEFORE
+      required: false
+      join-classpath: true
+    RoseStacker:
+      load: BEFORE
+      required: false
+      join-classpath: true
+
+permissions:
+  aetherminions.use:
+    description: Allows using player minion commands and menus
+    default: true
+  aetherminions.command.openinv:
+    description: Allows opening minion storage via /minion openinv
+    default: true
+  aetherminions.admin:
+    description: Grants access to all AetherMinions admin commands and bypassing interact restrictions
+    default: op
+    children:
+      aetherminions.admin.give: true
+      aetherminions.admin.reload: true
+      aetherminions.admin.logs: true
+      aetherminions.admin.inspect: true
+      aetherminions.admin.interact: true
+      aetherminions.admin.list: true
+      aetherminions.admin.openshop: true
+      aetherminions.bypass.limit: true
+      aetherminions.bypass.protection: true
+      aetherminions.bypass.teleportcost: true
+  aetherminions.bypass.limit:
+    description: Bypass maximum minion placement limits
+    default: op
+  aetherminions.bypass.protection:
+    description: Bypass territory/skyblock protection checks
+    default: false
+  aetherminions.bypass.teleportcost:
+    description: Bypass money cost when teleporting to minions
+    default: op
+  aetherminions.limit.default:
+    description: Default minion placement limit group
+    default: true

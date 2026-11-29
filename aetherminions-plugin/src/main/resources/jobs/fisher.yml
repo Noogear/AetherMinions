@@ -1,0 +1,127 @@
+# 渔夫工偶配置（检测附近存在水源后，绝大部分逻辑直接在异步分片纯异步产出渔获）
+strategy: fisher
+translated-name: "渔夫工偶"
+custom-name: "{owner} 的渔夫"
+model-type: ARMOR_STAND
+player-skin: "mirror"
+shop-price: 2000.0
+show-on-shop: true
+feed-money-price: 55.0
+
+place-item:
+  material: "FISHING_ROD"
+  name: "<#47D4FF>{job_name} <gray>[<gold>Lv.{level}<gray>]"
+  lore:
+    - "<gray>在水域旁放置即可纯异步自动垂钓"
+    - "<gray>极低主线程消耗，海量部署友好"
+    - "<gray>等级: <gold>{level} <gray>| 饱食度: <green>{hunger}<gray>/<dark_green>{max_hunger}"
+
+armor:
+  color: "#1E90FF"
+  helmet:
+    material: "PLAYER_HEAD"
+    skin: "mirror"
+  chestplate:
+    material: "LEATHER_CHESTPLATE"
+  leggings:
+    material: "LEATHER_LEGGINGS"
+  boots:
+    material: "LEATHER_BOOTS"
+
+particle:
+  type: "BUBBLE"
+  chance: 75.0
+  count: 4
+
+filter:
+  mode: BLACK_LIST
+  targets: []
+
+exp:
+  DEFAULT: 3
+  TREASURE: 8
+
+levels:
+  "1":
+    action-ticks: 100
+    move-ticks: 40
+    talk-ticks: 420
+    max-storage: 128
+    max-hunger: 100
+    range: 3
+    upgrade-price: 0
+    hand:
+      material: "FISHING_ROD"
+    drop-exp-chance: 35.0
+    smelt-ability: false
+    sell-ability: true
+    auto-smelt: false
+    auto-sell: false
+    sell-multiplier: 1.0
+    tax-percent: 7.0
+  "2":
+    action-ticks: 75
+    move-ticks: 35
+    talk-ticks: 420
+    max-storage: 256
+    max-hunger: 150
+    range: 4
+    upgrade-price: 4000
+    hand:
+      material: "FISHING_ROD"
+    drop-exp-chance: 50.0
+    smelt-ability: false
+    sell-ability: true
+    auto-smelt: false
+    auto-sell: false
+    sell-multiplier: 1.1
+    tax-percent: 5.0
+  "3":
+    action-ticks: 50
+    move-ticks: 30
+    talk-ticks: 420
+    max-storage: 512
+    max-hunger: 200
+    range: 5
+    upgrade-price: 10000
+    hand:
+      material: "FISHING_ROD"
+    drop-exp-chance: 70.0
+    smelt-ability: false
+    sell-ability: true
+    auto-smelt: false
+    auto-sell: true
+    sell-multiplier: 1.2
+    tax-percent: 3.0
+
+extras:
+  water-search-x: 3
+  water-search-y: 2
+  water-search-z: 3
+  fisher-scale-with-tool: true
+  fisher-luck-bonus-per-level: 1.0
+  fish-loot:
+    - material: "COD"
+      chance: 52.0
+      min-amount: 1
+      max-amount: 2
+    - material: "SALMON"
+      chance: 28.0
+      min-amount: 1
+      max-amount: 2
+    - material: "TROPICAL_FISH"
+      chance: 10.0
+      min-amount: 1
+      max-amount: 1
+    - material: "PUFFERFISH"
+      chance: 6.0
+      min-amount: 1
+      max-amount: 1
+    - material: "NAUTILUS_SHELL"
+      chance: 2.5
+      min-amount: 1
+      max-amount: 1
+    - material: "NAME_TAG"
+      chance: 1.5
+      min-amount: 1
+      max-amount: 1

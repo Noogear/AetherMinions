@@ -1,0 +1,106 @@
+# 农夫工偶配置（自动翻土为湿润耕地，收获成熟作物并重置生长阶段）
+strategy: farmer
+translated-name: "农夫工偶"
+custom-name: "{owner} 的农夫"
+model-type: ARMOR_STAND
+player-skin: "mirror"
+shop-price: 1800.0
+show-on-shop: true
+feed-money-price: 45.0
+
+place-item:
+  material: "IRON_HOE"
+  name: "<#47D4FF>{job_name} <gray>[<gold>Lv.{level}<gray>]"
+  lore:
+    - "<gray>自动开垦脚下土壤并收割成熟农作物"
+    - "<gray>收割后保留作物幼苗继续生长"
+    - "<gray>等级: <gold>{level} <gray>| 饱食度: <green>{hunger}<gray>/<dark_green>{max_hunger}"
+
+armor:
+  color: "#E8B923"
+  helmet:
+    material: "PLAYER_HEAD"
+    skin: "mirror"
+  chestplate:
+    material: "LEATHER_CHESTPLATE"
+  leggings:
+    material: "LEATHER_LEGGINGS"
+  boots:
+    material: "LEATHER_BOOTS"
+
+particle:
+  type: "HAPPY_VILLAGER"
+  chance: 60.0
+  count: 2
+
+filter:
+  mode: BLACK_LIST
+  targets: []
+
+exp:
+  DEFAULT: 2
+
+levels:
+  "1":
+    action-ticks: 80
+    move-ticks: 40
+    talk-ticks: 420
+    max-storage: 192
+    max-hunger: 100
+    range: 2
+    upgrade-price: 0
+    hand:
+      material: "STONE_HOE"
+    drop-exp-chance: 25.0
+    smelt-ability: false
+    sell-ability: false
+    auto-smelt: false
+    auto-sell: false
+    sell-multiplier: 1.0
+    tax-percent: 8.0
+  "2":
+    action-ticks: 60
+    move-ticks: 35
+    talk-ticks: 420
+    max-storage: 384
+    max-hunger: 150
+    range: 3
+    upgrade-price: 3500
+    hand:
+      material: "IRON_HOE"
+    drop-exp-chance: 40.0
+    smelt-ability: false
+    sell-ability: true
+    auto-smelt: false
+    auto-sell: false
+    sell-multiplier: 1.05
+    tax-percent: 5.0
+  "3":
+    action-ticks: 40
+    move-ticks: 30
+    talk-ticks: 420
+    max-storage: 768
+    max-hunger: 220
+    range: 4
+    upgrade-price: 9000
+    hand:
+      material: "NETHERITE_HOE"
+    drop-exp-chance: 60.0
+    smelt-ability: false
+    sell-ability: true
+    auto-smelt: false
+    auto-sell: false
+    sell-multiplier: 1.15
+    tax-percent: 3.0
+
+extras:
+  till-soil: true
+  replant-crops: true
+  harvest-tall-crops: true
+  soil-filter:
+    mode: WHITE_LIST
+    targets:
+      - "DIRT"
+      - "GRASS_BLOCK"
+      - "COARSE_DIRT"
+      - "ROOTED_DIRT"

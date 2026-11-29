@@ -1,0 +1,23 @@
+# 虚拟投喂食物槽菜单（由 SparrowUI VirtualInventory 驱动）
+title: "<green><bold>放入食物投喂工偶"
+rows:
+  - "#########"
+  - "#.......#"
+  - "###C#B###"
+
+filler-item:
+  material: "GRAY_STAINED_GLASS_PANE"
+  name: " "
+
+buttons:
+  C:
+    action: "confirm_feed"
+    material: "GOLDEN_APPLE"
+    name: "<green><bold>确认喂食"
+    lore:
+      - "<gray>消耗上方槽位中的有效食物"
+      - "<yellow>未消耗或关闭时剩余食物会安全返还"
+  B:
+    action: "back"
+    material: "DARK_OAK_DOOR"
+    name: "<aqua>返回（返还物品）"

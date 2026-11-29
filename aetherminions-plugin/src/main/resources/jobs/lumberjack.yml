@@ -1,0 +1,115 @@
+# 伐木工偶配置（区域砍树含树冠，并支持自动补种对应树苗）
+strategy: lumberjack
+translated-name: "伐木工偶"
+custom-name: "{owner} 的伐木工"
+model-type: ARMOR_STAND
+player-skin: "mirror"
+shop-price: 1600.0
+show-on-shop: true
+feed-money-price: 50.0
+
+place-item:
+  material: "IRON_AXE"
+  name: "<#47D4FF>{job_name} <gray>[<gold>Lv.{level}<gray>]"
+  lore:
+    - "<gray>自动砍伐周围原木与树叶，并补种树苗"
+    - "<gray>等级: <gold>{level} <gray>| 饱食度: <green>{hunger}<gray>/<dark_green>{max_hunger}"
+    - "<gray>累计砍伐: <yellow>{stat}"
+
+armor:
+  color: "#6B8E23"
+  helmet:
+    material: "PLAYER_HEAD"
+    skin: "mirror"
+  chestplate:
+    material: "LEATHER_CHESTPLATE"
+  leggings:
+    material: "LEATHER_LEGGINGS"
+  boots:
+    material: "LEATHER_BOOTS"
+
+particle:
+  type: "HAPPY_VILLAGER"
+  chance: 55.0
+  count: 2
+
+filter:
+  mode: BLACK_LIST
+  targets: []
+
+exp:
+  DEFAULT: 2
+
+levels:
+  "1":
+    action-ticks: 80
+    move-ticks: 40
+    talk-ticks: 450
+    max-storage: 128
+    max-hunger: 100
+    range: 2
+    upgrade-price: 0
+    hand:
+      material: "STONE_AXE"
+    drop-exp-chance: 20.0
+    smelt-ability: false
+    sell-ability: false
+    auto-smelt: false
+    auto-sell: false
+    sell-multiplier: 1.0
+    tax-percent: 8.0
+  "2":
+    action-ticks: 60
+    move-ticks: 35
+    talk-ticks: 450
+    max-storage: 256
+    max-hunger: 140
+    range: 3
+    upgrade-price: 3000
+    hand:
+      material: "IRON_AXE"
+    drop-exp-chance: 35.0
+    smelt-ability: true
+    sell-ability: true
+    auto-smelt: false
+    auto-sell: false
+    sell-multiplier: 1.0
+    tax-percent: 5.0
+  "3":
+    action-ticks: 40
+    move-ticks: 30
+    talk-ticks: 450
+    max-storage: 640
+    max-hunger: 200
+    range: 4
+    upgrade-price: 8000
+    hand:
+      material: "NETHERITE_AXE"
+    drop-exp-chance: 55.0
+    smelt-ability: true
+    sell-ability: true
+    auto-smelt: false
+    auto-sell: false
+    sell-multiplier: 1.1
+    tax-percent: 3.0
+
+extras:
+  max-tree-height: 14
+  leaf-extra-range: 2
+  plant-saplings: true
+  collect-logs: true
+  collect-leaves: true
+  extra-logs: []
+  extra-leaves: []
+  soil-filter:
+    mode: WHITE_LIST
+    targets:
+      - "DIRT"
+      - "GRASS_BLOCK"
+      - "PODZOL"
+      - "MYCELIUM"
+      - "ROOTED_DIRT"
+      - "MOSS_BLOCK"
+      - "MUD"
+      - "CRIMSON_NYLIUM"
+      - "WARPED_NYLIUM"

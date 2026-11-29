@@ -1,0 +1,98 @@
+# 商人工偶配置（默认采用 PLAYER 真人模型，周期性自动收购关联箱子与内部库存中的可估值物品）
+strategy: seller
+translated-name: "商人工偶"
+custom-name: "{owner} 的商人"
+model-type: PLAYER
+player-skin: "mirror"
+shop-price: 3500.0
+show-on-shop: true
+feed-money-price: 65.0
+
+place-item:
+  material: "EMERALD"
+  name: "<#47D4FF>{job_name} <gray>[<gold>Lv.{level}<gray>]"
+  lore:
+    - "<gray>使用 <gold>PLAYER 真人玩家模型 <gray>站柜"
+    - "<gray>自动估算并出售关联箱子中的物品换取金币"
+    - "<gray>等级越高收购加成越高、税率越低"
+
+armor:
+  color: "#FFD700"
+  helmet:
+    material: "PLAYER_HEAD"
+    skin: "mirror"
+  chestplate:
+    material: "GOLDEN_CHESTPLATE"
+  leggings:
+    material: "GOLDEN_LEGGINGS"
+  boots:
+    material: "GOLDEN_BOOTS"
+
+particle:
+  type: "WAX_ON"
+  chance: 75.0
+  count: 3
+
+filter:
+  mode: BLACK_LIST
+  targets: []
+
+exp:
+  DEFAULT: 2
+
+levels:
+  "1":
+    action-ticks: 120
+    move-ticks: 40
+    talk-ticks: 450
+    max-storage: 128
+    max-hunger: 120
+    range: 1
+    upgrade-price: 0
+    hand:
+      material: "EMERALD"
+    drop-exp-chance: 10.0
+    smelt-ability: false
+    sell-ability: true
+    auto-smelt: false
+    auto-sell: true
+    sell-multiplier: 1.0
+    tax-percent: 8.0
+  "2":
+    action-ticks: 90
+    move-ticks: 35
+    talk-ticks: 450
+    max-storage: 256
+    max-hunger: 180
+    range: 1
+    upgrade-price: 6000
+    hand:
+      material: "GOLD_INGOT"
+    drop-exp-chance: 20.0
+    smelt-ability: false
+    sell-ability: true
+    auto-smelt: false
+    auto-sell: true
+    sell-multiplier: 1.15
+    tax-percent: 5.0
+  "3":
+    action-ticks: 60
+    move-ticks: 30
+    talk-ticks: 450
+    max-storage: 512
+    max-hunger: 250
+    range: 1
+    upgrade-price: 15000
+    hand:
+      material: "DIAMOND"
+    drop-exp-chance: 35.0
+    smelt-ability: false
+    sell-ability: true
+    auto-smelt: false
+    auto-sell: true
+    sell-multiplier: 1.3
+    tax-percent: 2.0
+
+extras:
+  seller-notify: true
+  seller-min-notify: 50.0

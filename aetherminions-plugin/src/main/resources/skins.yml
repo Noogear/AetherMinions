@@ -1,0 +1,72 @@
+# ==============================================================================
+# AetherMinions 皮肤库配置
+# 支持两种外观类型:
+#   1. ARMOR_STAND: 使用头颅 + 护甲搭配展示外观
+#   2. PLAYER: 纯发包玩家模型，支持 mirror（主人皮肤）/ 玩家名 / URL（SkinsRestorer）/ base64
+# ==============================================================================
+skins-version: 1
+
+skins:
+  cyber-knight:
+    display-name: "<aqua>赛博骑士"
+    model-type: ARMOR_STAND
+    player-skin: "mirror"
+    helmet:
+      material: "PLAYER_HEAD"
+      skin: "mirror"
+    chestplate:
+      material: "LEATHER_CHESTPLATE"
+      color: "#00D4FF"
+    leggings:
+      material: "LEATHER_LEGGINGS"
+      color: "#0088CC"
+    boots:
+      material: "LEATHER_BOOTS"
+      color: "#004466"
+    permission: "aetherminions.skin.cyber_knight"
+    icon:
+      material: "DIAMOND_HELMET"
+      name: "<aqua>赛博骑士皮肤 <gray>[{status}<gray>]"
+      lore:
+        - "<gray>类型: <yellow>盔甲架精细模型"
+        - "<gray>点击为该工偶换装赛博风蓝晶战甲"
+
+  owner-mirror:
+    display-name: "<gold>分身傀儡（真人模型）"
+    model-type: PLAYER
+    player-skin: "mirror"
+    chestplate:
+      material: "IRON_CHESTPLATE"
+    boots:
+      material: "IRON_BOOTS"
+    permission: "aetherminions.skin.owner_mirror"
+    icon:
+      material: "PLAYER_HEAD"
+      skin: "mirror"
+      name: "<gold>主人分身（玩家实体） <gray>[{status}<gray>]"
+      lore:
+        - "<gray>类型: <gold>PLAYER 真人发包模型"
+        - "<gray>实时同步主人自身的游戏皮肤"
+        - "<yellow>支持与 SkinsRestorer 联动动态刷新"
+
+  crimson-mage:
+    display-name: "<red>绯红术士"
+    model-type: ARMOR_STAND
+    helmet:
+      material: "REDSTONE_BLOCK"
+    chestplate:
+      material: "LEATHER_CHESTPLATE"
+      color: "#D12828"
+    leggings:
+      material: "LEATHER_LEGGINGS"
+      color: "#8C1515"
+    boots:
+      material: "LEATHER_BOOTS"
+      color: "#450808"
+    permission: "aetherminions.skin.crimson_mage"
+    icon:
+      material: "REDSTONE_BLOCK"
+      name: "<red>绯红术士皮肤 <gray>[{status}<gray>]"
+      lore:
+        - "<gray>类型: <yellow>盔甲架精细模型"
+        - "<gray>红石核心与深红法师袍搭配"

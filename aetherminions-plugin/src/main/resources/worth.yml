@@ -1,0 +1,51 @@
+# ==============================================================================
+# AetherMinions 内置物品收购价格表（单位：金币/个）
+# 同时支持外部插件通过 AetherMinionsAPI 注册自定义 PriceValuationProvider 扩展
+# ==============================================================================
+worth-version: 1
+
+enabled: true
+
+prices:
+  COBBLESTONE: 0.5
+  STONE: 1.0
+  DEEPSLATE: 0.8
+  COBBLED_DEEPSLATE: 0.6
+  COAL: 2.0
+  RAW_IRON: 4.0
+  IRON_INGOT: 5.0
+  RAW_COPPER: 2.5
+  COPPER_INGOT: 3.5
+  RAW_GOLD: 8.0
+  GOLD_INGOT: 10.0
+  REDSTONE: 2.0
+  LAPIS_LAZULI: 3.0
+  DIAMOND: 45.0
+  EMERALD: 50.0
+  NETHERITE_SCRAP: 120.0
+  NETHERITE_INGOT: 520.0
+  OAK_LOG: 2.0
+  BIRCH_LOG: 2.0
+  SPRUCE_LOG: 2.0
+  JUNGLE_LOG: 2.5
+  ACACIA_LOG: 2.5
+  DARK_OAK_LOG: 2.5
+  CHERRY_LOG: 3.0
+  WHEAT: 2.0
+  CARROT: 1.8
+  POTATO: 1.8
+  BEETROOT: 2.2
+  NETHER_WART: 4.0
+  MELON_SLICE: 1.5
+  PUMPKIN: 4.0
+  SUGAR_CANE: 2.0
+  COD: 4.0
+  SALMON: 6.0
+  TROPICAL_FISH: 12.0
+  PUFFERFISH: 10.0
+  ROTTEN_FLESH: 1.5
+  BONE: 2.5
+  STRING: 2.0
+  GUNPOWDER: 4.0
+  ENDER_PEARL: 12.0
+  BLAZE_ROD: 15.0

@@ -1,0 +1,31 @@
+# 皮肤切换菜单
+title: "<light_purple><bold>工偶皮肤库"
+rows:
+  - "#########"
+  - "#.......#"
+  - "#.......#"
+  - "##R<#>#B#"
+
+filler-item:
+  material: "GRAY_STAINED_GLASS_PANE"
+  name: " "
+
+buttons:
+  R:
+    action: "reset_skin"
+    material: "MILK_BUCKET"
+    name: "<yellow>恢复默认皮肤"
+    lore:
+      - "<gray>清除自定义皮肤，还原工种原始造型"
+  "<":
+    action: "prev_page"
+    material: "ARROW"
+    name: "<yellow>上一页 <gray>({page}/{total_pages})"
+  ">":
+    action: "next_page"
+    material: "ARROW"
+    name: "<yellow>下一页 <gray>({page}/{total_pages})"
+  B:
+    action: "back"
+    material: "DARK_OAK_DOOR"
+    name: "<aqua>返回工偶面板"

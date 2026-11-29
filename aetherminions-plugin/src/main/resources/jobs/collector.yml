@@ -1,0 +1,97 @@
+# 收集者工偶配置（吸取周围掉落物至内部存储或关联箱子，防止地面掉落物堆叠）
+strategy: collector
+translated-name: "收集者工偶"
+custom-name: "{owner} 的收集者"
+model-type: ARMOR_STAND
+player-skin: "mirror"
+shop-price: 2200.0
+show-on-shop: true
+feed-money-price: 45.0
+
+place-item:
+  material: "HOPPER"
+  name: "<#47D4FF>{job_name} <gray>[<gold>Lv.{level}<gray>]"
+  lore:
+    - "<gray>精准吸附周围地面掉落物并自动归类存放"
+    - "<gray>支持直接写入已绑定的箱子容器"
+    - "<gray>等级: <gold>{level} <gray>| 饱食度: <green>{hunger}<gray>/<dark_green>{max_hunger}"
+
+armor:
+  color: "#708090"
+  helmet:
+    material: "HOPPER"
+  chestplate:
+    material: "LEATHER_CHESTPLATE"
+  leggings:
+    material: "LEATHER_LEGGINGS"
+  boots:
+    material: "LEATHER_BOOTS"
+
+particle:
+  type: "PORTAL"
+  chance: 60.0
+  count: 4
+
+filter:
+  mode: BLACK_LIST
+  targets: []
+
+exp:
+  DEFAULT: 1
+
+levels:
+  "1":
+    action-ticks: 50
+    move-ticks: 40
+    talk-ticks: 420
+    max-storage: 256
+    max-hunger: 120
+    range: 4
+    upgrade-price: 0
+    hand:
+      material: "HOPPER"
+    drop-exp-chance: 15.0
+    smelt-ability: true
+    sell-ability: true
+    auto-smelt: false
+    auto-sell: false
+    sell-multiplier: 1.0
+    tax-percent: 6.0
+  "2":
+    action-ticks: 35
+    move-ticks: 30
+    talk-ticks: 420
+    max-storage: 512
+    max-hunger: 180
+    range: 6
+    upgrade-price: 4000
+    hand:
+      material: "CHEST"
+    drop-exp-chance: 25.0
+    smelt-ability: true
+    sell-ability: true
+    auto-smelt: false
+    auto-sell: false
+    sell-multiplier: 1.05
+    tax-percent: 4.0
+  "3":
+    action-ticks: 20
+    move-ticks: 25
+    talk-ticks: 420
+    max-storage: 1024
+    max-hunger: 260
+    range: 9
+    upgrade-price: 10000
+    hand:
+      material: "ENDER_CHEST"
+    drop-exp-chance: 40.0
+    smelt-ability: true
+    sell-ability: true
+    auto-smelt: false
+    auto-sell: false
+    sell-multiplier: 1.15
+    tax-percent: 2.0
+
+extras:
+  collector-max-items-per-cycle: 576
+  collector-overflow-cooldown-seconds: 10

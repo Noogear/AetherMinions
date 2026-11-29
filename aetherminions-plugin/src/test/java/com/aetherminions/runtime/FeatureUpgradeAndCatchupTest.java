@@ -45,11 +45,11 @@ class FeatureUpgradeAndCatchupTest {
         tracker.record(t0, windowMs, 10, 250.5);
         tracker.record(t0 + 5_000L, windowMs, 5, 149.5);
 
-        assertEquals(400.0, tracker.queryRecentRevenue(t0 + 10_000L, windowMs), 0.01);
-        assertEquals(15L, tracker.queryRecentItems(t0 + 10_000L, windowMs));
+        assertEquals(400.0, tracker.snapshot(t0 + 10_000L, windowMs).revenueDouble(), 0.01);
+        assertEquals(15L, tracker.snapshot(t0 + 10_000L, windowMs).soldItems());
 
-        assertEquals(0.0, tracker.queryRecentRevenue(t0 + windowMs + 60_000L, windowMs), 0.01);
-        assertEquals(0L, tracker.queryRecentItems(t0 + windowMs + 60_000L, windowMs));
+        assertEquals(0.0, tracker.snapshot(t0 + windowMs + 60_000L, windowMs).revenueDouble(), 0.01);
+        assertEquals(0L, tracker.snapshot(t0 + windowMs + 60_000L, windowMs).soldItems());
     }
 
     @Test

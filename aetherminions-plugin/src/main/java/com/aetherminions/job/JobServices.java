@@ -63,6 +63,11 @@ public interface JobServices {
         return onlineOwners().isOnline(ownerId);
     }
 
+    default boolean hasHologramViewers(UUID minionId) {
+        StaticMinionSpatialIndex idx = spatialIndex();
+        return idx == null || idx.hasHologramViewers(minionId);
+    }
+
     default boolean isChunkLoaded(BlockPos pos) {
         return loadedChunks().isLoaded(pos);
     }

@@ -65,6 +65,7 @@ public final class PluginConfig {
     private final ConfigHandle<SoundsConfig> soundsHandle;
     private final ConfigHandle<WorthConfig> worthHandle;
     private final ConfigHandle<SkinsConfig> skinsHandle;
+    private final ConfigHandle<UpgradesConfig> upgradesHandle;
     private final MessageService messageService;
     private final DirectoryConfig<JobSpec> jobsDirectory;
     private final DirectoryConfig<MenuLayoutSpec> menusDirectory;
@@ -95,6 +96,7 @@ public final class PluginConfig {
         this.soundsHandle = configManager.load(SoundsConfig.class, dataDir.resolve("sounds.yml"), resourceProvider, "sounds.yml");
         this.worthHandle = configManager.load(WorthConfig.class, dataDir.resolve("worth.yml"), resourceProvider, "worth.yml");
         this.skinsHandle = configManager.load(SkinsConfig.class, dataDir.resolve("skins.yml"), resourceProvider, "skins.yml");
+        this.upgradesHandle = configManager.load(UpgradesConfig.class, dataDir.resolve("upgrades.yml"), resourceProvider, "upgrades.yml");
         this.messageService = new MessageService(configManager, dataDir, resourceProvider);
 
         this.jobsDirectory = configManager.directory(dataDir.resolve("jobs"))
@@ -116,6 +118,7 @@ public final class PluginConfig {
         startup.addAll(soundsHandle.lastDiagnostics());
         startup.addAll(worthHandle.lastDiagnostics());
         startup.addAll(skinsHandle.lastDiagnostics());
+        startup.addAll(upgradesHandle.lastDiagnostics());
         startup.addAll(messageService.lastDiagnostics());
         startup.addAll(jobsDirectory.diagnostics());
         startup.addAll(menusDirectory.diagnostics());
@@ -152,6 +155,7 @@ public final class PluginConfig {
         combined.addAll(menus.diagnostics());
 
         rebuildDerivedCaches(combined);
+        com.aetherminions.job.UpgradeModuleService.applyConfig(upgradesHandle.get());
         revision.incrementAndGet();
         return combined;
     }
@@ -169,6 +173,10 @@ public final class PluginConfig {
         }
         this.skinSpecs = Collections.unmodifiableMap(nextSpecs);
         this.skinEntries = Collections.unmodifiableMap(nextEntries);
+    }
+
+    public UpgradesConfig upgrades() {
+        return upgradesHandle.get();
     }
 
     public MainConfig main() {

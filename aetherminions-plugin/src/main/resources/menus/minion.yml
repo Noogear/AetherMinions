@@ -127,6 +127,13 @@ buttons:
     name: "<aqua>返回"
   W:
     action: "manage_tool"
+    visible-jobs:
+      - "miner"
+      - "generator"
+      - "lumberjack"
+      - "farmer"
+      - "slayer"
+      - "fisher"
     material: "DIAMOND_PICKAXE"
     name: "<aqua><bold>自定义附魔工具槽"
     lore:

@@ -17,8 +17,30 @@ public final class MenuLayoutSpec {
     public record ButtonSpec(
         char symbol,
         String action,
-        @Nullable ItemTemplateSpec item
+        @Nullable ItemTemplateSpec item,
+        @Nullable String permission,
+        java.util.Set<String> visibleJobs,
+        @Nullable String clickSound
     ) {
+        public ButtonSpec(char symbol, String action, @Nullable ItemTemplateSpec item) {
+            this(symbol, action, item, null, java.util.Set.of(), null);
+        }
+
+        public ButtonSpec {
+            visibleJobs = visibleJobs == null ? java.util.Set.of() : java.util.Set.copyOf(visibleJobs);
+        }
+
+        public boolean isVisibleFor(org.bukkit.entity.Player viewer, @Nullable String jobId, @Nullable String strategyId) {
+            if (permission != null && !permission.isBlank() && !viewer.hasPermission(permission)) {
+                return false;
+            }
+            if (!visibleJobs.isEmpty()) {
+                String j = jobId != null ? jobId.toLowerCase(java.util.Locale.ROOT) : "";
+                String s = strategyId != null ? strategyId.toLowerCase(java.util.Locale.ROOT) : "";
+                return visibleJobs.contains(j) || visibleJobs.contains(s);
+            }
+            return true;
+        }
     }
 
     private final String id;
@@ -99,7 +121,17 @@ public final class MenuLayoutSpec {
             ConfigSection b = btnSec.section(key);
             String action = b.getString("action", "");
             ItemTemplateSpec item = MinionCodecs.parseItemSection(b, Material.STONE);
-            buttons.put(sym, new ButtonSpec(sym, action, item));
+            String perm = b.getString("permission", "");
+            if (perm != null && perm.isBlank()) perm = null;
+            String sound = b.getString("click-sound", "");
+            if (sound != null && sound.isBlank()) sound = null;
+            java.util.Set<String> visJobs = new java.util.HashSet<>();
+            for (String j : b.getStringList("visible-jobs")) {
+                if (j != null && !j.isBlank()) {
+                    visJobs.add(j.trim().toLowerCase(java.util.Locale.ROOT));
+                }
+            }
+            buttons.put(sym, new ButtonSpec(sym, action, item, perm, visJobs, sound));
         }
         return new MenuLayoutSpec(id, title, rows, buttons, template, filler);
     }

@@ -419,13 +419,25 @@ public final class SparrowMenuEngine {
             if ("back".equals(action) || "close".equals(action) || btn.item() == null) {
                 continue;
             }
+            if (!btn.isVisibleFor(player, initial.jobId(), actor.strategy().id())) {
+                if (layout.fillerItem() != null) {
+                    ItemStack filler = runtime.itemFactory().buildBukkit(layout.fillerItem(), player.getUniqueId(), player.getName());
+                    pane.addIngredient(sym, net.momirealms.sparrow.ui.item.Item.simple(filler));
+                }
+                continue;
+            }
             ItemBuilder itemBuilder = MenuSupport.reactiveButton(
                 runtime,
                 player,
                 btn.item(),
                 signal,
                 snap -> MenuSupport.snapshotResolvers(runtime, snap),
-                click -> handleMinionMainAction(player, actor, action, click)
+                click -> {
+                    if (btn.clickSound() != null) {
+                        runtime.config().sounds().play(player, btn.clickSound());
+                    }
+                    handleMinionMainAction(player, actor, btn.action() == null ? "" : btn.action().trim(), click);
+                }
             );
             pane.addIngredient(sym, itemBuilder);
         }
@@ -441,6 +453,15 @@ public final class SparrowMenuEngine {
         );
         Component title = runtime.config().messages().deserialize(layout.title(), MenuSupport.snapshotResolvers(runtime, initial));
         MenuSupport.openOrNavigate(parent, player, title, pane.build(), runtime, actor, signal);
+    }
+
+
+    private static String expandCustomCommand(String raw, Player player, MinionSnapshot snap) {
+        return raw.trim()
+            .replace("{player}", player.getName())
+            .replace("{minion}", snap.displayName())
+            .replace("{job}", snap.jobId())
+            .replace("{level}", String.valueOf(snap.level()));
     }
 
     private void handleMinionMainAction(Player player, MinionActor actor, String action, net.momirealms.sparrow.ui.item.click.ItemClick click) {
@@ -548,7 +569,22 @@ public final class SparrowMenuEngine {
                 click.window().close();
                 runtime.teleportPlayerToMinion(player, actor.id());
             }
-            default -> runtime.config().sounds().play(player, "ui-click");
+            default -> {
+                if (action.startsWith("player_cmd:")) {
+                    String cmd = expandCustomCommand(action.substring("player_cmd:".length()), player, snap);
+                    if (!cmd.isEmpty()) {
+                        player.getScheduler().run(runtime.plugin(), t -> player.performCommand(cmd), null);
+                    }
+                } else if (action.startsWith("console_cmd:")) {
+                    String cmd = expandCustomCommand(action.substring("console_cmd:".length()), player, snap);
+                    if (!cmd.isEmpty()) {
+                        Bukkit.getGlobalRegionScheduler().execute(runtime.plugin(),
+                            () -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd));
+                    }
+                } else {
+                    runtime.config().sounds().play(player, "ui-click");
+                }
+            }
         }
     }
 

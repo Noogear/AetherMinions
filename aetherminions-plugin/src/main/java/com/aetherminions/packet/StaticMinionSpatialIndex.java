@@ -247,6 +247,10 @@ public final class StaticMinionSpatialIndex {
         return set == null ? List.of() : set;
     }
 
+    public boolean hasHologramViewers(UUID minionId) {
+        return !hologramViewersOf(minionId).isEmpty();
+    }
+
     public Collection<User> hologramViewersOf(UUID minionId) {
         Set<User> set = nodeHologramViewers.get(minionId);
         return set == null ? List.of() : set;

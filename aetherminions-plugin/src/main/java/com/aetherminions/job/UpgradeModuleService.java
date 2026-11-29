@@ -54,55 +54,58 @@ public final class UpgradeModuleService {
         }
     }
 
-    private static final Map<String, ModuleSpec> MODULES = new LinkedHashMap<>();
-    private static final Map<Material, CompactionRule> COMPACTION_RULES = new EnumMap<>(Material.class);
+    private static volatile int maxSlots = MAX_SLOTS;
+    private static volatile Map<String, ModuleSpec> MODULES = Map.of();
+    private static volatile Map<Material, CompactionRule> COMPACTION_RULES = Map.of();
 
     public record CompactionRule(Material output, int inputPerOutput) {
     }
 
     static {
-        register(new ModuleSpec("compactor", ModuleType.COMPACTOR, Material.PISTON,
-            "自动压缩核心", "将仓库中 9 个原矿/圆石/农作物自动压缩为方块", 0L, 1.0, 0));
-        register(new ModuleSpec("auto_smelter", ModuleType.AUTO_SMELTER, Material.BLAST_FURNACE,
-            "自动熔炼核心", "插入后无视等级启用自动熔炼", 0L, 1.0, 0));
-        register(new ModuleSpec("auto_seller", ModuleType.AUTO_SELLER, Material.EMERALD_BLOCK,
-            "自动出售核心", "插入后无视等级启用自动出售并计入收益汇总", 0L, 1.0, 0));
-        register(new ModuleSpec("range_expander", ModuleType.RANGE_EXPANDER, Material.SPYGLASS,
-            "范围扩张核心", "工偶作业半径额外 +1（安全上限内生效）", 0L, 1.0, 1));
-        register(new ModuleSpec("fuel_coal", ModuleType.FUEL, Material.COAL_BLOCK,
-            "高能煤块燃料", "消耗型燃料：作业速度 +15%，持续 1 小时", 3_600_000L, 0.85, 0));
-        register(new ModuleSpec("fuel_lava", ModuleType.FUEL, Material.LAVA_BUCKET,
-            "熔岩核心燃料", "消耗型燃料：作业速度 +25%，持续 12 小时", 43_200_000L, 0.75, 0));
-        register(new ModuleSpec("fuel_plasma", ModuleType.FUEL, Material.NETHER_STAR,
-            "以太等离子燃料", "消耗型燃料：作业速度 +35%，持续 24 小时", 86_400_000L, 0.65, 0));
+        applyConfig(com.aetherminions.config.UpgradesConfig.defaults());
+    }
 
-        COMPACTION_RULES.put(Material.RAW_IRON, new CompactionRule(Material.RAW_IRON_BLOCK, 9));
-        COMPACTION_RULES.put(Material.IRON_INGOT, new CompactionRule(Material.IRON_BLOCK, 9));
-        COMPACTION_RULES.put(Material.RAW_GOLD, new CompactionRule(Material.RAW_GOLD_BLOCK, 9));
-        COMPACTION_RULES.put(Material.GOLD_INGOT, new CompactionRule(Material.GOLD_BLOCK, 9));
-        COMPACTION_RULES.put(Material.RAW_COPPER, new CompactionRule(Material.RAW_COPPER_BLOCK, 9));
-        COMPACTION_RULES.put(Material.COPPER_INGOT, new CompactionRule(Material.COPPER_BLOCK, 9));
-        COMPACTION_RULES.put(Material.COAL, new CompactionRule(Material.COAL_BLOCK, 9));
-        COMPACTION_RULES.put(Material.DIAMOND, new CompactionRule(Material.DIAMOND_BLOCK, 9));
-        COMPACTION_RULES.put(Material.EMERALD, new CompactionRule(Material.EMERALD_BLOCK, 9));
-        COMPACTION_RULES.put(Material.REDSTONE, new CompactionRule(Material.REDSTONE_BLOCK, 9));
-        COMPACTION_RULES.put(Material.LAPIS_LAZULI, new CompactionRule(Material.LAPIS_BLOCK, 9));
-        COMPACTION_RULES.put(Material.WHEAT, new CompactionRule(Material.HAY_BLOCK, 9));
-        COMPACTION_RULES.put(Material.MELON_SLICE, new CompactionRule(Material.MELON, 9));
-        COMPACTION_RULES.put(Material.SLIME_BALL, new CompactionRule(Material.SLIME_BLOCK, 9));
-        COMPACTION_RULES.put(Material.BONE_MEAL, new CompactionRule(Material.BONE_BLOCK, 9));
-        COMPACTION_RULES.put(Material.DRIED_KELP, new CompactionRule(Material.DRIED_KELP_BLOCK, 9));
-        COMPACTION_RULES.put(Material.SNOWBALL, new CompactionRule(Material.SNOW_BLOCK, 4));
-        COMPACTION_RULES.put(Material.GLOWSTONE_DUST, new CompactionRule(Material.GLOWSTONE, 4));
-        COMPACTION_RULES.put(Material.QUARTZ, new CompactionRule(Material.QUARTZ_BLOCK, 4));
-        COMPACTION_RULES.put(Material.CLAY_BALL, new CompactionRule(Material.CLAY, 4));
+    /** Rebuilds the runtime module catalog and compactor recipes from upgrades.yml on load/reload. */
+    public static void applyConfig(@Nullable com.aetherminions.config.UpgradesConfig cfg) {
+        com.aetherminions.config.UpgradesConfig active = cfg != null ? cfg : com.aetherminions.config.UpgradesConfig.defaults();
+        maxSlots = Math.max(1, Math.min(6, active.maxSlots()));
+
+        Map<String, ModuleSpec> builtModules = new LinkedHashMap<>();
+        for (Map.Entry<String, com.aetherminions.config.UpgradesConfig.ModuleEntry> e : active.modules().entrySet()) {
+            String key = e.getKey().trim().toLowerCase(Locale.ROOT);
+            var entry = e.getValue();
+            if (key.isEmpty() || entry == null) continue;
+            long durMs = Math.max(0L, entry.durationSeconds()) * 1000L;
+            double speed = (Double.isFinite(entry.speedMultiplier()) && entry.speedMultiplier() > 0.0)
+                ? Math.max(0.25, Math.min(2.0, entry.speedMultiplier()))
+                : 1.0;
+            builtModules.put(key, new ModuleSpec(
+                key,
+                entry.resolveType(),
+                entry.resolveIcon(),
+                entry.displayName() != null ? entry.displayName() : key,
+                entry.description() != null ? entry.description() : "",
+                durMs,
+                speed,
+                Math.max(0, entry.extraRange())
+            ));
+        }
+        MODULES = Map.copyOf(builtModules);
+
+        Map<Material, CompactionRule> builtRecipes = new EnumMap<>(Material.class);
+        for (Map.Entry<String, com.aetherminions.config.UpgradesConfig.CompactionEntry> e : active.compactorRecipes().entrySet()) {
+            Material input = Material.matchMaterial(e.getKey().trim());
+            var entry = e.getValue();
+            if (input == null || entry == null) continue;
+            Material output = entry.resolveOutput();
+            if (output != Material.AIR && entry.inputPerOutput() >= 2) {
+                builtRecipes.put(input, new CompactionRule(output, entry.inputPerOutput()));
+            }
+        }
+        COMPACTION_RULES = Map.copyOf(builtRecipes);
     }
 
     private UpgradeModuleService() {
-    }
-
-    private static void register(ModuleSpec spec) {
-        MODULES.put(spec.id().toLowerCase(Locale.ROOT), spec);
     }
 
     public static Map<String, ModuleSpec> allModules() {
@@ -118,7 +121,7 @@ public final class UpgradeModuleService {
 
     /** Unlocks 1 slot at Lv.1, 2 slots at Lv.2, and 3 slots at Lv.3+. */
     public static int unlockedSlotCount(int minionLevel) {
-        return Math.max(1, Math.min(MAX_SLOTS, minionLevel));
+        return Math.max(1, Math.min(maxSlots, minionLevel));
     }
 
     /** Creates a Paper-native tagged module ItemStack for admin grant or shop rewards. */

@@ -1,35 +1,39 @@
-# 工偶商店菜单 (/minion shop)
-title: "<gold><bold>工偶雇佣商店"
-rows:
-  - "#########"
-  - "#.......#"
-  - "#.......#"
-  - "###<#>#B#"
-
-filler-item:
-  material: "BLACK_STAINED_GLASS_PANE"
-  name: " "
-
-template-item:
-  material: "PLAYER_HEAD"
-  skin: "mirror"
-  name: "<#47D4FF><bold>{job_name} <gray>[<aqua>{model_type}<gray>]"
-  lore:
-    - "<gray>最高等级: <gold>Lv.{max_level}"
-    - "<gray>雇佣价格: <gold>{price} 金币"
-    - ""
-    - "<green>点击立即购买部署物品"
-
-buttons:
-  "<":
-    action: "prev_page"
-    material: "ARROW"
-    name: "<yellow>上一页 <gray>({page}/{total_pages})"
-  ">":
-    action: "next_page"
-    material: "ARROW"
-    name: "<yellow>下一页 <gray>({page}/{total_pages})"
+# AetherMinions 菜单配置 (shop) - AetherLib 声明式 YAML 格式
+Title: <gold><bold>工偶雇佣商店
+Options:
+  Min-Click-Delay: 100
+Layout:
+- '#########'
+- '#.......#'
+- '#.......#'
+- '###<#>#B#'
+Icons:
+  '#':
+    display:
+      material: BLACK_STAINED_GLASS_PANE
+      name: ' '
+  .:
+    display:
+      material: PLAYER_HEAD
+      skin: mirror
+      name: <#47D4FF><bold>{job_name} <gray>[<aqua>{model_type}<gray>]
+      lore:
+      - '<gray>最高等级: <gold>Lv.{max_level}'
+      - '<gray>雇佣价格: <gold>{price} 金币'
+      - ''
+      - <green>点击立即购买部署物品
+  <:
+    action: prev_page
+    display:
+      material: ARROW
+      name: <yellow>上一页 <gray>({page}/{total_pages})
+  '>':
+    action: next_page
+    display:
+      material: ARROW
+      name: <yellow>下一页 <gray>({page}/{total_pages})
   B:
-    action: "back"
-    material: "DARK_OAK_DOOR"
-    name: "<aqua>返回主菜单"
+    action: back
+    display:
+      material: DARK_OAK_DOOR
+      name: <aqua>返回主菜单

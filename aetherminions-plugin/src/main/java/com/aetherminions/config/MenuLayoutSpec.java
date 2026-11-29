@@ -94,39 +94,40 @@ public final class MenuLayoutSpec {
         if (sec == null || sec.isEmpty()) {
             return null;
         }
-        String title = sec.getString("title", id);
-        List<String> rows = sec.getStringList("rows");
-        if (rows.isEmpty()) {
-            rows = List.of(
-                "#########",
-                "#.......#",
-                "#.......#",
-                "#########"
-            );
-        }
-        ItemTemplateSpec template = sec.has("template-item")
-            ? MinionCodecs.parseItemSection(sec.section("template-item"), Material.PAPER)
-            : null;
-        ItemTemplateSpec filler = sec.has("filler-item")
-            ? MinionCodecs.parseItemSection(sec.section("filler-item"), Material.BLACK_STAINED_GLASS_PANE)
-            : new ItemTemplateSpec(Material.GRAY_STAINED_GLASS_PANE, 0, null, Map.of(), " ", List.of(), null);
+        com.aether.gui.menu.MenuSpec base = com.aether.gui.menu.MenuParser.parse(id, sec);
+        String title = base.primaryTitle().isBlank() ? id : base.primaryTitle();
+        List<String> rows = base.layout().isEmpty()
+            ? List.of("#########", "#.......#", "#.......#", "#########")
+            : base.layout();
 
+        ConfigSection iconsSec = sec.has("Icons") ? sec.section("Icons") : sec.section("icons");
+        ItemTemplateSpec filler = new ItemTemplateSpec(Material.GRAY_STAINED_GLASS_PANE, 0, null, Map.of(), " ", List.of(), null);
+        ItemTemplateSpec template = null;
         Map<Character, ButtonSpec> buttons = new LinkedHashMap<>();
-        ConfigSection btnSec = sec.section("buttons");
-        for (String key : btnSec.keys()) {
+
+        for (String key : iconsSec.keys()) {
             if (key.isEmpty()) {
                 continue;
             }
             char sym = key.charAt(0);
-            ConfigSection b = btnSec.section(key);
-            String action = b.getString("action", "");
-            ItemTemplateSpec item = MinionCodecs.parseItemSection(b, Material.STONE);
-            String perm = b.getString("permission", "");
+            ConfigSection icon = iconsSec.section(key);
+            ConfigSection display = icon.has("display") ? icon.section("display") : icon;
+            String action = icon.getString("action", "");
+            if (sym == '#' && action.isBlank()) {
+                filler = MinionCodecs.parseItemSection(display, Material.GRAY_STAINED_GLASS_PANE);
+                continue;
+            }
+            if (sym == '.' && action.isBlank()) {
+                template = MinionCodecs.parseItemSection(display, Material.PAPER);
+                continue;
+            }
+            ItemTemplateSpec item = MinionCodecs.parseItemSection(display, Material.STONE);
+            String perm = icon.getString("permission", "");
             if (perm != null && perm.isBlank()) perm = null;
-            String sound = b.getString("click-sound", "");
+            String sound = icon.getString("click-sound", "");
             if (sound != null && sound.isBlank()) sound = null;
             java.util.Set<String> visJobs = new java.util.HashSet<>();
-            for (String j : b.getStringList("visible-jobs")) {
+            for (String j : icon.getStringList("visible-jobs")) {
                 if (j != null && !j.isBlank()) {
                     visJobs.add(j.trim().toLowerCase(java.util.Locale.ROOT));
                 }

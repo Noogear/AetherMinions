@@ -1,5 +1,11 @@
 package com.aetherminions.packet;
 
+import com.aether.packet.VirtualEntity;
+
+import com.aether.packet.MetadataSchemaRegistry;
+
+import com.aether.packet.EntityIdAllocator;
+
 import com.aetherminions.api.model.BlockPos;
 import com.aetherminions.api.model.EntityModelType;
 import com.aetherminions.api.model.MinionFacing;

@@ -1,5 +1,7 @@
 package com.aetherminions.runtime;
 
+import com.aether.runtime.spatial.LoadedChunkRegistry;
+
 import com.aetherminions.api.model.BlockPos;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -43,7 +45,7 @@ public final class RegionWorkDispatcher {
     }
 
     public boolean submitChunkTask(BlockPos anchor, Runnable regionTask) {
-        if (!acceptingWork.get() || anchor == null || regionTask == null || !loadedChunks.isLoaded(anchor)) {
+        if (!acceptingWork.get() || anchor == null || regionTask == null || !loadedChunks.isLoaded(anchor.world(), anchor.chunkX(), anchor.chunkZ())) {
             return false;
         }
         ChunkBucketKey key = new ChunkBucketKey(

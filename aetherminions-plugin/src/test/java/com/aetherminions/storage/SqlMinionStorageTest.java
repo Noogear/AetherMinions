@@ -6,7 +6,7 @@ import com.aetherminions.api.model.MinionLogEntry;
 import com.aetherminions.api.model.MinionLogType;
 import com.aetherminions.api.model.MinionSettings;
 import com.aetherminions.config.MainConfig;
-import com.aetherminions.runtime.BackgroundIoExecutor;
+import com.aether.runtime.executor.BackgroundIoExecutor;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -22,7 +22,7 @@ class SqlMinionStorageTest {
 
     @Test
     void sqliteWalSavesLoadsDeletesAndPaginatesLogs(@TempDir Path tempDir) throws Exception {
-        BackgroundIoExecutor io = new BackgroundIoExecutor();
+        BackgroundIoExecutor io = new BackgroundIoExecutor("AetherMinions-IO");
         SqlMinionStorage storage = new SqlMinionStorage(
             tempDir.toFile(),
             MainConfig.DatabaseSettings.DEFAULT,

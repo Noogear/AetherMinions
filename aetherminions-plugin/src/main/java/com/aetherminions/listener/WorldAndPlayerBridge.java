@@ -292,7 +292,7 @@ public final class WorldAndPlayerBridge implements Listener {
         }
         int maxChunk = runtime.limits().maxPerChunk(player);
         if (maxChunk != Integer.MAX_VALUE) {
-            int chunkCount = runtime.countChunkMinions(com.aetherminions.runtime.ChunkKey.of(targetPos));
+            int chunkCount = runtime.countChunkMinions(new com.aether.runtime.spatial.ChunkKey(targetPos.world(), targetPos.chunkX(), targetPos.chunkZ()));
             if (chunkCount >= maxChunk) {
                 runtime.config().messages().send(player, "limit-chunk-reached", MessageService.unparsed("max", String.valueOf(maxChunk)));
                 runtime.config().sounds().play(player, "error");

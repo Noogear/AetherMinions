@@ -17,8 +17,8 @@ import com.aetherminions.api.model.MinionSnapshot;
 import com.aetherminions.api.model.MinionStorageEntry;
 import com.aetherminions.api.model.MinionUpgradeEntry;
 import com.aetherminions.job.ToolSupport;
-import com.aetherminions.runtime.SlidingSalesTracker;
-import com.aetherminions.util.NumberFormatUtil;
+import com.aether.common.metrics.SlidingSalesTracker;
+import com.aether.common.format.NumberFormatUtil;
 import io.github.retrooper.packetevents.util.SpigotConversionUtil;
 import com.aetherminions.appearance.ItemFactory;
 import com.aetherminions.appearance.SkinService;
@@ -32,7 +32,7 @@ import com.aetherminions.job.JobServices;
 import com.aetherminions.job.JobStrategy;
 import com.aetherminions.job.RegionJobSupport;
 import com.aetherminions.packet.AnimationStyle;
-import com.aetherminions.packet.EntityIdAllocator;
+import com.aether.packet.EntityIdAllocator;
 import com.aetherminions.packet.MinionSceneNode;
 import com.aetherminions.packet.PacketInteractionRouter;
 import com.aetherminions.runtime.WorkerShard;
@@ -241,12 +241,12 @@ public final class MinionActor {
 
     public double recentSalesRevenue() {
         long windowMs = services.config().main().gameplay().salesWindowSeconds() * 1000L;
-        return salesTracker.queryRecentRevenue(System.currentTimeMillis(), windowMs);
+        return salesTracker.snapshot(System.currentTimeMillis(), windowMs).revenueDouble();
     }
 
     public long recentSalesItems() {
         long windowMs = services.config().main().gameplay().salesWindowSeconds() * 1000L;
-        return salesTracker.queryRecentItems(System.currentTimeMillis(), windowMs);
+        return salesTracker.snapshot(System.currentTimeMillis(), windowMs).soldItems();
     }
 
     public @Nullable ItemStack customTool() {

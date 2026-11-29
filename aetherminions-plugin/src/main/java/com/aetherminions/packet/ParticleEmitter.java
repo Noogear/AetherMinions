@@ -1,5 +1,7 @@
 package com.aetherminions.packet;
 
+import com.aether.packet.PacketDispatcher;
+
 import com.aetherminions.api.model.BlockPos;
 import com.github.retrooper.packetevents.protocol.particle.Particle;
 import com.github.retrooper.packetevents.protocol.particle.type.ParticleType;

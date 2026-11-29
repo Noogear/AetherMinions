@@ -137,7 +137,7 @@ public final class PlaceholderApiHook extends PlaceholderExpansion {
             case "stats" -> String.valueOf(snap.stats());
             case "recent_sales" -> {
                 var a = runtime.actor(snap.id());
-                yield a != null ? com.aetherminions.util.NumberFormatUtil.formatCompact(a.recentSalesRevenue()) : "0";
+                yield a != null ? com.aether.common.format.NumberFormatUtil.formatCompact(a.recentSalesRevenue()) : "0";
             }
             case "recent_items" -> {
                 var a = runtime.actor(snap.id());

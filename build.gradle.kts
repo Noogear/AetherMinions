@@ -20,15 +20,6 @@ allprojects {
                 includeGroup("com.aether")
             }
         }
-        val customM2 = file("C:/Users/UROR/.m2/repository")
-        if (customM2.exists()) {
-            maven {
-                url = customM2.toURI()
-                content {
-                    includeGroup("com.aether")
-                }
-            }
-        }
     }
 }
 
@@ -53,5 +44,8 @@ subprojects {
 
     tasks.withType<Test>().configureEach {
         useJUnitPlatform()
+        val sqliteTmp = layout.buildDirectory.dir("tmp/sqlite").get().asFile
+        doFirst { sqliteTmp.mkdirs() }
+        systemProperty("org.sqlite.tmpdir", sqliteTmp.absolutePath)
     }
 }

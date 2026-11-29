@@ -8,14 +8,14 @@ import com.aetherminions.api.model.MinionSettings;
 import com.aetherminions.api.model.MinionStorageEntry;
 import com.aetherminions.api.model.MinionUpgradeEntry;
 import com.aetherminions.config.MainConfig;
-import com.zaxxer.hikari.HikariConfig;
-import com.zaxxer.hikari.HikariDataSource;
+import com.aether.database.AetherDatabase;
+import com.aether.database.DatabaseConfig;
+import com.aether.database.DatabaseType;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -39,55 +39,46 @@ import java.util.concurrent.Executor;
  */
 public final class SqlMinionStorage implements MinionStorage {
 
-    private final File dataFolder;
-    private final MainConfig.DatabaseSettings settings;
+    private final AetherDatabase database;
     private final Executor ioExecutor;
     private final boolean isSqlite;
-    private final Object sqliteLock = new Object();
-
-    private @Nullable Connection sqliteConn;
-    private @Nullable HikariDataSource hikariDataSource;
 
     public SqlMinionStorage(File dataFolder, MainConfig.DatabaseSettings settings, Executor ioExecutor) {
-        this.dataFolder = Objects.requireNonNull(dataFolder, "dataFolder");
-        this.settings = Objects.requireNonNull(settings, "settings");
+        Objects.requireNonNull(dataFolder, "dataFolder");
+        Objects.requireNonNull(settings, "settings");
         this.ioExecutor = Objects.requireNonNull(ioExecutor, "ioExecutor");
-        this.isSqlite = settings.type() == MainConfig.DatabaseType.SQLITE;
+        DatabaseType type = switch (settings.type()) {
+            case SQLITE -> DatabaseType.SQLITE;
+            case MYSQL -> DatabaseType.MYSQL;
+            case MARIADB -> DatabaseType.MARIADB;
+        };
+        this.isSqlite = type == DatabaseType.SQLITE;
+        DatabaseConfig dbConfig = new DatabaseConfig(
+            type,
+            settings.file(),
+            settings.host(),
+            settings.port(),
+            settings.database(),
+            settings.username(),
+            settings.password(),
+            "",
+            Math.max(2, settings.poolSize()),
+            10_000L,
+            isSqlite ? null : "useSSL=false&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true&characterEncoding=utf8"
+        );
+        this.database = new AetherDatabase(dataFolder.toPath(), dbConfig, "AetherMinionsPool");
     }
 
     @Override
     public CompletableFuture<Void> init() {
         return CompletableFuture.runAsync(() -> {
             try {
-                if (isSqlite) {
-                    Class.forName("org.sqlite.JDBC");
-                    if (!dataFolder.exists()) {
-                        dataFolder.mkdirs();
-                    }
-                    File dbFile = new File(dataFolder, settings.file());
-                    sqliteConn = DriverManager.getConnection("jdbc:sqlite:" + dbFile.getAbsolutePath());
-                    try (Statement st = sqliteConn.createStatement()) {
-                        st.execute("PRAGMA journal_mode=WAL;");
-                        st.execute("PRAGMA synchronous=NORMAL;");
-                        st.execute("PRAGMA foreign_keys=ON;");
-                        st.execute("PRAGMA busy_timeout=5000;");
+                database.initialize();
+                database.execute(conn -> {
+                    try (Statement st = conn.createStatement()) {
                         createSchema(st);
                     }
-                } else {
-                    HikariConfig hc = new HikariConfig();
-                    String scheme = settings.type() == MainConfig.DatabaseType.MARIADB ? "mariadb" : "mysql";
-                    hc.setJdbcUrl("jdbc:" + scheme + "://" + settings.host() + ":" + settings.port() + "/" + settings.database()
-                        + "?useSSL=false&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true&characterEncoding=utf8");
-                    hc.setUsername(settings.username());
-                    hc.setPassword(settings.password());
-                    hc.setMaximumPoolSize(Math.max(2, settings.poolSize()));
-                    hc.setPoolName("AetherMinionsPool");
-                    hikariDataSource = new HikariDataSource(hc);
-                    try (Connection conn = hikariDataSource.getConnection();
-                         Statement st = conn.createStatement()) {
-                        createSchema(st);
-                    }
-                }
+                });
             } catch (Exception ex) {
                 throw new IllegalStateException("初始化 AetherMinions 数据库失败", ex);
             }
@@ -553,19 +544,7 @@ public final class SqlMinionStorage implements MinionStorage {
 
     @Override
     public void close() {
-        if (sqliteConn != null) {
-            synchronized (sqliteLock) {
-                try {
-                    sqliteConn.close();
-                } catch (SQLException ignored) {
-                }
-                sqliteConn = null;
-            }
-        }
-        if (hikariDataSource != null) {
-            hikariDataSource.close();
-            hikariDataSource = null;
-        }
+        database.close();
     }
 
     private List<MinionLogEntry> readLogRows(PreparedStatement ps) throws SQLException {
@@ -588,20 +567,15 @@ public final class SqlMinionStorage implements MinionStorage {
 
     private <T> T withConnection(SqlWork<T> work) {
         try {
-            if (isSqlite) {
-                synchronized (sqliteLock) {
-                    if (sqliteConn == null) {
-                        throw new IllegalStateException("SQLite connection is closed");
-                    }
-                    return work.apply(sqliteConn);
+            return database.withConnection(conn -> {
+                try {
+                    return work.apply(conn);
+                } catch (SQLException ex) {
+                    throw ex;
+                } catch (Exception ex) {
+                    throw new SQLException(ex);
                 }
-            }
-            if (hikariDataSource == null) {
-                throw new IllegalStateException("HikariDataSource is closed");
-            }
-            try (Connection conn = hikariDataSource.getConnection()) {
-                return work.apply(conn);
-            }
+            });
         } catch (Exception ex) {
             throw new IllegalStateException("数据库操作失败", ex);
         }

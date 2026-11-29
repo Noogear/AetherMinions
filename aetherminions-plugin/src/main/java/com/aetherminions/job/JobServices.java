@@ -7,13 +7,13 @@ import com.aetherminions.appearance.ItemFactory;
 import com.aetherminions.appearance.SkinService;
 import com.aetherminions.config.PluginConfig;
 import com.aether.protection.ProtectionService;
-import com.aetherminions.integration.VaultEconomyBridge;
+import com.aether.hook.economy.VaultEconomyBridge;
 import com.aetherminions.integration.WorthService;
 import com.aetherminions.packet.MinionSceneNode;
-import com.aetherminions.packet.PacketDispatcher;
+import com.aether.packet.PacketDispatcher;
 import com.aetherminions.packet.PacketInteractionRouter;
 import com.aetherminions.packet.StaticMinionSpatialIndex;
-import com.aetherminions.runtime.LoadedChunkRegistry;
+import com.aether.runtime.spatial.LoadedChunkRegistry;
 import com.aetherminions.runtime.OnlineOwnerRegistry;
 import com.aetherminions.runtime.RegionWorkDispatcher;
 import com.aetherminions.runtime.WorkerShard;
@@ -69,7 +69,7 @@ public interface JobServices {
     }
 
     default boolean isChunkLoaded(BlockPos pos) {
-        return loadedChunks().isLoaded(pos);
+        return loadedChunks().isLoaded(pos.world(), pos.chunkX(), pos.chunkZ());
     }
 
     void emitParticles(UUID minionId, @Nullable String particleName, List<BlockPos> points, int count);

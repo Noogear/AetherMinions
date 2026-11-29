@@ -1,5 +1,7 @@
 package com.aetherminions.packet;
 
+import com.aether.packet.PacketDispatcher;
+
 import com.aetherminions.api.model.BlockPos;
 import com.aetherminions.runtime.WorkerShard;
 import com.github.retrooper.packetevents.PacketEvents;

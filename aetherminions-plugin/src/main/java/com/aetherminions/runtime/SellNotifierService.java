@@ -2,7 +2,7 @@ package com.aetherminions.runtime;
 
 import com.aetherminions.config.MessageService;
 import com.aetherminions.config.PluginConfig;
-import com.aetherminions.util.NumberFormatUtil;
+import com.aether.common.format.NumberFormatUtil;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;

@@ -1,5 +1,11 @@
 package com.aetherminions.runtime;
 
+import com.aether.runtime.spatial.LoadedChunkRegistry;
+
+import com.aether.runtime.spatial.ChunkKey;
+
+import com.aether.runtime.executor.BackgroundIoExecutor;
+
 import com.aetherminions.actor.MinionActor;
 import com.aetherminions.api.event.MinionPlaceEvent;
 import com.aetherminions.api.model.BlockPos;
@@ -11,7 +17,7 @@ import com.aetherminions.api.model.MinionSnapshot;
 import com.aetherminions.api.model.MinionStorageEntry;
 import com.aetherminions.appearance.ItemFactory;
 import com.aetherminions.appearance.SkinService;
-import com.aetherminions.appearance.SkinsRestorerBridge;
+import com.aether.hook.skin.SkinsRestorerBridge;
 import com.aetherminions.config.JobSpec;
 import com.aetherminions.config.MainConfig;
 import com.aetherminions.config.MessageService;
@@ -22,15 +28,15 @@ import com.aetherminions.integration.CraftEngineProtectionProvider;
 import com.aetherminions.integration.LimitService;
 import com.aetherminions.integration.LuckPermsBridge;
 import com.aether.protection.ProtectionService;
-import com.aetherminions.integration.VaultEconomyBridge;
+import com.aether.hook.economy.VaultEconomyBridge;
 import com.aetherminions.integration.WorthService;
 import com.aetherminions.job.JobRegistry;
 import com.aetherminions.job.JobServices;
 import com.aetherminions.job.JobStrategy;
-import com.aetherminions.packet.EntityIdAllocator;
-import com.aetherminions.packet.MetadataSchemaRegistry;
+import com.aether.packet.EntityIdAllocator;
+import com.aether.packet.MetadataSchemaRegistry;
 import com.aetherminions.packet.MinionSceneNode;
-import com.aetherminions.packet.PacketDispatcher;
+import com.aether.packet.PacketDispatcher;
 import com.aetherminions.packet.PacketInteractionRouter;
 import com.aetherminions.packet.ParticleEmitter;
 import com.aetherminions.packet.StaticMinionSpatialIndex;
@@ -123,7 +129,7 @@ public final class MinionRuntime implements JobServices {
         this.config = new PluginConfig(plugin);
         MainConfig main = config.main();
 
-        this.ioExecutor = new BackgroundIoExecutor();
+        this.ioExecutor = new BackgroundIoExecutor("AetherMinions-IO");
         this.storage = new SqlMinionStorage(plugin.getDataFolder(), main.database(), ioExecutor);
         this.loadedChunks = new LoadedChunkRegistry();
         this.onlineOwners = new OnlineOwnerRegistry();
@@ -388,7 +394,7 @@ public final class MinionRuntime implements JobServices {
         if (worldSet != null) {
             worldSet.remove(minionId);
         }
-        Set<UUID> chunkSet = actorIdsByChunk.get(ChunkKey.of(snap.position()));
+        Set<UUID> chunkSet = actorIdsByChunk.get(new ChunkKey(snap.position().world(), snap.position().chunkX(), snap.position().chunkZ()));
         if (chunkSet != null) {
             chunkSet.remove(minionId);
         }
@@ -529,8 +535,8 @@ public final class MinionRuntime implements JobServices {
         actorIdByPos.put(stored.position(), stored.id());
         actorIdsByOwner.computeIfAbsent(stored.ownerId(), ignored -> ConcurrentHashMap.newKeySet()).add(stored.id());
         actorIdsByWorld.computeIfAbsent(stored.position().world().toLowerCase(Locale.ROOT), ignored -> ConcurrentHashMap.newKeySet()).add(stored.id());
-        actorIdsByChunk.computeIfAbsent(ChunkKey.of(stored.position()), ignored -> ConcurrentHashMap.newKeySet()).add(stored.id());
-        if (!loadedChunks.isLoaded(stored.position())) {
+        actorIdsByChunk.computeIfAbsent(new ChunkKey(stored.position().world(), stored.position().chunkX(), stored.position().chunkZ()), ignored -> ConcurrentHashMap.newKeySet()).add(stored.id());
+        if (!loadedChunks.isLoaded(stored.position().world(), stored.position().chunkX(), stored.position().chunkZ())) {
             actor.setDormant(true);
         }
 

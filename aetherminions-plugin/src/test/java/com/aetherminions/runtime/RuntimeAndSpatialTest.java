@@ -1,9 +1,11 @@
 package com.aetherminions.runtime;
 
+import com.aether.runtime.spatial.LoadedChunkRegistry;
+
 import com.aetherminions.api.model.BlockPos;
-import com.aetherminions.packet.EntityIdAllocator;
-import com.aetherminions.packet.MetadataSchemaRegistry;
-import com.aetherminions.packet.PacketDispatcher;
+import com.aether.packet.EntityIdAllocator;
+import com.aether.packet.MetadataSchemaRegistry;
+import com.aether.packet.PacketDispatcher;
 import com.aetherminions.packet.StaticMinionSpatialIndex;
 import com.github.retrooper.packetevents.manager.server.ServerVersion;
 import org.junit.jupiter.api.Test;
@@ -132,14 +134,14 @@ class RuntimeAndSpatialTest {
     void chunkAndOnlineRegistriesTrackStateAccurately() {
         LoadedChunkRegistry chunks = new LoadedChunkRegistry();
         BlockPos pos = new BlockPos("world", 32, 64, -17);
-        assertFalse(chunks.isLoaded(pos));
+        assertFalse(chunks.isLoaded(pos.world(), pos.chunkX(), pos.chunkZ()));
         chunks.markLoaded("WORLD", 2, -2);
-        assertTrue(chunks.isLoaded(pos));
+        assertTrue(chunks.isLoaded(pos.world(), pos.chunkX(), pos.chunkZ()));
         chunks.markUnloaded("world", 2, -2);
-        assertFalse(chunks.isLoaded(pos));
+        assertFalse(chunks.isLoaded(pos.world(), pos.chunkX(), pos.chunkZ()));
         chunks.markLoaded("world", 2, -2);
         chunks.removeWorld("WORLD");
-        assertFalse(chunks.isLoaded(pos));
+        assertFalse(chunks.isLoaded(pos.world(), pos.chunkX(), pos.chunkZ()));
 
         OnlineOwnerRegistry owners = new OnlineOwnerRegistry();
         UUID id = UUID.randomUUID();

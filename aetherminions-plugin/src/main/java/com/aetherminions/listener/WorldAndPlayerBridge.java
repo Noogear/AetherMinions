@@ -7,6 +7,7 @@ import com.aetherminions.api.model.MinionFacing;
 import com.aetherminions.api.model.MinionSnapshot;
 import com.aetherminions.config.JobSpec;
 import com.aetherminions.config.MessageService;
+import com.aether.protection.ProtectionProbeEvent;
 import com.aetherminions.job.SlayerJob;
 import com.aetherminions.runtime.MinionRuntime;
 import com.aetherminions.service.MinionServiceImpl;
@@ -76,6 +77,7 @@ public final class WorldAndPlayerBridge implements Listener {
         UUID uuid = event.getPlayer().getUniqueId();
         runtime.onlineOwners().markOffline(uuid);
         runtime.cancelChestLink(uuid);
+        runtime.protection().invalidatePlayer(uuid);
         runtime.spatialIndex().untrackPlayer(uuid);
         runtime.interactionRouter().clearPlayerDebounce(uuid);
         runtime.limits().invalidate(uuid);
@@ -124,6 +126,9 @@ public final class WorldAndPlayerBridge implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = false)
     public void onPlayerInteract(PlayerInteractEvent event) {
+        if (ProtectionProbeEvent.isProbe(event)) {
+            return;
+        }
         EquipmentSlot hand = event.getHand();
         if (hand != EquipmentSlot.HAND && hand != EquipmentSlot.OFF_HAND) {
             return;
@@ -156,6 +161,9 @@ public final class WorldAndPlayerBridge implements Listener {
      */
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = false)
     public void onChestLinkInteract(PlayerInteractEvent event) {
+        if (ProtectionProbeEvent.isProbe(event)) {
+            return;
+        }
         EquipmentSlot hand = event.getHand();
         if (hand != EquipmentSlot.HAND && hand != EquipmentSlot.OFF_HAND) {
             return;

@@ -109,10 +109,11 @@ class RuntimeAndSpatialTest {
         org.bukkit.plugin.Plugin worldGuard = pluginProxy("WorldGuard");
 
         com.aether.protection.ProtectionService service =
-            new com.aether.protection.ProtectionService(java.util.logging.Logger.getLogger("test"), null);
+            new com.aether.protection.ProtectionService(self, java.util.logging.Logger.getLogger("test"), null);
         service.excludePlugin("CraftEngine");
         service.excludePlugin("AetherChests");
 
+        assertTrue(service.isExcludedProbeListener(null, self));
         assertTrue(service.isExcludedProbeListener(self, self));
         assertTrue(service.isExcludedProbeListener(self, aetherChests));
         assertTrue(service.isExcludedProbeListener(self, craftEngine));

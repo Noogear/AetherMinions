@@ -13,6 +13,11 @@ public final class CraftEngineProtectionProvider implements ProtectionProvider {
     private final CraftEngineAntiGriefBridge bridge = new CraftEngineAntiGriefBridge();
 
     @Override
+    public String name() {
+        return "CraftEngine";
+    }
+
+    @Override
     public boolean canPlace(Player player, Location location) {
         return bridge.testPlace(player, location);
     }

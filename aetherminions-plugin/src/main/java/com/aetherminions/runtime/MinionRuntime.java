@@ -144,7 +144,7 @@ public final class MinionRuntime implements JobServices {
         this.itemFactory = new ItemFactory(config.messages(), skinService);
         this.economyBridge = new VaultEconomyBridge();
         this.worthService = new WorthService(config);
-        this.protectionService = new ProtectionService(plugin.getLogger(), BYPASS_PROTECTION_PERMISSION);
+        this.protectionService = new ProtectionService(plugin, plugin.getLogger(), BYPASS_PROTECTION_PERMISSION);
         this.protectionService.excludePlugin("CraftEngine");
         this.protectionService.excludePlugin(AetherChestsBridge.PLUGIN_NAME);
         this.protectionService.addProvider(new CraftEngineProtectionProvider());

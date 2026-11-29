@@ -499,7 +499,7 @@ public record MainConfig(
         @Comment("探针被取消时，是否反查是哪个插件取消的并写入日志（便于服主自助排查）")
         @Default("true")
         boolean reportCulprit,
-        @Comment("容器可访问性判定结果缓存秒数（0=不缓存）。避免每次入库都向事件总线派发探针")
+        @Comment("保护判定结果缓存秒数（0=不缓存）。避免高频操作重复向事件总线派发探针")
         @Default("30")
         @Range(min = 0, max = 3600) int cacheSeconds
     ) {

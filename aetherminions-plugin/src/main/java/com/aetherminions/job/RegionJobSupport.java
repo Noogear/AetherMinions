@@ -257,7 +257,7 @@ public final class RegionJobSupport {
                     protection.canOpenContainerDetailed(owner, chestBlock, BlockFace.UP);
                 if (!verdict.allowed()) {
                     return new DepositResult(drops, false, true,
-                        verdict.culprit() != null ? verdict.culprit() : "protection");
+                        verdict.culprit() != null ? verdict.culprit() : (verdict.reason() != null ? verdict.reason() : "protection"));
                 }
             }
         }

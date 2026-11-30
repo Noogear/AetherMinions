@@ -1,23 +1,129 @@
-# AetherMinions English localization (MiniMessage, supports <key> / {key})
+# AetherMinions English localization (two-level sectioned MiniMessage)
 messages-version: 1
 
 prefix: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>»</dark_gray> "
 
-messages:
-  no-permission: "{prefix}<red>You do not have permission to perform this action."
-  player-only: "{prefix}<red>This command can only be executed by a player."
-  player-not-found: "{prefix}<red>Player not found: <white><player></white>."
-  minion-not-found: "{prefix}<red>Target minion not found."
-  world-blocked: "{prefix}<red>Minions are disabled in this world."
-  limit-reached: "{prefix}<red>You have reached your minion limit (<yellow><max></yellow>)."
-  protection-denied: "{prefix}<red>You do not have permission to place or manage minions here."
-  nearby-minion-exists: "{prefix}<red>Another minion already exists at or near this position."
-  minion-placed: "{prefix}<green>Placed <aqua><job></aqua> (<yellow><placed></yellow>/<gold><max></gold>)."
-  minion-picked-up: "{prefix}<green>Picked up minion and returned it to your inventory."
-  minion-rotated: "{prefix}<green>Rotated minion facing to <yellow><facing></yellow>."
-  minion-upgraded: "{prefix}<green>Upgraded minion to <gold>Lv.<level></gold>."
-  upgrade-max-level: "{prefix}<yellow>This minion has reached the maximum level."
-  upgrade-no-money: "{prefix}<red>Insufficient funds; upgrade costs <gold><price></gold>."
-  upgrade-requires-higher: "{prefix}<red>Upgrade your minion level first to unlock this slot."
-  fed-money: "{prefix}<green>Paid <gold><price></gold> to restore minion hunger."
-  reload-success: "{prefix}<green>Configuration, menus, jobs, and language files reloaded."
+common:
+  no-permission: "<red>You do not have permission to perform this action."
+  player-only: "<red>This command can only be executed by a player."
+  player-not-found: "<red>Player not found: <white><player></white>."
+
+minion:
+  not-found: "<red>Target minion not found."
+  world-blocked: "<red>Minions are disabled in this world."
+  limit-reached: "<red>You have reached your minion limit (<yellow><max></yellow>)."
+  limit-region-reached: "<red>Region minion limit reached (<gold><max></gold>)."
+  limit-chunk-reached: "<red>Chunk minion limit reached (<gold><max></gold>)."
+  protection-denied: "<red>You do not have permission to place or manage minions here."
+  nearby-exists: "<red>Another minion already exists nearby."
+  placed: "<green>Placed <aqua><job></aqua> (<yellow><placed></yellow>/<gold><max></gold>)."
+  picked-up: "<green>Picked up minion and returned it to your inventory."
+  rotated: "<green>Rotated minion facing to <yellow><facing></yellow>."
+  renamed: "<green>Renamed minion to <white><name></white>."
+  name-too-long: "<red>Name exceeds max length (<yellow><max></yellow> characters)."
+  exp-collected: "<green>Collected <yellow><exp></yellow> EXP."
+  exp-empty: "<yellow>No EXP available to collect."
+  offline-catchup-summary: "<green>Offline catchup: <aqua><minions></aqua> minions produced <yellow><items></yellow> items."
+
+upgrade:
+  upgraded: "<green>Upgraded minion to <gold>Lv.<level></gold>."
+  max-level: "<yellow>This minion has reached the maximum level."
+  no-money: "<red>Insufficient funds; upgrade costs <gold><price></gold>."
+  requires-higher: "<red>Upgrade your minion level first to unlock this capability."
+  equipped: "<green>Installed module <aqua><module></aqua> into slot <gold>#<slot></gold>."
+  unequipped: "<yellow>Removed module from slot <gold>#<slot></gold>."
+  slot-locked: "<red>This module slot is locked."
+  invalid: "<red>Held item is not a valid minion module or fuel."
+
+feed:
+  money: "<green>Paid <gold><price></gold> to restore minion hunger."
+  food: "<green>Fed minion, restored <yellow><restored></yellow> hunger (<aqua><hunger></aqua>)."
+  no-food: "<yellow>Place valid food items into the feed slot first."
+  not-hungry: "<yellow>This minion is already full."
+  no-money: "<red>Insufficient funds; feeding costs <gold><price></gold>."
+
+chest:
+  linking-prompt: "<aqua>Click a target container to link, or click air to cancel."
+  linking-cancelled: "<yellow>Cancelled chest linking."
+  linked: "<green>Linked minion to container at <yellow>(<x>, <y>, <z>)</yellow>."
+  unlinked: "<green>Unlinked container."
+  not-linked: "<yellow>This minion is not linked to any container."
+  invalid-block: "<red>Please click a valid container block."
+  too-far: "<red>Target container is too far (max <yellow><max></yellow> blocks) or in another world."
+  invalidated: "<red>Linked container was broken and automatically unlinked."
+
+storage:
+  took: "<green>Withdrew <yellow><amount></yellow> items."
+  took-all: "<green>Withdrew all items that fit in your inventory."
+  empty: "<yellow>Storage is empty."
+  player-full: "<red>Your inventory is full; remaining items stayed in minion storage."
+  smelted: "<green>Smelted <yellow><count></yellow> items."
+  no-smeltable: "<yellow>No smeltable items in storage."
+  sold: "<green>Sold <yellow><count></yellow> items for <gold><money></gold> (tax <gray><tax>%</gray>)."
+  no-sellable: "<yellow>No sellable items found."
+  dropped: "<green>Dropped all stored items at the minion's location."
+  seller-auto-sold: "<gold>[Auto-Sell]</gold> <aqua><name></aqua> <green>sold <yellow><amount></yellow> items for <gold><money></gold> (tax <gray><tax>%</gray>)."
+  seller-summary: "<green>Auto-sell summary: <yellow><count></yellow> sales, <yellow><amount></yellow> items, net <gold><money></gold>."
+
+setting:
+  working: "<green>Minion <aqua>resumed</aqua>."
+  paused: "<yellow>Minion <gold>paused</gold>."
+  hologram-enabled: "<green>Hologram <aqua>enabled</aqua>."
+  hologram-disabled: "<yellow>Hologram <gray>disabled</gray>."
+  particle-enabled: "<green>Particles <aqua>enabled</aqua>."
+  particle-disabled: "<yellow>Particles <gray>disabled</gray>."
+  particle-changed: "<green>Particle changed to <aqua><particle></aqua>."
+  particle-invalid: "<red>Invalid particle type: <white><particle></white>."
+  storage-enabled: "<green>Internal storage <aqua>enabled</aqua>."
+  storage-disabled: "<yellow>Internal storage <gray>disabled</gray>."
+  skin-changed: "<green>Minion skin updated to <aqua><skin></aqua>."
+  skin-invalid: "<red>Skin not found or missing permission."
+
+trust:
+  added: "<green>Added <aqua><target></aqua> as a trusted member."
+  removed: "<yellow>Removed trusted member <aqua><target></aqua>."
+  already: "<yellow>Player is already trusted or is the owner."
+  cannot-owner: "<red>Cannot remove the minion owner."
+
+teleport:
+  success: "<green>Teleported to <aqua><name></aqua> (cost <gold><price></gold>)."
+  no-money: "<red>Insufficient funds; teleport costs <gold><price></gold>."
+  world-missing: "<red>Target world <white><world></white> is not loaded."
+
+shop:
+  purchased: "<green>Purchased <aqua><job></aqua> for <gold><price></gold>."
+  no-money: "<red>Insufficient funds; purchase costs <gold><price></gold>."
+  disabled: "<red>This minion job is not available in the shop."
+
+tool:
+  equipped: "<green>Equipped tool <aqua><tool></aqua>."
+  unequipped: "<yellow>Unequipped minion tool."
+  invalid: "<red>Held item is not a valid tool for this job."
+  unsupported: "<red>This job does not support custom tools."
+  paused-durability: "<yellow>Minion <aqua><name></aqua> paused to protect low-durability tool."
+  broken: "<red>Minion <aqua><name></aqua>'s tool broke."
+
+admin:
+  gave: "<green>Gave <aqua><player></aqua> <yellow><amount>x <job> (Lv.<level>)</yellow>."
+  reloaded: "<green>Configuration, menus, and jobs <aqua>reloaded</aqua> (<aqua><jobs></aqua> jobs, <yellow><skins></yellow> skins)."
+  about: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <gray>v<version> | Shards: <aqua><shards></aqua> | Online: <yellow><minions></yellow>"
+
+talk-lines:
+  - "<gray>「Ready to work, boss <aqua><owner></aqua>!」"
+  - "<gray>「Completed <yellow><stat></yellow> tasks so far~」"
+  - "<gray>「Keep me fed and I'll never stop!」"
+
+ui-labels:
+  status-working: "<green>Working"
+  status-paused: "<red>Paused"
+  status-hungry: "<gold>Hungry"
+  status-unloaded: "<gray>Unloaded"
+  trusted-owner: "<gold>Owner"
+  trusted-member: "<aqua>Trusted"
+  no-linked-chest: "<gray>Unlinked"
+  anvil-rename-title: "<gradient:#38bdf8:#34d399>Rename Minion</gradient>"
+  anvil-rename-initial-text: "Enter new name"
+  anvil-trust-title: "<gradient:#38bdf8:#34d399>Trust Player</gradient>"
+  anvil-trust-initial-text: "Enter player name"
+  unknown-player: "Unknown"
+  infinity-text: "Unlimited"

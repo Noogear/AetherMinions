@@ -28,7 +28,8 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: toggle_working'
+      - 'call: toggle_working'
+      - refresh
   H:
     display:
       material: OAK_SIGN
@@ -38,7 +39,8 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: toggle_hologram'
+      - 'call: toggle_hologram'
+      - refresh
   P:
     display:
       material: FIREWORK_ROCKET
@@ -48,7 +50,8 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: toggle_particle'
+      - 'call: toggle_particle'
+      - refresh
   S:
     display:
       material: CHEST
@@ -58,7 +61,8 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: toggle_storage'
+      - 'call: toggle_storage'
+      - refresh
   N:
     display:
       material: ANVIL
@@ -68,9 +72,13 @@ Icons:
       - <green>左键 <gray>» 打开铁砧修改工偶昵称
       - <gold>右键 <gray>» 恢复工种默认名称
     actions:
-      all:
+      left:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: rename'
+      - 'call: rename'
+      right:
+      - 'sound: minecraft:ui.button.click'
+      - 'call: reset_name'
+      - refresh
   B:
     display:
       material: DARK_OAK_DOOR
@@ -78,4 +86,4 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: back'
+      - back

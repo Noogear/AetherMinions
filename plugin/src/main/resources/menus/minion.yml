@@ -22,8 +22,7 @@ Icons:
       hide-tooltip: true
   I:
     display:
-      material: PLAYER_HEAD
-      skin: mirror
+      material: head:mirror
       name: <gradient:#38bdf8:#34d399>{name} <gray>[<gold>Lv.{level}/{max_level}<gray>]
       lore:
       - '<gray>主人: <white>{owner} <gray>| 工种: <aqua>{job_name}'
@@ -36,7 +35,7 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: info'
+      - 'call: info'
   S:
     display:
       material: CHEST
@@ -48,7 +47,7 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: open_storage'
+      - 'open: storage'
   +:
     display:
       material: EXPERIENCE_BOTTLE
@@ -60,7 +59,7 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: upgrade'
+      - 'call: upgrade'
   R:
     display:
       material: COMPASS
@@ -71,7 +70,7 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: rotate'
+      - 'call: rotate'
   E:
     display:
       material: ENCHANTING_TABLE
@@ -82,7 +81,7 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: collect_exp'
+      - 'call: collect_exp'
   F:
     display:
       material: GOLD_INGOT
@@ -94,7 +93,7 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: feed_money'
+      - 'call: feed_money'
   M:
     display:
       material: COOKED_BEEF
@@ -105,7 +104,7 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: open_feed_food'
+      - 'open: feed_food'
   C:
     display:
       material: TRAPPED_CHEST
@@ -117,7 +116,7 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: link_chest'
+      - 'call: link_chest'
   T:
     display:
       material: ENDER_PEARL
@@ -128,7 +127,7 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: teleport'
+      - 'call: teleport'
   G:
     display:
       material: COMPARATOR
@@ -140,7 +139,7 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: open_settings'
+      - 'open: settings'
   U:
     display:
       material: WRITABLE_BOOK
@@ -151,7 +150,7 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: open_users'
+      - 'open: manage_users'
   K:
     display:
       material: LEATHER_CHESTPLATE
@@ -162,7 +161,7 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: open_skins'
+      - 'open: skins'
   P:
     display:
       material: BLAZE_POWDER
@@ -173,7 +172,7 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: open_particles'
+      - 'open: particles'
   X:
     display:
       material: NETHERITE_PICKAXE
@@ -184,7 +183,7 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: pickup'
+      - 'call: pickup'
   B:
     display:
       material: DARK_OAK_DOOR
@@ -192,7 +191,7 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: back'
+      - back
   W:
     visible-jobs:
     - miner
@@ -209,9 +208,12 @@ Icons:
       - <green>左键 <gray>» 装备/替换主手所持工具
       - <yellow>右键 <gray>» 取回当前装备的工具
     actions:
-      all:
+      left:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: manage_tool'
+      - 'call: equip_tool'
+      right:
+      - 'sound: minecraft:ui.button.click'
+      - 'call: unequip_tool'
   O:
     display:
       material: NETHER_STAR
@@ -222,7 +224,7 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: open_upgrades'
+      - 'open: upgrades'
   Q:
     display:
       material: BARRIER

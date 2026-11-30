@@ -18,6 +18,15 @@ Icons:
       material: GRAY_STAINED_GLASS_PANE
       name: ' '
       hide-tooltip: true
+  .:
+    display:
+      material: '{food_material}'
+      lore:
+      - <gray>放入可喂食的食物以恢复工偶饱食度
+    actions:
+      all:
+      - 'sound: minecraft:ui.button.click'
+      - 'call: feed_item'
   C:
     display:
       material: GOLDEN_APPLE
@@ -28,7 +37,7 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: confirm_feed'
+      - 'call: confirm_feed'
   B:
     display:
       material: DARK_OAK_DOOR
@@ -36,4 +45,4 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: back'
+      - back

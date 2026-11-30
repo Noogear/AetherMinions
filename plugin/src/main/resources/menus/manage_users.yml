@@ -21,8 +21,7 @@ Icons:
       hide-tooltip: true
   .:
     display:
-      material: PLAYER_HEAD
-      skin: mirror
+      material: head:mirror
       name: <aqua>{target}
       lore:
       - '<gray>状态: <green>受信任协作者'
@@ -31,6 +30,7 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
+      - 'call: remove_trusted_user'
   +:
     display:
       material: EMERALD
@@ -41,7 +41,7 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: add_user'
+      - 'call: add_user'
   <:
     display:
       material: ARROW
@@ -49,7 +49,7 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: prev_page'
+      - 'page: prev'
   '>':
     display:
       material: ARROW
@@ -57,7 +57,7 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: next_page'
+      - 'page: next'
   B:
     display:
       material: DARK_OAK_DOOR
@@ -65,4 +65,4 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: back'
+      - back

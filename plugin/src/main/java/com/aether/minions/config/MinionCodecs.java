@@ -184,12 +184,17 @@ public final class MinionCodecs {
             return ItemTemplateSpec.ofMaterial(fallback);
         }
         String matRaw = sec.getString("material", fallback.name());
+        SkinSource inlineHead = null;
+        if (matRaw != null && matRaw.trim().toLowerCase(Locale.ROOT).startsWith("head:")) {
+            inlineHead = SkinSource.parse(matRaw.trim().substring("head:".length()).trim());
+            matRaw = "PLAYER_HEAD";
+        }
         Material material = parseMaterial(matRaw, fallback);
         int cmd = sec.getInt("custom-model-data", 0);
         Integer rgb = parseRgbOrNull(sec.getString("color", null));
         String name = sec.has("name") ? sec.getString("name", null) : null;
         List<String> lore = sec.has("lore") ? sec.getStringList("lore") : List.of();
-        SkinSource skin = sec.has("skin") ? SkinSource.parse(sec.getString("skin", null)) : null;
+        SkinSource skin = inlineHead;
         Map<NamespacedKey, Integer> enchantments = parseEnchantments(sec.section("enchantments"));
         return new ItemTemplateSpec(material, cmd, rgb, enchantments, name, lore, skin);
     }

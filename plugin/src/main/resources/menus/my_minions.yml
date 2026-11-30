@@ -22,8 +22,7 @@ Icons:
       hide-tooltip: true
   .:
     display:
-      material: PLAYER_HEAD
-      skin: mirror
+      material: head:mirror
       name: <gradient:#38bdf8:#34d399>{name} <gray>[<gold>Lv.{level}<gray>]
       lore:
       - '<gray>工种: <aqua>{job_name}'
@@ -34,8 +33,12 @@ Icons:
       - <green>左键 <gray>» 打开工偶控制面板
       - <yellow>右键 <gray>» 传送至工偶所在地 (<gold>{teleport_price}<gray>)
     actions:
-      all:
+      left:
       - 'sound: minecraft:ui.button.click'
+      - 'open: minion'
+      right:
+      - 'sound: minecraft:ui.button.click'
+      - 'call: teleport_minion'
   <:
     display:
       material: ARROW
@@ -43,7 +46,7 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: prev_page'
+      - 'page: prev'
   '>':
     display:
       material: ARROW
@@ -51,7 +54,7 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: next_page'
+      - 'page: next'
   B:
     display:
       material: DARK_OAK_DOOR
@@ -59,4 +62,4 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: back'
+      - back

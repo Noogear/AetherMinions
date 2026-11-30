@@ -20,8 +20,7 @@ Icons:
       name: ' '
   .:
     display:
-      material: PLAYER_HEAD
-      skin: mirror
+      material: head:mirror
       name: <gradient:#38bdf8:#34d399>{job_name} <gray>[<aqua>{model_type}<gray>]
       lore:
       - '<gray>最高等级: <gold>Lv.{max_level}'
@@ -31,6 +30,7 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
+      - 'call: buy_minion'
   <:
     display:
       material: ARROW
@@ -38,7 +38,7 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: prev_page'
+      - 'page: prev'
   '>':
     display:
       material: ARROW
@@ -46,7 +46,7 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: next_page'
+      - 'page: next'
   B:
     display:
       material: DARK_OAK_DOOR
@@ -54,4 +54,4 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: back'
+      - back

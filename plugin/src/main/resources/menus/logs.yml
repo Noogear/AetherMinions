@@ -37,7 +37,7 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: prev_page'
+      - 'page: prev'
   '>':
     display:
       material: ARROW
@@ -45,7 +45,7 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: next_page'
+      - 'page: next'
   B:
     display:
       material: DARK_OAK_DOOR
@@ -53,4 +53,4 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: back'
+      - back

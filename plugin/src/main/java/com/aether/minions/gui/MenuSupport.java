@@ -5,6 +5,11 @@ import com.aether.minions.api.appearance.ItemTemplateSpec;
 import com.aether.minions.api.model.MinionSnapshot;
 import com.aether.minions.config.MenuLayoutSpec;
 import com.aether.minions.config.MessageService;
+import com.aether.gui.menu.MenuAction;
+import com.aether.gui.menu.MenuIconSpec;
+import com.aether.gui.menu.MenuRegistry;
+import com.aether.gui.menu.MenuSession;
+import com.aether.gui.menu.MenuSpec;
 import com.aether.minions.runtime.MinionRuntime;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
@@ -59,7 +64,8 @@ final class MenuSupport {
             List.of(defaultRows),
             Map.of(),
             null,
-            new ItemTemplateSpec(Material.GRAY_STAINED_GLASS_PANE, 0, null, Map.of(), " ", List.of(), null)
+            new ItemTemplateSpec(Material.GRAY_STAINED_GLASS_PANE, 0, null, Map.of(), " ", List.of(), null),
+            null
         );
     }
 
@@ -95,29 +101,42 @@ final class MenuSupport {
         Function<MenuLayoutSpec.ButtonSpec, Consumer<ItemClick>> customActionResolver,
         TagResolver... titleResolvers
     ) {
+        long throttleMs = layout.clickThrottleMs();
+        MenuSpec menuSpec = layout.menuSpec();
+        MenuRegistry navReg = new MenuRegistry();
+        if (page != null) {
+            navReg.registerAction("page:prev", (c, s) -> page.advance(-1));
+            navReg.registerAction("page:next", (c, s) -> page.advance(1));
+        }
+
         for (Map.Entry<Character, MenuLayoutSpec.ButtonSpec> entry : layout.buttons().entrySet()) {
             char sym = entry.getKey();
             MenuLayoutSpec.ButtonSpec btn = entry.getValue();
             if (btn.item() == null) {
                 continue;
             }
+            MenuIconSpec rawIcon = menuSpec != null ? menuSpec.icon(sym) : null;
             String action = btn.action() == null ? "" : btn.action().trim().toLowerCase();
             if ("prev_page".equals(action) && page != null) {
-                pane.addIngredient(sym, buildPageNavButton(runtime, viewer, btn.item(), page, -1));
+                pane.addIngredient(sym, buildPageNavButton(runtime, viewer, btn.item(), page, -1, rawIcon, navReg, throttleMs));
                 continue;
             }
             if ("next_page".equals(action) && page != null) {
-                pane.addIngredient(sym, buildPageNavButton(runtime, viewer, btn.item(), page, 1));
+                pane.addIngredient(sym, buildPageNavButton(runtime, viewer, btn.item(), page, 1, rawIcon, navReg, throttleMs));
                 continue;
             }
             if ("back".equals(action)) {
                 ItemStack icon = runtime.itemFactory().buildBukkit(btn.item(), viewer.getUniqueId(), viewer.getName(), titleResolvers);
                 pane.addIngredient(sym, Item.builder()
                     .setItemProviderConstant(icon)
-                    .addClickGuard(ItemGuards.throttle(DEFAULT_CLICK_THROTTLE_MS))
+                    .addClickGuard(ItemGuards.throttle(throttleMs))
                     .addClickHandler(click -> {
-                        runtime.config().sounds().play(viewer, "ui-click");
-                        click.window().backOrClose();
+                        if (rawIcon != null && !rawIcon.actions().isEmpty()) {
+                            MenuAction.executeIconActions(rawIcon, click, MenuSession.EMPTY, navReg);
+                        } else {
+                            runtime.config().sounds().play(viewer, "ui-click");
+                            click.window().backOrClose();
+                        }
                     }));
                 continue;
             }
@@ -125,10 +144,14 @@ final class MenuSupport {
                 ItemStack icon = runtime.itemFactory().buildBukkit(btn.item(), viewer.getUniqueId(), viewer.getName(), titleResolvers);
                 pane.addIngredient(sym, Item.builder()
                     .setItemProviderConstant(icon)
-                    .addClickGuard(ItemGuards.throttle(DEFAULT_CLICK_THROTTLE_MS))
+                    .addClickGuard(ItemGuards.throttle(throttleMs))
                     .addClickHandler(click -> {
-                        runtime.config().sounds().play(viewer, "ui-click");
-                        click.window().close();
+                        if (rawIcon != null && !rawIcon.actions().isEmpty()) {
+                            MenuAction.executeIconActions(rawIcon, click, MenuSession.EMPTY, navReg);
+                        } else {
+                            runtime.config().sounds().play(viewer, "ui-click");
+                            click.window().close();
+                        }
                     }));
                 continue;
             }
@@ -137,8 +160,14 @@ final class MenuSupport {
                 ItemStack icon = runtime.itemFactory().buildBukkit(btn.item(), viewer.getUniqueId(), viewer.getName(), titleResolvers);
                 pane.addIngredient(sym, Item.builder()
                     .setItemProviderConstant(icon)
-                    .addClickGuard(ItemGuards.throttle(DEFAULT_CLICK_THROTTLE_MS))
+                    .addClickGuard(ItemGuards.throttle(throttleMs))
                     .addClickHandler(handler));
+            } else if (rawIcon != null && !rawIcon.actions().isEmpty()) {
+                ItemStack icon = runtime.itemFactory().buildBukkit(btn.item(), viewer.getUniqueId(), viewer.getName(), titleResolvers);
+                pane.addIngredient(sym, Item.builder()
+                    .setItemProviderConstant(icon)
+                    .addClickGuard(ItemGuards.throttle(throttleMs))
+                    .addClickHandler(click -> MenuAction.executeIconActions(rawIcon, click, MenuSession.EMPTY, navReg)));
             }
         }
     }
@@ -148,11 +177,14 @@ final class MenuSupport {
         Player viewer,
         ItemTemplateSpec spec,
         Page<?> page,
-        int delta
+        int delta,
+        @Nullable MenuIconSpec rawIcon,
+        MenuRegistry navReg,
+        long throttleMs
     ) {
         return Item.builder()
             .dependsOn(page.page(), page.count())
-            .addClickGuard(ItemGuards.throttle(DEFAULT_CLICK_THROTTLE_MS))
+            .addClickGuard(ItemGuards.throttle(throttleMs))
             .setItemProvider(ctx -> {
                 int current = page.page().get() + 1;
                 int total = Math.max(1, page.count().get());
@@ -165,8 +197,12 @@ final class MenuSupport {
                 );
             })
             .addClickHandler(click -> {
-                runtime.config().sounds().play(viewer, "ui-click");
-                page.advance(delta);
+                if (rawIcon != null && !rawIcon.actions().isEmpty()) {
+                    MenuAction.executeIconActions(rawIcon, click, MenuSession.EMPTY, navReg);
+                } else {
+                    runtime.config().sounds().play(viewer, "ui-click");
+                    page.advance(delta);
+                }
             });
     }
 

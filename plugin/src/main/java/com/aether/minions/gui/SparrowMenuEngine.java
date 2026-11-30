@@ -618,7 +618,7 @@ public final class SparrowMenuEngine {
                 runtime.config().messages().send(player, "chest.linking-prompt");
                 runtime.config().sounds().play(player, "ui-click");
             }
-            case "manage_tool" -> handleManageToolClick(player, actor, click);
+            case "equip_tool", "unequip_tool" -> handleManageToolClick(player, actor, click);
             case "open_upgrades" -> {
                 runtime.config().sounds().play(player, "ui-click");
                 openUpgradesMenu(player, actor.id(), click.window());
@@ -671,10 +671,10 @@ public final class SparrowMenuEngine {
             char sym = entry.getKey();
             MenuLayoutSpec.ButtonSpec btn = entry.getValue();
             String action = btn.action() == null ? "" : btn.action().trim().toLowerCase(Locale.ROOT);
-            if ("back".equals(action) || "close".equals(action) || !action.startsWith("upgrade_slot_")) {
+            if ("back".equals(action) || "close".equals(action) || (!action.startsWith("upgrade_slot_") && !action.startsWith("install_upgrade_") && !action.startsWith("remove_upgrade_"))) {
                 continue;
             }
-            int slotIndex = Integer.parseInt(action.substring("upgrade_slot_".length()));
+            int slotIndex = Integer.parseInt(action.substring(action.lastIndexOf('_') + 1));
             ItemBuilder itemBuilder = MenuSupport.reactiveButton(
                 runtime,
                 player,

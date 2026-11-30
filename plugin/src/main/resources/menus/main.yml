@@ -20,8 +20,7 @@ Icons:
       hide-tooltip: true
   M:
     display:
-      material: PLAYER_HEAD
-      skin: mirror
+      material: head:mirror
       name: <gradient:#38bdf8:#34d399>我的工偶
       lore:
       - <gray>查看并管理你已部署的所有工偶
@@ -29,7 +28,7 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: my_minions'
+      - 'open: my_minions'
   S:
     display:
       material: EMERALD
@@ -40,7 +39,7 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: shop'
+      - 'open: shop'
   L:
     display:
       material: WRITABLE_BOOK
@@ -51,7 +50,7 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: logs'
+      - 'open: logs'
   A:
     display:
       material: COMMAND_BLOCK
@@ -62,7 +61,7 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: admin_minions'
+      - 'open: admin_minions'
   Q:
     display:
       material: BARRIER

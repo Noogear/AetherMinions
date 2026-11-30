@@ -26,9 +26,12 @@ Icons:
       - <gray>左键 <white>» 安装/替换主手持有的插件模块或燃料
       - <gray>右键 <white>» 卸下该槽位的常驻插件模块
     actions:
-      all:
+      left:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: upgrade_slot_0'
+      - 'call: install_upgrade_0'
+      right:
+      - 'sound: minecraft:ui.button.click'
+      - 'call: remove_upgrade_0'
   '2':
     display:
       material: LIME_STAINED_GLASS_PANE
@@ -37,9 +40,12 @@ Icons:
       - <gray>左键 <white>» 安装/替换主手持有的插件模块或燃料
       - <gray>右键 <white>» 卸下该槽位的常驻插件模块
     actions:
-      all:
+      left:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: upgrade_slot_1'
+      - 'call: install_upgrade_1'
+      right:
+      - 'sound: minecraft:ui.button.click'
+      - 'call: remove_upgrade_1'
   '3':
     display:
       material: LIME_STAINED_GLASS_PANE
@@ -48,9 +54,12 @@ Icons:
       - <gray>左键 <white>» 安装/替换主手持有的插件模块或燃料
       - <gray>右键 <white>» 卸下该槽位的常驻插件模块
     actions:
-      all:
+      left:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: upgrade_slot_2'
+      - 'call: install_upgrade_2'
+      right:
+      - 'sound: minecraft:ui.button.click'
+      - 'call: remove_upgrade_2'
   B:
     display:
       material: DARK_OAK_DOOR
@@ -58,7 +67,7 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'handler: back'
+      - back
   Q:
     display:
       material: BARRIER

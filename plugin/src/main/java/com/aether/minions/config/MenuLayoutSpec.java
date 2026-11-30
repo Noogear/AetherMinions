@@ -50,6 +50,7 @@ public final class MenuLayoutSpec {
     private final Map<Character, ButtonSpec> buttons;
     private final @Nullable ItemTemplateSpec templateItem;
     private final @Nullable ItemTemplateSpec fillerItem;
+    private final @Nullable com.aether.gui.menu.MenuSpec menuSpec;
     private final Structure structure;
 
     public MenuLayoutSpec(
@@ -58,7 +59,8 @@ public final class MenuLayoutSpec {
         List<String> rows,
         Map<Character, ButtonSpec> buttons,
         @Nullable ItemTemplateSpec templateItem,
-        @Nullable ItemTemplateSpec fillerItem
+        @Nullable ItemTemplateSpec fillerItem,
+        @Nullable com.aether.gui.menu.MenuSpec menuSpec
     ) {
         this.id = id;
         this.title = title;
@@ -66,6 +68,7 @@ public final class MenuLayoutSpec {
         this.buttons = Map.copyOf(buttons);
         this.templateItem = templateItem;
         this.fillerItem = fillerItem;
+        this.menuSpec = menuSpec;
         this.structure = Structure.of(this.rows.toArray(String[]::new));
     }
 
@@ -114,6 +117,14 @@ public final class MenuLayoutSpec {
         return fillerItem;
     }
 
+    public @Nullable com.aether.gui.menu.MenuSpec menuSpec() {
+        return menuSpec;
+    }
+
+    public long clickThrottleMs() {
+        return menuSpec != null && menuSpec.minClickDelayMs() > 0 ? menuSpec.minClickDelayMs() : 100L;
+    }
+
     public static @Nullable MenuLayoutSpec parse(String id, ConfigSection sec) {
         if (sec == null || sec.isEmpty()) {
             return null;
@@ -145,8 +156,27 @@ public final class MenuLayoutSpec {
                         if (line == null) continue;
                         String trimmed = line.trim();
                         String lower = trimmed.toLowerCase(java.util.Locale.ROOT);
-                        if (lower.startsWith("handler:") && action.isEmpty()) {
-                            action = trimmed.substring("handler:".length()).trim();
+                        if (lower.startsWith("call:") && action.isEmpty()) {
+                            action = trimmed.substring("call:".length()).trim();
+                        } else if (lower.startsWith("open:") && action.isEmpty()) {
+                            String targetMenu = trimmed.substring("open:".length()).trim().toLowerCase(java.util.Locale.ROOT);
+                            action = switch (targetMenu) {
+                                case "storage" -> "open_storage";
+                                case "feed_food" -> "open_feed_food";
+                                case "settings" -> "open_settings";
+                                case "manage_users" -> "open_users";
+                                case "skins" -> "open_skins";
+                                case "particles" -> "open_particles";
+                                case "upgrades" -> "open_upgrades";
+                                case "minion" -> "open_minion";
+                                default -> targetMenu;
+                            };
+                        } else if (lower.equals("page: prev") && action.isEmpty()) {
+                            action = "prev_page";
+                        } else if (lower.equals("page: next") && action.isEmpty()) {
+                            action = "next_page";
+                        } else if (lower.equals("back") && action.isEmpty()) {
+                            action = "back";
                         } else if (lower.equals("close") && action.isEmpty()) {
                             action = "close";
                         } else if (lower.startsWith("sound:") && sound == null) {
@@ -159,7 +189,7 @@ public final class MenuLayoutSpec {
                 filler = MinionCodecs.parseItemSection(display, Material.GRAY_STAINED_GLASS_PANE);
                 continue;
             }
-            if (sym == '.' && action.isBlank()) {
+            if (sym == '.') {
                 template = MinionCodecs.parseItemSection(display, Material.PAPER);
                 continue;
             }
@@ -174,6 +204,6 @@ public final class MenuLayoutSpec {
             }
             buttons.put(sym, new ButtonSpec(sym, action, item, perm, visJobs, sound));
         }
-        return new MenuLayoutSpec(id, title, rows, buttons, template, filler);
+        return new MenuLayoutSpec(id, title, rows, buttons, template, filler, base);
     }
 }

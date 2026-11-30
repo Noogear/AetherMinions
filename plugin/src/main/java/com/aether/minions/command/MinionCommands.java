@@ -1,7 +1,7 @@
 package com.aether.minions.command;
 
 import com.aether.minions.config.JobSpec;
-import com.aether.minions.config.MessageService;
+import com.aether.config.paper.MessageBundle;
 import com.aether.minions.gui.SparrowMenuEngine;
 import com.aether.minions.runtime.MinionRuntime;
 import com.aether.minions.service.MinionServiceImpl;
@@ -178,8 +178,8 @@ public final class MinionCommands {
                         runtime.config().messages().send(
                             ctx.getSource().getSender(),
                             "admin-reloaded",
-                            MessageService.unparsed("jobs", String.valueOf(runtime.config().jobs().size())),
-                            MessageService.unparsed("skins", String.valueOf(runtime.config().skins().size()))
+                            MessageBundle.unparsed("jobs", String.valueOf(runtime.config().jobs().size())),
+                            MessageBundle.unparsed("skins", String.valueOf(runtime.config().skins().size()))
                         );
                         return Command.SINGLE_SUCCESS;
                     }))
@@ -189,9 +189,9 @@ public final class MinionCommands {
                         runtime.config().messages().send(
                             ctx.getSource().getSender(),
                             "admin-about",
-                            MessageService.unparsed("version", plugin.getPluginMeta().getVersion()),
-                            MessageService.unparsed("shards", String.valueOf(runtime.shardGroup().workerCount())),
-                            MessageService.unparsed("minions", String.valueOf(runtime.allSnapshots().size()))
+                            MessageBundle.unparsed("version", plugin.getPluginMeta().getVersion()),
+                            MessageBundle.unparsed("shards", String.valueOf(runtime.shardGroup().workerCount())),
+                            MessageBundle.unparsed("minions", String.valueOf(runtime.allSnapshots().size()))
                         );
                         return Command.SINGLE_SUCCESS;
                     }))
@@ -276,10 +276,10 @@ public final class MinionCommands {
             runtime.config().messages().send(
                 sender,
                 "admin-gave",
-                MessageService.unparsed("player", target.getName()),
-                MessageService.unparsed("amount", String.valueOf(amount)),
-                MessageService.unparsed("job", job.translatedName()),
-                MessageService.unparsed("level", String.valueOf(clampedLevel))
+                MessageBundle.unparsed("player", target.getName()),
+                MessageBundle.unparsed("amount", String.valueOf(amount)),
+                MessageBundle.unparsed("job", job.translatedName()),
+                MessageBundle.unparsed("level", String.valueOf(clampedLevel))
             );
         }
         return targets.size();

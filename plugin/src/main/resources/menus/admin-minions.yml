@@ -1,20 +1,20 @@
-# AetherMinions 菜单配置 (admin_minions) - Aether 声明式 YAML 格式
-Title: <gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>全服工偶管理 <gray>(<yellow>{count}<gray>)
-Title-Update: 0
-Options:
-  Min-Click-Delay: 100
-Events:
-  Open:
+# AetherMinions 菜单配置 (admin-minions) - Aether 声明式 YAML 格式
+title: <gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>全服工偶管理 <gray>(<yellow>{count}<gray>)
+title-update: 0
+options:
+  min-click-delay: 100
+events:
+  open:
   - 'sound: minecraft:block.chest.open'
-  Close:
+  close:
   - 'sound: minecraft:block.chest.close'
-Layout:
+layout:
 - '`#########`'
 - '`#.......#`'
 - '`#.......#`'
 - '`#.......#`'
 - '`###<#>#B#`'
-Icons:
+icons:
   '#':
     display:
       material: BLACK_STAINED_GLASS_PANE

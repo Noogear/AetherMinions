@@ -51,11 +51,6 @@ public final class MinionCodecs {
         "朝向"
     );
 
-    public static final ConfigCodec<MainConfig.DatabaseType> DATABASE_TYPE = enumCodec(
-        MainConfig.DatabaseType.class,
-        MainConfig.DatabaseType.SQLITE,
-        "数据库类型"
-    );
 
     public static final ConfigCodec<MainConfig.OverflowPolicy> OVERFLOW_POLICY = enumCodec(
         MainConfig.OverflowPolicy.class,
@@ -169,7 +164,6 @@ public final class MinionCodecs {
             .register(EntityModelType.class, MODEL_TYPE)
             .register(FilterMode.class, FILTER_MODE)
             .register(MinionFacing.class, MINION_FACING)
-            .register(MainConfig.DatabaseType.class, DATABASE_TYPE)
             .register(MainConfig.OverflowPolicy.class, OVERFLOW_POLICY)
             .register(MainConfig.ClickAction.class, CLICK_ACTION)
             .register(MainConfig.BillboardMode.class, BILLBOARD_MODE)

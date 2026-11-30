@@ -1,19 +1,19 @@
 # AetherMinions 菜单配置 (particles) - Aether 声明式 YAML 格式
-Title: <gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>工作粒子特效
-Title-Update: 0
-Options:
-  Min-Click-Delay: 100
-Events:
-  Open:
+title: <gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>工作粒子特效
+title-update: 0
+options:
+  min-click-delay: 100
+events:
+  open:
   - 'sound: minecraft:block.chest.open'
-  Close:
+  close:
   - 'sound: minecraft:block.chest.close'
-Layout:
+layout:
 - '`#########`'
 - '`#.......#`'
 - '`#.......#`'
 - '`###<#>#B#`'
-Icons:
+icons:
   '#':
     display:
       material: GRAY_STAINED_GLASS_PANE

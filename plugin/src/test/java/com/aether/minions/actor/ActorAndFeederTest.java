@@ -1,7 +1,7 @@
 package com.aether.minions.actor;
 
 import com.aether.config.core.ResourceProvider;
-import com.aether.minions.api.model.BlockPos;
+import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.MinionFacing;
 import com.aether.minions.api.model.MinionLogEntry;
 import com.aether.minions.api.model.MinionSettings;
@@ -17,11 +17,11 @@ import com.aether.minions.job.JobServices;
 import com.aether.minions.job.MinerJob;
 import com.aether.minions.packet.MinionSceneNode;
 import com.aether.packet.PacketDispatcher;
-import com.aether.minions.packet.PacketInteractionRouter;
+import com.aether.packet.PacketInteractionRouter;
 import com.aether.minions.packet.StaticMinionSpatialIndex;
 import com.aether.runtime.spatial.LoadedChunkRegistry;
 import com.aether.minions.runtime.OnlineOwnerRegistry;
-import com.aether.minions.runtime.RegionWorkDispatcher;
+import com.aether.runtime.spatial.RegionWorkDispatcher;
 import com.aether.minions.runtime.WorkerShard;
 import com.aether.minions.runtime.WorkerShardGroup;
 import com.aether.minions.storage.MinionStorage;
@@ -199,7 +199,7 @@ class ActorAndFeederTest {
         @Override public VaultEconomyBridge economy() { return economy; }
         @Override public @Nullable StaticMinionSpatialIndex spatialIndex() { return null; }
         @Override public @Nullable PacketDispatcher packetDispatcher() { return null; }
-        @Override public @Nullable PacketInteractionRouter interactionRouter() { return null; }
+        @Override public @Nullable PacketInteractionRouter<UUID> interactionRouter() { return null; }
         @Override public @Nullable SkinService skinService() { return null; }
         @Override public @Nullable ItemFactory itemFactory() { return null; }
         @Override public OnlineOwnerRegistry onlineOwners() { return owners; }

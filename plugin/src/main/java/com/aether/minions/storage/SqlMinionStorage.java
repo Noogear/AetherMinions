@@ -1,6 +1,8 @@
 package com.aether.minions.storage;
 
-import com.aether.minions.api.model.BlockPos;
+import com.aether.config.common.DatabaseConfigSection;
+
+import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.MinionFacing;
 import com.aether.minions.api.model.MinionLogEntry;
 import com.aether.minions.api.model.MinionLogType;
@@ -43,14 +45,15 @@ public final class SqlMinionStorage implements MinionStorage {
     private final Executor ioExecutor;
     private final boolean isSqlite;
 
-    public SqlMinionStorage(File dataFolder, MainConfig.DatabaseSettings settings, Executor ioExecutor) {
+    public SqlMinionStorage(File dataFolder, DatabaseConfigSection settings, Executor ioExecutor) {
         Objects.requireNonNull(dataFolder, "dataFolder");
         Objects.requireNonNull(settings, "settings");
         this.ioExecutor = Objects.requireNonNull(ioExecutor, "ioExecutor");
-        DatabaseType type = switch (settings.type()) {
-            case SQLITE -> DatabaseType.SQLITE;
-            case MYSQL -> DatabaseType.MYSQL;
-            case MARIADB -> DatabaseType.MARIADB;
+        DatabaseType type = switch (settings.normalizedType()) {
+            case "MYSQL" -> DatabaseType.MYSQL;
+            case "MARIADB" -> DatabaseType.MARIADB;
+            case "POSTGRESQL" -> DatabaseType.POSTGRESQL;
+            default -> DatabaseType.SQLITE;
         };
         this.isSqlite = type == DatabaseType.SQLITE;
         DatabaseConfig dbConfig = new DatabaseConfig(
@@ -489,9 +492,14 @@ public final class SqlMinionStorage implements MinionStorage {
 
     @Override
     public CompletableFuture<List<MinionLogEntry>> queryLogsByOwner(UUID ownerId, int page, int pageSize) {
+        return CompletableFuture.supplyAsync(() -> queryLogsByOwnerSync(ownerId, page, pageSize), ioExecutor);
+    }
+
+    @Override
+    public List<MinionLogEntry> queryLogsByOwnerSync(UUID ownerId, int page, int pageSize) {
         int limit = Math.max(1, pageSize);
         int offset = Math.max(0, page) * limit;
-        return CompletableFuture.supplyAsync(() -> withConnection(conn -> {
+        return withConnection(conn -> {
             try (PreparedStatement ps = conn.prepareStatement("""
                      SELECT minion_id, owner_id, actor_id, actor_name, log_type, detail, created_at
                      FROM aetherminions_logs WHERE owner_id = ? ORDER BY created_at DESC LIMIT ? OFFSET ?
@@ -501,26 +509,36 @@ public final class SqlMinionStorage implements MinionStorage {
                 ps.setInt(3, offset);
                 return readLogRows(ps);
             }
-        }), ioExecutor);
+        });
     }
 
     @Override
     public CompletableFuture<Integer> countLogsByOwner(UUID ownerId) {
-        return CompletableFuture.supplyAsync(() -> withConnection(conn -> {
+        return CompletableFuture.supplyAsync(() -> countLogsByOwnerSync(ownerId), ioExecutor);
+    }
+
+    @Override
+    public int countLogsByOwnerSync(UUID ownerId) {
+        return withConnection(conn -> {
             try (PreparedStatement ps = conn.prepareStatement("SELECT COUNT(*) FROM aetherminions_logs WHERE owner_id = ?")) {
                 ps.setString(1, ownerId.toString());
                 try (ResultSet rs = ps.executeQuery()) {
                     return rs.next() ? rs.getInt(1) : 0;
                 }
             }
-        }), ioExecutor);
+        });
     }
 
     @Override
     public CompletableFuture<List<MinionLogEntry>> queryAllLogs(int page, int pageSize) {
+        return CompletableFuture.supplyAsync(() -> queryAllLogsSync(page, pageSize), ioExecutor);
+    }
+
+    @Override
+    public List<MinionLogEntry> queryAllLogsSync(int page, int pageSize) {
         int limit = Math.max(1, pageSize);
         int offset = Math.max(0, page) * limit;
-        return CompletableFuture.supplyAsync(() -> withConnection(conn -> {
+        return withConnection(conn -> {
             try (PreparedStatement ps = conn.prepareStatement("""
                      SELECT minion_id, owner_id, actor_id, actor_name, log_type, detail, created_at
                      FROM aetherminions_logs ORDER BY created_at DESC LIMIT ? OFFSET ?
@@ -529,17 +547,22 @@ public final class SqlMinionStorage implements MinionStorage {
                 ps.setInt(2, offset);
                 return readLogRows(ps);
             }
-        }), ioExecutor);
+        });
     }
 
     @Override
     public CompletableFuture<Integer> countAllLogs() {
-        return CompletableFuture.supplyAsync(() -> withConnection(conn -> {
+        return CompletableFuture.supplyAsync(this::countAllLogsSync, ioExecutor);
+    }
+
+    @Override
+    public int countAllLogsSync() {
+        return withConnection(conn -> {
             try (PreparedStatement ps = conn.prepareStatement("SELECT COUNT(*) FROM aetherminions_logs");
                  ResultSet rs = ps.executeQuery()) {
                 return rs.next() ? rs.getInt(1) : 0;
             }
-        }), ioExecutor);
+        });
     }
 
     @Override

@@ -11,7 +11,7 @@ import com.aether.minions.api.model.MinionStorageEntry;
 import com.aether.minions.config.JobSpec;
 import com.aether.minions.config.MainConfig;
 import com.aether.minions.config.MenuLayoutSpec;
-import com.aether.minions.config.MessageService;
+import com.aether.config.paper.MessageBundle;
 import com.aether.minions.config.SkinsConfig;
 import com.aether.minions.runtime.MinionRuntime;
 import com.aether.minions.service.MinionServiceImpl;
@@ -58,20 +58,22 @@ public final class SparrowMenuEngine {
     private static final DateTimeFormatter LOG_TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
         .withZone(ZoneId.systemDefault());
 
-    private static final List<String> PRESET_PARTICLES = List.of(
+    static final List<String> PRESET_PARTICLES = List.of(
         "HAPPY_VILLAGER", "FLAME", "SOUL_FIRE_FLAME", "HEART", "END_ROD",
         "ENCHANT", "CHERRY_LEAVES", "CLOUD", "WAX_ON", "ELECTRIC_SPARK",
         "TOTEM_OF_UNDYING", "DRAGON_BREATH"
     );
 
     private final MinionRuntime runtime;
-    private final MinionServiceImpl service;
+    final MinionServiceImpl service;
+    private final MinionSubMenus subMenus;
     private volatile @Nullable MenuLayoutSpec cachedMainLayout;
     private volatile @Nullable NormalPane cachedMainPane;
 
     public SparrowMenuEngine(MinionRuntime runtime, MinionServiceImpl service) {
         this.runtime = runtime;
         this.service = service;
+        this.subMenus = new MinionSubMenus(this, runtime);
     }
 
     public boolean canAccessMinion(Player player, MinionSnapshot snap) {
@@ -121,7 +123,7 @@ public final class SparrowMenuEngine {
                 actor.rotateClockwise(player.getUniqueId(), player.getName());
                 MinionSnapshot after = actor.snapshot();
                 player.getScheduler().run(runtime.plugin(), t -> {
-                    runtime.config().messages().send(player, "minion.rotated", MessageService.unparsed("facing", after.facing().name()));
+                    runtime.config().messages().send(player, "minion.rotated", MessageBundle.unparsed("facing", after.facing().name()));
                     runtime.config().sounds().play(player, "minion-rotated");
                 }, null);
             });
@@ -139,7 +141,7 @@ public final class SparrowMenuEngine {
                 player.getScheduler().run(runtime.plugin(), t -> {
                     if (drainedExp > 0) {
                         player.giveExp(drainedExp);
-                        runtime.config().messages().send(player, "minion.exp-collected", MessageService.unparsed("exp", String.valueOf(drainedExp)));
+                        runtime.config().messages().send(player, "minion.exp-collected", MessageBundle.unparsed("exp", String.valueOf(drainedExp)));
                     }
                     if (!items.isEmpty()) {
                         List<ItemStack> leftover = MenuSupport.giveOrKeepRemainder(player, items);
@@ -171,9 +173,9 @@ public final class SparrowMenuEngine {
                             runtime.config().messages().send(
                                 player,
                                 "storage-sold",
-                                MessageService.unparsed("count", String.valueOf(summary.itemsSold())),
-                                MessageService.unparsed("money", MenuSupport.formatMoney(runtime, summary.netMoney())),
-                                MessageService.unparsed("tax", String.valueOf(summary.taxPercent()))
+                                MessageBundle.unparsed("count", String.valueOf(summary.itemsSold())),
+                                MessageBundle.unparsed("money", MenuSupport.formatMoney(runtime, summary.netMoney())),
+                                MessageBundle.unparsed("tax", String.valueOf(summary.taxPercent()))
                             );
                             runtime.config().sounds().play(player, "storage-sold");
                         } else {
@@ -264,7 +266,7 @@ public final class SparrowMenuEngine {
                 itemBuilder.addClickHandler(click -> {
                     Player viewer = click.player();
                     switch (action) {
-                        case "my_minions" -> {
+                        case "my-minions" -> {
                             runtime.config().sounds().play(viewer, "ui-click");
                             openMyMinionsMenu(viewer, click.window());
                         }
@@ -276,7 +278,7 @@ public final class SparrowMenuEngine {
                             runtime.config().sounds().play(viewer, "ui-click");
                             openLogsMenu(viewer, false, click.window());
                         }
-                        case "admin_minions" -> {
+                        case "admin-minions" -> {
                             if (!viewer.hasPermission("aetherminions.admin")) {
                                 runtime.config().messages().send(viewer, "common.no-permission");
                                 runtime.config().sounds().play(viewer, "error");
@@ -312,7 +314,7 @@ public final class SparrowMenuEngine {
     private void openMyMinionsMenu(Player player, @Nullable Window parent) {
         MenuLayoutSpec layout = MenuSupport.resolveLayout(
             runtime,
-            "my_minions",
+            "my-minions",
             "<#47D4FF>我的工偶",
             "#########",
             "#.......#",
@@ -354,7 +356,7 @@ public final class SparrowMenuEngine {
             player,
             runtime.config().messages().deserialize(
                 layout.title(),
-                MessageService.unparsed("count", String.valueOf(mine.size()))
+                MessageBundle.unparsed("count", String.valueOf(mine.size()))
             ),
             pane.build(),
             runtime,
@@ -406,11 +408,11 @@ public final class SparrowMenuEngine {
                     displayTemplate,
                     player.getUniqueId(),
                     player.getName(),
-                    MessageService.unparsed("job_id", job.id()),
-                    MessageService.unparsed("job_name", job.translatedName()),
-                    MessageService.unparsed("price", MenuSupport.formatMoney(runtime, job.shopPrice())),
-                    MessageService.unparsed("max_level", String.valueOf(job.maxLevel())),
-                    MessageService.unparsed("model_type", job.modelType().name())
+                    MessageBundle.unparsed("job_id", job.id()),
+                    MessageBundle.unparsed("job_name", job.translatedName()),
+                    MessageBundle.unparsed("price", MenuSupport.formatMoney(runtime, job.shopPrice())),
+                    MessageBundle.unparsed("max_level", String.valueOf(job.maxLevel())),
+                    MessageBundle.unparsed("model_type", job.modelType().name())
                 ))
             .addClickHandler(click -> {
                 if (!job.showOnShop()) {
@@ -419,7 +421,7 @@ public final class SparrowMenuEngine {
                 }
                 double price = job.shopPrice();
                 if (price > 0.0 && (!runtime.economy().isAvailable() || !runtime.economy().withdraw(player, price))) {
-                    runtime.config().messages().send(player, "shop.no-money", MessageService.unparsed("price", MenuSupport.formatMoney(runtime, price)));
+                    runtime.config().messages().send(player, "shop.no-money", MessageBundle.unparsed("price", MenuSupport.formatMoney(runtime, price)));
                     runtime.config().sounds().play(player, "error");
                     return;
                 }
@@ -430,8 +432,8 @@ public final class SparrowMenuEngine {
                 runtime.config().messages().send(
                     player,
                     "shop-purchased",
-                    MessageService.unparsed("job", job.translatedName()),
-                    MessageService.unparsed("price", MenuSupport.formatMoney(runtime, price))
+                    MessageBundle.unparsed("job", job.translatedName()),
+                    MessageBundle.unparsed("price", MenuSupport.formatMoney(runtime, price))
                 );
                 runtime.config().sounds().play(player, "purchased");
             })
@@ -446,7 +448,7 @@ public final class SparrowMenuEngine {
         openMinionMenu(player, minionId, null);
     }
 
-    private void openMinionMenu(Player player, UUID minionId, @Nullable Window parent) {
+    void openMinionMenu(Player player, UUID minionId, @Nullable Window parent) {
         MinionActor actor = runtime.actor(minionId);
         if (actor == null) {
             runtime.config().messages().send(player, "minion.not-found");
@@ -546,7 +548,7 @@ public final class SparrowMenuEngine {
                 runtime.config().sounds().play(player, "ui-click");
                 openParticlesMenu(player, actor.id(), click.window());
             }
-            case "open_feed_food" -> {
+            case "open_feed-food" -> {
                 runtime.config().sounds().play(player, "ui-click");
                 openFeedFoodMenu(player, actor.id(), click.window());
             }
@@ -560,22 +562,22 @@ public final class SparrowMenuEngine {
                 }
                 double price = job.feedMoneyPrice();
                 if (price > 0.0 && (!runtime.economy().isAvailable() || !runtime.economy().withdraw(player, price))) {
-                    runtime.config().messages().send(player, "feed.no-money", MessageService.unparsed("price", MenuSupport.formatMoney(runtime, price)));
+                    runtime.config().messages().send(player, "feed.no-money", MessageBundle.unparsed("price", MenuSupport.formatMoney(runtime, price)));
                     runtime.config().sounds().play(player, "error");
                     return;
                 }
                 actor.shard().execute(() -> actor.updateHunger(snap.maxHunger(), true, player.getUniqueId()));
-                runtime.config().messages().send(player, "feed.money", MessageService.unparsed("price", MenuSupport.formatMoney(runtime, price)));
+                runtime.config().messages().send(player, "feed.money", MessageBundle.unparsed("price", MenuSupport.formatMoney(runtime, price)));
                 runtime.config().sounds().play(player, "minion-fed");
             }
             case "upgrade" -> actor.shard().execute(() -> {
                 MinionActor.UpgradeResult res = actor.upgrade(player);
                 player.getScheduler().run(runtime.plugin(), t -> {
                     if (res.success()) {
-                        runtime.config().messages().send(player, "upgrade.upgraded", MessageService.unparsed("level", String.valueOf(res.newLevel())));
+                        runtime.config().messages().send(player, "upgrade.upgraded", MessageBundle.unparsed("level", String.valueOf(res.newLevel())));
                         runtime.config().sounds().play(player, "minion-upgraded");
                     } else {
-                        runtime.config().messages().send(player, res.messageKey(), MessageService.unparsed("price", MenuSupport.formatMoney(runtime, res.paid())));
+                        runtime.config().messages().send(player, res.messageKey(), MessageBundle.unparsed("price", MenuSupport.formatMoney(runtime, res.paid())));
                         runtime.config().sounds().play(player, "error");
                     }
                 }, null);
@@ -584,7 +586,7 @@ public final class SparrowMenuEngine {
                 actor.rotateClockwise(player.getUniqueId(), player.getName());
                 MinionSnapshot after = actor.snapshot();
                 player.getScheduler().run(runtime.plugin(), t -> {
-                    runtime.config().messages().send(player, "minion.rotated", MessageService.unparsed("facing", after.facing().name()));
+                    runtime.config().messages().send(player, "minion.rotated", MessageBundle.unparsed("facing", after.facing().name()));
                     runtime.config().sounds().play(player, "minion-rotated");
                 }, null);
             });
@@ -596,7 +598,7 @@ public final class SparrowMenuEngine {
                         runtime.config().sounds().play(player, "error");
                     } else {
                         player.giveExp(drained);
-                        runtime.config().messages().send(player, "minion.exp-collected", MessageService.unparsed("exp", String.valueOf(drained)));
+                        runtime.config().messages().send(player, "minion.exp-collected", MessageBundle.unparsed("exp", String.valueOf(drained)));
                         runtime.config().sounds().play(player, "exp-collected");
                     }
                 }, null);
@@ -727,7 +729,7 @@ public final class SparrowMenuEngine {
                         }
                     }
                     runtime.config().messages().send(player, "upgrade.unequipped",
-                        MessageService.unparsed("slot", String.valueOf(slotIndex + 1)));
+                        MessageBundle.unparsed("slot", String.valueOf(slotIndex + 1)));
                     runtime.config().sounds().play(player, "ui-click");
                 }, null);
             });
@@ -762,8 +764,8 @@ public final class SparrowMenuEngine {
                     }
                 }
                 runtime.config().messages().send(player, "upgrade.equipped",
-                    MessageService.unparsed("module", spec.displayName()),
-                    MessageService.unparsed("slot", String.valueOf(slotIndex + 1)));
+                    MessageBundle.unparsed("module", spec.displayName()),
+                    MessageBundle.unparsed("slot", String.valueOf(slotIndex + 1)));
                 runtime.config().sounds().play(player, "minion-upgraded");
             }, null);
         });
@@ -819,7 +821,7 @@ public final class SparrowMenuEngine {
                     MenuSupport.giveOrDropAtPlayer(player, List.of(prev));
                 }
                 runtime.config().messages().send(player, "tool.equipped",
-                    MessageService.unparsed("tool", toEquip.getType().name()));
+                    MessageBundle.unparsed("tool", toEquip.getType().name()));
                 runtime.config().sounds().play(player, "minion-upgraded");
             }, null);
         });
@@ -889,569 +891,27 @@ public final class SparrowMenuEngine {
     }
 
     private void openStorageMenu(Player player, UUID minionId, @Nullable Window parent) {
-        MinionActor actor = runtime.actor(minionId);
-        if (actor == null) return;
-        MinionSnapshot initial = actor.snapshot();
-
-        MenuLayoutSpec layout = MenuSupport.resolveLayout(
-            runtime,
-            "storage",
-            "<#47D4FF>工偶存储 ({items}/{max_items})",
-            "#########",
-            "#.......#",
-            "#.......#",
-            "#.......#",
-            "#S#T#E#B#"
-        );
-        int pageSize = Math.max(1, MenuSupport.countChar(layout.patternArray(), '.'));
-        MutableSignal<MinionSnapshot> signal = Signal.of(initial, (a, b) -> a.revision() == b.revision());
-        Signal<List<MinionStorageEntry>> entriesSignal = signal.map(MinionSnapshot::storage);
-        Page<MinionStorageEntry> page = Page.of(entriesSignal, pageSize);
-
-        var pane = MenuSupport.createPaneBuilder(layout, runtime, player);
-        pane.addIngredient('.', page, entry -> Element.item(Item.builder()
-            .setItemProviderConstant(renderStorageEntryItem(entry))
-            .addClickHandler(click -> {
-                var type = click.clickType();
-                if (type.isShiftClick() && type.isLeftClick()) {
-                    MinionSnapshot cur = actor.snapshot();
-                    JobSpec job = runtime.config().job(cur.jobId());
-                    if (job != null && job.levelConfig(cur.level()).sellAbility()) {
-                        actor.shard().execute(() -> {
-                            MinionActor.SellSummary summary = actor.sellSingleEntry(entry.entryId(), player.getUniqueId(), player.getName(), player);
-                            player.getScheduler().run(runtime.plugin(), t -> {
-                                if (summary.itemsSold() > 0) {
-                                    runtime.config().messages().send(
-                                        player,
-                                        "storage-sold",
-                                        MessageService.unparsed("count", String.valueOf(summary.itemsSold())),
-                                        MessageService.unparsed("money", MenuSupport.formatMoney(runtime, summary.netMoney())),
-                                        MessageService.unparsed("tax", String.valueOf(summary.taxPercent()))
-                                    );
-                                    runtime.config().sounds().play(player, "storage-sold");
-                                } else {
-                                    runtime.config().messages().send(player, "storage.no-sellable");
-                                    runtime.config().sounds().play(player, "error");
-                                }
-                            }, null);
-                        });
-                        return;
-                    }
-                }
-                int wanted;
-                if (type.isShiftClick()) {
-                    wanted = entry.amount();
-                } else if (type.isRightClick()) {
-                    wanted = Math.min(entry.amount(), Math.max(1, entry.prototype().getMaxStackSize()));
-                } else {
-                    wanted = 1;
-                }
-                actor.shard().execute(() -> {
-                    List<ItemStack> withdrawn = actor.takeStorageEntry(entry.entryId(), wanted);
-                    if (withdrawn.isEmpty()) {
-                        player.getScheduler().run(runtime.plugin(), t -> runtime.config().messages().send(player, "storage.empty"), null);
-                        return;
-                    }
-                    player.getScheduler().run(runtime.plugin(), t -> {
-                        List<ItemStack> leftover = MenuSupport.giveOrKeepRemainder(player, withdrawn);
-                        int leftoverCount = leftover.stream().mapToInt(ItemStack::getAmount).sum();
-                        int took = withdrawn.stream().mapToInt(ItemStack::getAmount).sum() - leftoverCount;
-                        if (!leftover.isEmpty()) {
-                            actor.shard().execute(() -> actor.refundUnplacedItems(leftover));
-                            runtime.config().messages().send(player, "storage.player-full");
-                        }
-                        if (took > 0) {
-                            runtime.config().messages().send(player, "storage.took", MessageService.unparsed("amount", String.valueOf(took)));
-                            runtime.config().sounds().play(player, "storage-took");
-                        }
-                    }, null);
-                });
-            })
-            .build()));
-
-        MenuSupport.bindStandardNavigation(pane, layout, runtime, player, page, btn -> {
-            String act = btn.action() == null ? "" : btn.action().trim().toLowerCase(Locale.ROOT);
-            return switch (act) {
-                case "smelt_all" -> click -> {
-                    MinionSnapshot cur = actor.snapshot();
-                    JobSpec job = runtime.config().job(cur.jobId());
-                    if (job == null || !job.levelConfig(cur.level()).smeltAbility()) {
-                        runtime.config().messages().send(player, "upgrade.requires-higher");
-                        runtime.config().sounds().play(player, "error");
-                        return;
-                    }
-                    actor.shard().execute(() -> {
-                        int count = actor.smeltStorage();
-                        player.getScheduler().run(runtime.plugin(), t -> {
-                            if (count > 0) {
-                                runtime.config().messages().send(player, "storage.smelted", MessageService.unparsed("count", String.valueOf(count)));
-                                runtime.config().sounds().play(player, "storage-smelted");
-                            } else {
-                                runtime.config().messages().send(player, "storage.no-smeltable");
-                            }
-                        }, null);
-                    });
-                };
-                case "sell_all" -> click -> {
-                    MinionSnapshot cur = actor.snapshot();
-                    JobSpec job = runtime.config().job(cur.jobId());
-                    if (job == null || !job.levelConfig(cur.level()).sellAbility()) {
-                        runtime.config().messages().send(player, "upgrade.requires-higher");
-                        runtime.config().sounds().play(player, "error");
-                        return;
-                    }
-                    actor.shard().execute(() -> {
-                        MinionActor.SellSummary summary = actor.sellAllStorage(player.getUniqueId(), player.getName(), player);
-                        player.getScheduler().run(runtime.plugin(), t -> {
-                            if (summary.itemsSold() > 0) {
-                                runtime.config().messages().send(
-                                    player,
-                                    "storage-sold",
-                                    MessageService.unparsed("count", String.valueOf(summary.itemsSold())),
-                                    MessageService.unparsed("money", MenuSupport.formatMoney(runtime, summary.netMoney())),
-                                    MessageService.unparsed("tax", String.valueOf(summary.taxPercent()))
-                                );
-                                runtime.config().sounds().play(player, "storage-sold");
-                            } else {
-                                runtime.config().messages().send(player, "storage.no-sellable");
-                            }
-                        }, null);
-                    });
-                };
-                case "drop_all" -> click -> actor.shard().execute(() -> {
-                    int dropped = actor.dropAllStorage(player.getUniqueId(), player.getName());
-                    player.getScheduler().run(runtime.plugin(), t -> {
-                        if (dropped > 0) {
-                            runtime.config().messages().send(player, "storage.dropped");
-                            runtime.config().sounds().play(player, "minion-picked-up");
-                        } else {
-                            runtime.config().messages().send(player, "storage.empty");
-                        }
-                    }, null);
-                });
-                case "take_all" -> click -> actor.shard().execute(() -> {
-                    List<ItemStack> all = actor.takeAllStorage();
-                    if (all.isEmpty()) {
-                        player.getScheduler().run(runtime.plugin(), t -> runtime.config().messages().send(player, "storage.empty"), null);
-                        return;
-                    }
-                    player.getScheduler().run(runtime.plugin(), t -> {
-                        List<ItemStack> leftover = MenuSupport.giveOrKeepRemainder(player, all);
-                        if (!leftover.isEmpty()) {
-                            actor.shard().execute(() -> actor.refundUnplacedItems(leftover));
-                            runtime.config().messages().send(player, "storage.player-full");
-                        } else {
-                            runtime.config().messages().send(player, "storage.took-all");
-                        }
-                        runtime.config().sounds().play(player, "storage-took");
-                    }, null);
-                });
-                default -> click -> {};
-            };
-        }, MenuSupport.snapshotResolvers(runtime, initial));
-
-        Component title = runtime.config().messages().deserialize(layout.title(), MenuSupport.snapshotResolvers(runtime, initial));
-        MenuSupport.openOrNavigate(parent, player, title, pane.build(), runtime, actor, signal);
-    }
-
-    private ItemStack renderStorageEntryItem(MinionStorageEntry entry) {
-        ItemStack icon = entry.prototype().clone();
-        icon.setAmount(Math.min(64, Math.max(1, entry.amount())));
-        ItemMeta meta = icon.getItemMeta();
-        if (meta != null) {
-            List<Component> lore = meta.hasLore() && meta.lore() != null ? new ArrayList<>(meta.lore()) : new ArrayList<>();
-            lore.add(Component.empty());
-            lore.add(runtime.config().messages().deserialize("<gray>库存总数量: <yellow>" + entry.amount()));
-            lore.add(runtime.config().messages().deserialize("<green>左键 <gray>» 取出 1 个 <gray>| <yellow>右键 <gray>» 取出 1 组"));
-            lore.add(runtime.config().messages().deserialize("<aqua>Shift+右键 <gray>» 全部取出 <gray>| <gold>Shift+左键 <gray>» 快速出售"));
-            meta.lore(lore);
-            icon.setItemMeta(meta);
-        }
-        return icon;
+        subMenus.openStorageMenu(player, minionId, parent);
     }
 
     private void openSettingsMenu(Player player, UUID minionId, @Nullable Window parent) {
-        MinionActor actor = runtime.actor(minionId);
-        if (actor == null) return;
-        MinionSnapshot initial = actor.snapshot();
-        MenuLayoutSpec layout = MenuSupport.resolveLayout(
-            runtime,
-            "settings",
-            "<#47D4FF>工偶设置",
-            "#########",
-            "#.......#",
-            "#.......#",
-            "####B####"
-        );
-        MutableSignal<MinionSnapshot> signal = Signal.of(initial, (a, b) -> a.revision() == b.revision());
-        var pane = MenuSupport.createPaneBuilder(layout, runtime, player);
-
-        for (Map.Entry<Character, MenuLayoutSpec.ButtonSpec> entry : layout.buttons().entrySet()) {
-            char sym = entry.getKey();
-            MenuLayoutSpec.ButtonSpec btn = entry.getValue();
-            String act = btn.action() == null ? "" : btn.action().trim().toLowerCase(Locale.ROOT);
-            if ("back".equals(act) || "close".equals(act) || btn.item() == null) {
-                continue;
-            }
-            pane.addIngredient(sym, MenuSupport.reactiveButton(
-                runtime,
-                player,
-                btn.item(),
-                signal,
-                snap -> MenuSupport.snapshotResolvers(runtime, snap),
-                click -> {
-                    switch (act) {
-                        case "toggle_working" -> actor.shard().execute(() -> {
-                            actor.toggleWorking(player.getUniqueId(), player.getName());
-                            boolean working = actor.snapshot().settings().working();
-                            player.getScheduler().run(runtime.plugin(), t -> {
-                                runtime.config().messages().send(player, working ? "setting.working" : "setting.paused");
-                                runtime.config().sounds().play(player, "ui-click");
-                            }, null);
-                        });
-                        case "toggle_hologram" -> actor.shard().execute(() -> {
-                            actor.toggleHologram(player.getUniqueId(), player.getName());
-                            boolean enabled = actor.snapshot().settings().hologramEnabled();
-                            player.getScheduler().run(runtime.plugin(), t -> {
-                                runtime.config().messages().send(player, enabled ? "setting.hologram-enabled" : "setting.hologram-disabled");
-                                runtime.config().sounds().play(player, "ui-click");
-                            }, null);
-                        });
-                        case "toggle_particle" -> actor.shard().execute(() -> {
-                            actor.toggleParticle();
-                            boolean enabled = actor.snapshot().settings().particleEnabled();
-                            player.getScheduler().run(runtime.plugin(), t -> {
-                                runtime.config().messages().send(player, enabled ? "setting.particle-enabled" : "setting.particle-disabled");
-                                runtime.config().sounds().play(player, "ui-click");
-                            }, null);
-                        });
-                        case "toggle_storage" -> actor.shard().execute(() -> {
-                            actor.toggleStorage();
-                            boolean enabled = actor.snapshot().settings().storageEnabled();
-                            player.getScheduler().run(runtime.plugin(), t -> {
-                                runtime.config().messages().send(player, enabled ? "setting.storage-enabled" : "setting.storage-disabled");
-                                runtime.config().sounds().play(player, "ui-click");
-                            }, null);
-                        });
-                        case "rename" -> {
-                            if (click.clickType().isRightClick()) {
-                                actor.shard().execute(() -> {
-                                    actor.resetName(player.getUniqueId(), player.getName());
-                                    String reset = actor.snapshot().displayName();
-                                    player.getScheduler().run(runtime.plugin(), t -> {
-                                        runtime.config().messages().send(player, "minion.renamed", MessageService.unparsed("name", reset));
-                                        runtime.config().sounds().play(player, "ui-click");
-                                    }, null);
-                                });
-                                return;
-                            }
-                            var labels = runtime.config().messages().labels();
-                            MenuSupport.openAnvilInput(
-                                click.window(),
-                                player,
-                                runtime,
-                                labels.anvilRenameTitle(),
-                                actor.snapshot().displayName(),
-                                typed -> {
-                                    int maxLen = runtime.config().main().gameplay().maxNameLength();
-                                    if (typed.length() > maxLen) {
-                                        runtime.config().messages().send(player, "minion.name-too-long", MessageService.unparsed("max", String.valueOf(maxLen)));
-                                        return;
-                                    }
-                                    actor.shard().execute(() -> actor.rename(player.getUniqueId(), player.getName(), typed));
-                                    runtime.config().messages().send(player, "minion.renamed", MessageService.unparsed("name", typed));
-                                    click.window().backOrClose();
-                                }
-                            );
-                        }
-                        default -> runtime.config().sounds().play(player, "ui-click");
-                    }
-                }
-            ));
-        }
-
-        MenuSupport.bindStandardNavigation(pane, layout, runtime, player, null, btn -> null);
-        MenuSupport.openOrNavigate(parent, player, runtime.config().messages().deserialize(layout.title()), pane.build(), runtime, actor, signal);
+        subMenus.openSettingsMenu(player, minionId, parent);
     }
 
     private void openManageUsersMenu(Player player, UUID minionId, @Nullable Window parent) {
-        MinionActor actor = runtime.actor(minionId);
-        if (actor == null) return;
-        MinionSnapshot initial = actor.snapshot();
-
-        MenuLayoutSpec layout = MenuSupport.resolveLayout(
-            runtime,
-            "manage_users",
-            "<#47D4FF>信任成员管理",
-            "#########",
-            "#.......#",
-            "#.......#",
-            "##+<#>#B#"
-        );
-        int pageSize = Math.max(1, MenuSupport.countChar(layout.patternArray(), '.'));
-        MutableSignal<MinionSnapshot> signal = Signal.of(initial, (a, b) -> a.revision() == b.revision());
-        Signal<List<UUID>> trustSignal = signal.map(s -> List.copyOf(s.trustedPlayers()));
-        Page<UUID> page = Page.of(trustSignal, pageSize);
-
-        ItemTemplateSpec template = layout.templateItem() != null
-            ? layout.templateItem()
-            : new ItemTemplateSpec(Material.PLAYER_HEAD, 0, null, Map.of(), "<aqua>{target}", List.of("<gray>受信任成员", "<red>点击移除权限"), SkinSource.MIRROR);
-
-        var pane = MenuSupport.createPaneBuilder(layout, runtime, player);
-        pane.addIngredient('.', page, uuid -> {
-            OfflinePlayer target = Bukkit.getOfflinePlayer(uuid);
-            String name = target.getName() != null ? target.getName() : runtime.config().messages().labels().unknownPlayer();
-            return Element.item(Item.builder()
-                .setItemProviderConstant(runtime.itemFactory().buildBukkit(
-                    template,
-                    uuid,
-                    name,
-                    MessageService.unparsed("target", name),
-                    MessageService.unparsed("uuid", uuid.toString())
-                ))
-                .addClickHandler(click -> {
-                    if (!actor.snapshot().ownerId().equals(player.getUniqueId()) && !player.hasPermission("aetherminions.admin")) {
-                        runtime.config().messages().send(player, "common.no-permission");
-                        return;
-                    }
-                    actor.shard().execute(() -> actor.removeTrusted(player.getUniqueId(), player.getName(), uuid, name));
-                    runtime.config().messages().send(player, "trust.removed", MessageService.unparsed("target", name));
-                    runtime.config().sounds().play(player, "ui-click");
-                })
-                .build());
-        });
-
-        MenuSupport.bindStandardNavigation(pane, layout, runtime, player, page, btn -> {
-            String act = btn.action() == null ? "" : btn.action().trim().toLowerCase(Locale.ROOT);
-            if ("add_user".equals(act)) {
-                return click -> {
-                    var labels = runtime.config().messages().labels();
-                    MenuSupport.openAnvilInput(
-                        click.window(),
-                        player,
-                        runtime,
-                        labels.anvilTrustTitle(),
-                        labels.anvilTrustInitialText(),
-                        targetName -> {
-                            Player target = Bukkit.getPlayerExact(targetName);
-                            if (target == null) {
-                                runtime.config().messages().send(player, "common.player-not-found", MessageService.unparsed("player", targetName));
-                                return;
-                            }
-                            MinionSnapshot cur = actor.snapshot();
-                            if (target.getUniqueId().equals(cur.ownerId()) || cur.trustedPlayers().contains(target.getUniqueId())) {
-                                runtime.config().messages().send(player, "trust.already");
-                                return;
-                            }
-                            actor.shard().execute(() -> actor.addTrusted(player.getUniqueId(), player.getName(), target.getUniqueId(), target.getName()));
-                            runtime.config().messages().send(player, "trust.added", MessageService.unparsed("target", target.getName()));
-                            click.window().backOrClose();
-                        }
-                    );
-                };
-            }
-            return click -> {};
-        });
-
-        MenuSupport.openOrNavigate(parent, player, runtime.config().messages().deserialize(layout.title()), pane.build(), runtime, actor, signal);
+        subMenus.openManageUsersMenu(player, minionId, parent);
     }
 
     private void openSkinsMenu(Player player, UUID minionId, @Nullable Window parent) {
-        MinionActor actor = runtime.actor(minionId);
-        if (actor == null) return;
-        MenuLayoutSpec layout = MenuSupport.resolveLayout(
-            runtime,
-            "skins",
-            "<#47D4FF>皮肤外观商店",
-            "#########",
-            "#.......#",
-            "#.......#",
-            "##R<#>#B#"
-        );
-        int pageSize = Math.max(1, MenuSupport.countChar(layout.patternArray(), '.'));
-        List<Map.Entry<String, SkinsConfig.SkinEntry>> skins = List.copyOf(runtime.config().skinEntries().entrySet());
-        Page<Map.Entry<String, SkinsConfig.SkinEntry>> page = Page.of(skins, pageSize);
-
-        var pane = MenuSupport.createPaneBuilder(layout, runtime, player);
-        pane.addIngredient('.', page, entry -> {
-            String skinId = entry.getKey();
-            SkinsConfig.SkinEntry skin = entry.getValue();
-            boolean unlocked = runtime.limits().hasPermission(player, skin.permission());
-            ItemTemplateSpec icon = skin.icon() != null
-                ? skin.icon()
-                : new ItemTemplateSpec(Material.ARMOR_STAND, 0, null, Map.of(), skin.displayName(), List.of("<gray>模型: " + skin.modelType().name()), skin.playerSkin() != null ? SkinSource.parse(skin.playerSkin()) : null);
-            return Element.item(Item.builder()
-                .setItemProviderConstant(runtime.itemFactory().buildBukkit(
-                    icon,
-                    player.getUniqueId(),
-                    player.getName(),
-                    MessageService.unparsed("skin", skin.displayName()),
-                    MessageService.unparsed("status", unlocked ? "已解锁" : "未解锁")
-                ))
-                .addClickHandler(click -> {
-                    if (!unlocked) {
-                        runtime.config().messages().send(player, "setting.skin-invalid");
-                        runtime.config().sounds().play(player, "error");
-                        return;
-                    }
-                    actor.shard().execute(() -> actor.applySkin(player.getUniqueId(), player.getName(), skinId));
-                    runtime.config().messages().send(player, "setting.skin-changed", MessageService.unparsed("skin", skin.displayName()));
-                    runtime.config().sounds().play(player, "ui-click");
-                })
-                .build());
-        });
-
-        MenuSupport.bindStandardNavigation(pane, layout, runtime, player, page, btn -> {
-            if ("reset_skin".equalsIgnoreCase(btn.action())) {
-                return click -> {
-                    actor.shard().execute(() -> actor.applySkin(player.getUniqueId(), player.getName(), null));
-                    runtime.config().messages().send(player, "setting.skin-changed", MessageService.unparsed("skin", "默认"));
-                    runtime.config().sounds().play(player, "ui-click");
-                };
-            }
-            return click -> {};
-        });
-        MenuSupport.openOrNavigate(parent, player, runtime.config().messages().deserialize(layout.title()), pane.build(), runtime, null, null);
+        MinionCosmeticMenus.openSkinsMenu(this, runtime, player, minionId, parent);
     }
 
     private void openParticlesMenu(Player player, UUID minionId, @Nullable Window parent) {
-        MinionActor actor = runtime.actor(minionId);
-        if (actor == null) return;
-        MenuLayoutSpec layout = MenuSupport.resolveLayout(
-            runtime,
-            "particles",
-            "<#47D4FF>粒子特效选择",
-            "#########",
-            "#.......#",
-            "#.......#",
-            "####B####"
-        );
-        int pageSize = Math.max(1, MenuSupport.countChar(layout.patternArray(), '.'));
-        Page<String> page = Page.of(PRESET_PARTICLES, pageSize);
-
-        ItemTemplateSpec template = layout.templateItem() != null
-            ? layout.templateItem()
-            : new ItemTemplateSpec(Material.BLAZE_POWDER, 0, null, Map.of(), "<aqua>{particle}", List.of("<gray>点击切换为该工作粒子特效"), null);
-
-        var pane = MenuSupport.createPaneBuilder(layout, runtime, player);
-        pane.addIngredient('.', page, particleName -> Element.item(Item.builder()
-            .setItemProviderConstant(runtime.itemFactory().buildBukkit(
-                template,
-                player.getUniqueId(),
-                player.getName(),
-                MessageService.unparsed("particle", particleName)
-            ))
-            .addClickHandler(click -> {
-                actor.shard().execute(() -> actor.setParticle(particleName));
-                runtime.config().messages().send(player, "setting.particle-changed", MessageService.unparsed("particle", particleName));
-                runtime.config().sounds().play(player, "ui-click");
-            })
-            .build()));
-
-        MenuSupport.bindStandardNavigation(pane, layout, runtime, player, page, btn -> click -> {});
-        MenuSupport.openOrNavigate(parent, player, runtime.config().messages().deserialize(layout.title()), pane.build(), runtime, null, null);
+        MinionCosmeticMenus.openParticlesMenu(this, runtime, player, minionId, parent);
     }
 
     private void openFeedFoodMenu(Player player, UUID minionId, @Nullable Window parent) {
-        MinionActor actor = runtime.actor(minionId);
-        if (actor == null) return;
-        MenuLayoutSpec layout = MenuSupport.resolveLayout(
-            runtime,
-            "feed_food",
-            "<#47D4FF>投喂食物",
-            "#########",
-            "#.......#",
-            "###C#B###"
-        );
-        int slotCount = Math.max(1, MenuSupport.countChar(layout.patternArray(), '.'));
-        VirtualInventory feedTray = new VirtualInventory(slotCount);
-        feedTray.setAccessRule(ctx -> !ctx.isAdd() || resolveFoodRestore(ctx.addedItem()) > 0);
-
-        var pane = MenuSupport.createPaneBuilder(layout, runtime, player);
-        pane.addIngredient('.', feedTray);
-        MenuSupport.bindStandardNavigation(pane, layout, runtime, player, null, btn -> {
-            if ("confirm_feed".equalsIgnoreCase(btn.action())) {
-                return click -> {
-                    MinionSnapshot snap = actor.snapshot();
-                    int missing = Math.max(0, snap.maxHunger() - snap.hunger());
-                    if (missing <= 0) {
-                        runtime.config().messages().send(player, "feed.not-hungry");
-                        runtime.config().sounds().play(player, "error");
-                        return;
-                    }
-                    int totalGained = 0;
-                    ItemStack[] contents = feedTray.snapshot();
-                    for (int i = 0; i < contents.length && totalGained < missing; i++) {
-                        ItemStack stack = contents[i];
-                        if (stack == null || stack.getType() == Material.AIR) continue;
-                        int perItem = resolveFoodRestore(stack);
-                        if (perItem <= 0) continue;
-                        int unitsNeeded = (int) Math.ceil((double) (missing - totalGained) / perItem);
-                        int consume = Math.min(stack.getAmount(), unitsNeeded);
-                        if (consume <= 0) continue;
-                        totalGained += consume * perItem;
-                        if (consume >= stack.getAmount()) {
-                            feedTray.setItem(i, null);
-                        } else {
-                            ItemStack rem = stack.clone();
-                            rem.setAmount(stack.getAmount() - consume);
-                            feedTray.setItem(i, rem);
-                        }
-                    }
-                    if (totalGained <= 0) {
-                        runtime.config().messages().send(player, "feed.no-food");
-                        runtime.config().sounds().play(player, "error");
-                        return;
-                    }
-                    int applied = Math.min(missing, totalGained);
-                    int nextHunger = Math.min(snap.maxHunger(), snap.hunger() + applied);
-                    actor.shard().execute(() -> actor.updateHunger(nextHunger, false, player.getUniqueId()));
-                    runtime.config().messages().send(
-                        player,
-                        "fed-food",
-                        MessageService.unparsed("restored", String.valueOf(applied)),
-                        MessageService.unparsed("hunger", String.valueOf(nextHunger))
-                    );
-                    runtime.config().sounds().play(player, "minion-fed");
-                };
-            }
-            return click -> {};
-        });
-
-        var builder = net.momirealms.sparrow.ui.window.NormalWindow.builder()
-            .setTitle(runtime.config().messages().deserialize(layout.title()))
-            .setUpperPane(pane.build())
-            .setSessionKind(WindowSession.Kind.TREE)
-            .addCloseHandler((w, reason) -> {
-                List<ItemStack> leftovers = new ArrayList<>();
-                for (ItemStack s : feedTray.snapshot()) {
-                    if (s != null && !s.getType().isAir() && s.getAmount() > 0) {
-                        leftovers.add(s.clone());
-                    }
-                }
-                feedTray.clear();
-                if (!leftovers.isEmpty()) {
-                    MenuSupport.giveOrDropAtPlayer(player, leftovers);
-                }
-            });
-
-        if (parent != null) {
-            parent.navigate(builder);
-        } else {
-            builder.open(player);
-        }
-    }
-
-    private int resolveFoodRestore(@Nullable ItemStack item) {
-        if (item == null || item.getType() == Material.AIR) {
-            return 0;
-        }
-        for (MainConfig.FeedFoodSpec spec : runtime.config().main().feedFoods().values()) {
-            if (spec.resolveMaterial() == item.getType()) {
-                return spec.hungerRestore();
-            }
-        }
-        return item.getType().isEdible() ? 8 : 0;
+        subMenus.openFeedFoodMenu(player, minionId, parent);
     }
 
     public void openLogsMenu(Player player, boolean allServer) {
@@ -1459,44 +919,7 @@ public final class SparrowMenuEngine {
     }
 
     private void openLogsMenu(Player player, boolean allServer, @Nullable Window parent) {
-        MenuLayoutSpec layout = MenuSupport.resolveLayout(
-            runtime,
-            "logs",
-            "<#47D4FF>工偶操作审计日志",
-            "#########",
-            "#.......#",
-            "#.......#",
-            "#.......#",
-            "###<#>#B#"
-        );
-        int pageSize = Math.max(1, MenuSupport.countChar(layout.patternArray(), '.'));
-        Page<MinionLogEntry> page = Page.async(
-            runtime.ioExecutor(),
-            pageIndex -> allServer
-                ? runtime.storage().queryAllLogs(pageIndex, pageSize).join()
-                : runtime.storage().queryLogsByOwner(player.getUniqueId(), pageIndex, pageSize).join(),
-            () -> allServer
-                ? runtime.storage().countAllLogs().join()
-                : runtime.storage().countLogsByOwner(player.getUniqueId()).join()
-        );
-
-        ItemTemplateSpec template = layout.templateItem() != null
-            ? layout.templateItem()
-            : new ItemTemplateSpec(Material.PAPER, 0, null, Map.of(), "<aqua>{type} <gray>- {actor}", List.of("<gray>详情: <white>{detail}", "<gray>时间: <dark_gray>{time}"), null);
-
-        var pane = MenuSupport.createPaneBuilder(layout, runtime, player);
-        pane.addIngredient('.', page, log -> Element.item(Item.simple(runtime.itemFactory().buildBukkit(
-            template,
-            log.actorId(),
-            log.actorName(),
-            MessageService.unparsed("type", log.logType().name()),
-            MessageService.unparsed("actor", log.actorName()),
-            MessageService.unparsed("detail", log.detail() != null ? log.detail() : "-"),
-            MessageService.unparsed("time", LOG_TIME_FORMAT.format(Instant.ofEpochMilli(log.timestampMs())))
-        ))));
-
-        MenuSupport.bindStandardNavigation(pane, layout, runtime, player, page, btn -> click -> {});
-        MenuSupport.openOrNavigate(parent, player, runtime.config().messages().deserialize(layout.title()), pane.build(), runtime, null, null);
+        MinionLogsMenu.open(runtime, player, allServer, parent);
     }
 
     public void openAdminMinionsMenu(Player player) {
@@ -1519,7 +942,7 @@ public final class SparrowMenuEngine {
     ) {
         MenuLayoutSpec layout = MenuSupport.resolveLayout(
             runtime,
-            "admin_minions",
+            "admin-minions",
             "<red>管理员 - 全服工偶总览 ({count})",
             "#########",
             "#.......#",
@@ -1564,7 +987,7 @@ public final class SparrowMenuEngine {
         MenuSupport.openOrNavigate(
             parent,
             player,
-            runtime.config().messages().deserialize(titleTemplate, MessageService.unparsed("count", String.valueOf(all.size()))),
+            runtime.config().messages().deserialize(titleTemplate, MessageBundle.unparsed("count", String.valueOf(all.size()))),
             pane.build(),
             runtime,
             null,

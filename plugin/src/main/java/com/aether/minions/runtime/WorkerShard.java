@@ -1,5 +1,7 @@
 package com.aether.minions.runtime;
 
+import com.aether.runtime.loop.TickWheel;
+
 import com.aether.packet.PacketDispatcher;
 import org.jetbrains.annotations.Nullable;
 
@@ -311,6 +313,12 @@ public final class WorkerShard {
         public boolean isCancelled() {
             TickWheel.TimerHandle target = this.delegate;
             return cancelled || (target != null && target.isCancelled());
+        }
+
+        @Override
+        public boolean isDone() {
+            TickWheel.TimerHandle d = this.delegate;
+            return d != null && d.isDone();
         }
     }
 }

@@ -4,7 +4,7 @@ import com.aether.common.metrics.SlidingSalesTracker;
 
 import com.aether.config.core.ResourceProvider;
 import com.aether.config.diagnostic.ConfigDiagnostics;
-import com.aether.minions.api.model.BlockPos;
+import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.MinionFacing;
 import com.aether.minions.api.model.MinionSettings;
 import com.aether.minions.api.model.MinionSnapshot;

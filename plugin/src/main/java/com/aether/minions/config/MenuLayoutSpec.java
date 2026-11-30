@@ -162,9 +162,9 @@ public final class MenuLayoutSpec {
                             String targetMenu = trimmed.substring("open:".length()).trim().toLowerCase(java.util.Locale.ROOT);
                             action = switch (targetMenu) {
                                 case "storage" -> "open_storage";
-                                case "feed_food" -> "open_feed_food";
+                                case "feed-food" -> "open_feed-food";
                                 case "settings" -> "open_settings";
-                                case "manage_users" -> "open_users";
+                                case "manage-users" -> "open_users";
                                 case "skins" -> "open_skins";
                                 case "particles" -> "open_particles";
                                 case "upgrades" -> "open_upgrades";

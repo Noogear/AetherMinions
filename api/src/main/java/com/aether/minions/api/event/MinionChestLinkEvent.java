@@ -1,6 +1,6 @@
 package com.aether.minions.api.event;
 
-import com.aether.minions.api.model.BlockPos;
+import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.MinionSnapshot;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Cancellable;

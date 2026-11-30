@@ -2,7 +2,7 @@ package com.aether.minions.appearance;
 
 import com.aether.minions.api.appearance.ItemTemplateSpec;
 import com.aether.minions.api.appearance.SkinSource;
-import com.aether.minions.config.MessageService;
+import com.aether.config.paper.MessageBundle;
 import com.github.retrooper.packetevents.protocol.item.type.ItemType;
 import com.github.retrooper.packetevents.protocol.item.type.ItemTypes;
 import io.github.retrooper.packetevents.util.SpigotConversionUtil;
@@ -34,10 +34,10 @@ import io.papermc.paper.registry.RegistryKey;
  */
 public final class ItemFactory {
 
-    private final MessageService messages;
+    private final MessageBundle messages;
     private final SkinService skinService;
 
-    public ItemFactory(MessageService messages, SkinService skinService) {
+    public ItemFactory(MessageBundle messages, SkinService skinService) {
         this.messages = messages;
         this.skinService = skinService;
     }

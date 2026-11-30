@@ -1,7 +1,7 @@
 package com.aether.minions.job;
 
 import com.aether.minions.actor.MinionActor;
-import com.aether.minions.api.model.BlockPos;
+import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.MinionSnapshot;
 import com.aether.minions.config.JobSpec;
 import org.bukkit.inventory.ItemStack;
@@ -11,7 +11,7 @@ import java.util.List;
 /**
  * Strategy contract for each minion worker archetype (Miner, Lumberjack, Farmer, Fisher, etc.).
  * Ticks run on the shard actor thread; only strategies mutating Bukkit world state bridge a short
- * closure through {@link com.aether.minions.runtime.RegionWorkDispatcher}.
+ * closure through {@link com.aether.runtime.spatial.RegionWorkDispatcher}.
  */
 public interface JobStrategy {
 

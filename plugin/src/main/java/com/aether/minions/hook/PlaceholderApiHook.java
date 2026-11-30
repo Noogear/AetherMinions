@@ -1,6 +1,6 @@
 package com.aether.minions.hook;
 
-import com.aether.minions.api.model.BlockPos;
+import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.MinionSnapshot;
 import com.aether.minions.runtime.MinionRuntime;
 import me.clip.placeholderapi.expansion.PlaceholderExpansion;
@@ -87,7 +87,7 @@ public final class PlaceholderApiHook extends PlaceholderExpansion {
             }
             int max = runtime.limits().maxPlaceable(offlinePlayer.getPlayer());
             if (max == Integer.MAX_VALUE) {
-                return runtime.config().messages().labels().infinityText();
+                return runtime.config().uiLabels().infinityText();
             }
             return String.valueOf(Math.max(0, max - owned.size()));
         }
@@ -160,7 +160,7 @@ public final class PlaceholderApiHook extends PlaceholderExpansion {
 
     private String formatLimit(int max) {
         return max == Integer.MAX_VALUE
-            ? runtime.config().messages().labels().infinityText()
+            ? runtime.config().uiLabels().infinityText()
             : String.valueOf(max);
     }
 

@@ -2,11 +2,11 @@ package com.aether.minions.listener;
 
 import com.aether.minions.actor.MinionActor;
 import com.aether.minions.api.event.MinionChestLinkEvent;
-import com.aether.minions.api.model.BlockPos;
+import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.MinionFacing;
 import com.aether.minions.api.model.MinionSnapshot;
 import com.aether.minions.config.JobSpec;
-import com.aether.minions.config.MessageService;
+import com.aether.config.paper.MessageBundle;
 import com.aether.protection.ProtectionProbeEvent;
 import com.aether.minions.job.SlayerJob;
 import com.aether.minions.runtime.MinionRuntime;
@@ -226,7 +226,7 @@ public final class WorldAndPlayerBridge implements Listener {
         BlockPos chestPos = BlockPos.of(clickedBlock.getLocation());
         int maxDist = runtime.config().main().gameplay().maxChestLinkDistance();
         if (!snap.position().isSameWorld(chestPos) || snap.position().distance(chestPos) > maxDist) {
-            runtime.config().messages().send(player, "chest.too-far", MessageService.unparsed("max", String.valueOf(maxDist)));
+            runtime.config().messages().send(player, "chest.too-far", MessageBundle.unparsed("max", String.valueOf(maxDist)));
             runtime.config().sounds().play(player, "error");
             return;
         }
@@ -245,9 +245,9 @@ public final class WorldAndPlayerBridge implements Listener {
         runtime.config().messages().send(
             player,
             "chest-linked",
-            MessageService.unparsed("x", String.valueOf(chestPos.x())),
-            MessageService.unparsed("y", String.valueOf(chestPos.y())),
-            MessageService.unparsed("z", String.valueOf(chestPos.z()))
+            MessageBundle.unparsed("x", String.valueOf(chestPos.x())),
+            MessageBundle.unparsed("y", String.valueOf(chestPos.y())),
+            MessageBundle.unparsed("z", String.valueOf(chestPos.z()))
         );
         runtime.config().sounds().play(player, "chest-linked");
     }
@@ -286,7 +286,7 @@ public final class WorldAndPlayerBridge implements Listener {
         int currentCount = runtime.countOwnerMinions(player.getUniqueId(), perJob ? job.id() : null);
         int maxAllowed = runtime.limits().maxPlaceable(player);
         if (currentCount >= maxAllowed) {
-            runtime.config().messages().send(player, "minion.limit-reached", MessageService.unparsed("max", String.valueOf(maxAllowed)));
+            runtime.config().messages().send(player, "minion.limit-reached", MessageBundle.unparsed("max", String.valueOf(maxAllowed)));
             runtime.config().sounds().play(player, "error");
             return;
         }
@@ -294,7 +294,7 @@ public final class WorldAndPlayerBridge implements Listener {
         if (maxChunk != Integer.MAX_VALUE) {
             int chunkCount = runtime.countChunkMinions(new com.aether.runtime.spatial.ChunkKey(targetPos.world(), targetPos.chunkX(), targetPos.chunkZ()));
             if (chunkCount >= maxChunk) {
-                runtime.config().messages().send(player, "minion.limit-chunk-reached", MessageService.unparsed("max", String.valueOf(maxChunk)));
+                runtime.config().messages().send(player, "minion.limit-chunk-reached", MessageBundle.unparsed("max", String.valueOf(maxChunk)));
                 runtime.config().sounds().play(player, "error");
                 return;
             }
@@ -305,7 +305,7 @@ public final class WorldAndPlayerBridge implements Listener {
             if (regionId != null) {
                 int regionCount = runtime.countRegionMinions(regionId, targetPos.world());
                 if (regionCount >= maxRegion) {
-                    runtime.config().messages().send(player, "minion.limit-region-reached", MessageService.unparsed("max", String.valueOf(maxRegion)));
+                    runtime.config().messages().send(player, "minion.limit-region-reached", MessageBundle.unparsed("max", String.valueOf(maxRegion)));
                     runtime.config().sounds().play(player, "error");
                     return;
                 }
@@ -334,14 +334,14 @@ public final class WorldAndPlayerBridge implements Listener {
         }
 
         String maxText = maxAllowed == Integer.MAX_VALUE
-            ? runtime.config().messages().labels().infinityText()
+            ? runtime.config().uiLabels().infinityText()
             : String.valueOf(maxAllowed);
         runtime.config().messages().send(
             player,
             "minion-placed",
-            MessageService.unparsed("job", job.translatedName()),
-            MessageService.unparsed("placed", String.valueOf(currentCount + 1)),
-            MessageService.unparsed("max", maxText)
+            MessageBundle.unparsed("job", job.translatedName()),
+            MessageBundle.unparsed("placed", String.valueOf(currentCount + 1)),
+            MessageBundle.unparsed("max", maxText)
         );
         runtime.config().sounds().play(player, "minion-placed");
     }

@@ -1,6 +1,8 @@
 package com.aether.minions.storage;
 
-import com.aether.minions.api.model.BlockPos;
+import com.aether.config.common.DatabaseConfigSection;
+
+import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.MinionFacing;
 import com.aether.minions.api.model.MinionLogEntry;
 import com.aether.minions.api.model.MinionLogType;
@@ -25,7 +27,7 @@ class SqlMinionStorageTest {
         BackgroundIoExecutor io = new BackgroundIoExecutor("AetherMinions-IO");
         SqlMinionStorage storage = new SqlMinionStorage(
             tempDir.toFile(),
-            MainConfig.DatabaseSettings.DEFAULT,
+            DatabaseConfigSection.defaults("aetherminions", "SQLITE", "data/minions.db", 10),
             io
         );
 

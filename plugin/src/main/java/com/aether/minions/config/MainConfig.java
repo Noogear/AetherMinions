@@ -1,7 +1,10 @@
 package com.aether.minions.config;
 
+import com.aether.config.common.DatabaseConfigSection;
+
 import com.aether.config.annotation.Comment;
 import com.aether.config.annotation.Default;
+import com.aether.config.annotation.Key;
 import com.aether.config.annotation.Header;
 import com.aether.config.annotation.NonBlank;
 import com.aether.config.annotation.PostLoad;
@@ -34,13 +37,13 @@ import java.util.stream.Collectors;
     "专为 Paper & Folia 1.21.4+ ~ 26.3 打造的高性能分片异步纯发包工偶插件",
     "支持 ARMOR_STAND 与 PLAYER 双模型、原生 TEXT_DISPLAY 全息、SparrowUI 响应式界面"
 })
-@Version(value = 1, key = "config-version", autoBackup = true)
+@Version(value = 2, key = "config-version", autoBackup = true)
 public record MainConfig(
     @Default("zh_CN")
     String locale,
 
     @Comment("数据存储配置（支持 SQLITE WAL / MYSQL / MARIADB）")
-    DatabaseSettings database,
+    DatabaseConfigSection database,
 
     @Comment("分片调度、Region预算、发包追踪与交互性能参数")
     PerformanceSettings performance,
@@ -75,7 +78,7 @@ public record MainConfig(
 
     public MainConfig {
         if (locale == null || locale.isBlank()) locale = "zh_CN";
-        if (database == null) database = DatabaseSettings.DEFAULT;
+        if (database == null) database = DatabaseConfigSection.defaults("aetherminions", "SQLITE", "data/minions.db", 10);
         if (performance == null) performance = PerformanceSettings.DEFAULT;
         if (gameplay == null) gameplay = GameplaySettings.DEFAULT;
         if (hologram == null) hologram = HologramSettings.DEFAULT;
@@ -128,40 +131,7 @@ public record MainConfig(
         "golden-apple", new FeedFoodSpec(50, "GOLDEN_APPLE", 0, "<gold>能量金苹果", List.of("<gray>为工偶恢复 <green>+50</green> 饱食度"))
     );
 
-    public enum DatabaseType {
-        SQLITE,
-        MYSQL,
-        MARIADB
-    }
 
-    public record DatabaseSettings(
-        DatabaseType type,
-        String file,
-        String host,
-        @Range(min = 1, max = 65535) int port,
-        String database,
-        String username,
-        String password,
-        @Default("aetherminions_") String tablePrefix,
-        @Range(min = 1, max = 32) int maxPoolSize,
-        @Range(min = 20, max = 72000) int autoSaveIntervalTicks,
-        @Range(min = 10, max = 5000) int batchFlushSize
-    ) {
-        public static final DatabaseSettings DEFAULT = new DatabaseSettings(
-            DatabaseType.SQLITE,
-            "data/storage.db",
-            "127.0.0.1",
-            3306,
-            "aetherminions",
-            "root",
-            "",
-            "aetherminions_",
-            4,
-            600,
-            200
-        );
-
-    }
 
     public record PerformanceSettings(
         @Comment("异步分片工作线程数，0 表示自动按 CPU 核心数取 1~4")
@@ -169,13 +139,13 @@ public record MainConfig(
         @Comment("单个 Chunk 每次 Region 调度周期允许处理的最大工偶工作批次，防止农场瞬时过载")
         @Range(min = 1, max = 128) int regionBudgetPerChunk,
         @Comment("实体渲染视距（方块）")
-        @Range(min = 12, max = 128) int entityViewRadius,
+        @Range(min = 12, max = 128) @Key("view-distance") int entityViewRadius,
         @Comment("头顶全息渲染视距（方块）")
-        @Range(min = 4, max = 64) int hologramViewRadius,
+        @Range(min = 4, max = 64) @Key("hologram-view-distance") int hologramViewRadius,
         @Comment("Netty 点击实体防抖时间（毫秒）")
         @Range(min = 50, max = 2000) long interactionDebounceMs,
         @Comment("是否优先使用 LuckPerms CachedPermissionData 检查限额与权限")
-        boolean useLuckPermsCache
+        @Key("use-luckperms-cache") boolean useLuckPermsCache
     ) {
         public static final PerformanceSettings DEFAULT = new PerformanceSettings(0, 12, 40, 12, 200L, true);
     }
@@ -337,9 +307,9 @@ public record MainConfig(
         ToolSettings tools,
         OfflineCatchupSettings offlineCatchup,
         @Default("true") boolean compactNumberFormat,
-        @Default("12000") @Range(min = 0, max = 720000) int salesSummaryIntervalTicks,
+        @Default("12000") @Range(min = 0, max = 720000) @Key("sell-notify-interval-ticks") int salesSummaryIntervalTicks,
         @Default("600") @Range(min = 60, max = 86400) int salesWindowSeconds,
-        @Default("32767") @Range(min = 0, max = 32767) int maxCollectorPickupDelay
+        @Default("32767") @Range(min = 0, max = 32767) @Key("max-pickup-delay") int maxCollectorPickupDelay
     ) {
         public static final GameplaySettings DEFAULT = new GameplaySettings(
             true, true, false, false, false, 3, 100.0, 48, 32, true, true, "#,##0.00", true, true,

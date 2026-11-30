@@ -4,7 +4,7 @@ import com.aether.minions.actor.MinionActor;
 import com.aether.minions.api.appearance.ItemTemplateSpec;
 import com.aether.minions.api.model.MinionSnapshot;
 import com.aether.minions.config.MenuLayoutSpec;
-import com.aether.minions.config.MessageService;
+import com.aether.config.paper.MessageBundle;
 import com.aether.gui.menu.MenuAction;
 import com.aether.gui.menu.MenuIconSpec;
 import com.aether.gui.menu.MenuRegistry;
@@ -47,8 +47,12 @@ import java.util.function.Function;
 final class MenuSupport {
 
     static final long DEFAULT_CLICK_THROTTLE_MS = 100L;
-    private static final java.util.Map<MenuLayoutSpec, Item> STATIC_FILLER_CACHE =
-        java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+    private static final java.util.concurrent.ConcurrentHashMap<ItemTemplateSpec, Item> STATIC_FILLER_CACHE =
+        new java.util.concurrent.ConcurrentHashMap<>();
+
+    static void clearStaticFillerCache() {
+        STATIC_FILLER_CACHE.clear();
+    }
 
     private MenuSupport() {
     }
@@ -83,7 +87,7 @@ final class MenuSupport {
             return Item.EMPTY;
         }
         if (MenuLayoutSpec.isStrictlyStatic(fillerSpec)) {
-            return STATIC_FILLER_CACHE.computeIfAbsent(layout, key ->
+            return STATIC_FILLER_CACHE.computeIfAbsent(fillerSpec, key ->
                 Item.simple(runtime.itemFactory().buildBukkit(fillerSpec, null, ""))
             );
         }
@@ -192,8 +196,8 @@ final class MenuSupport {
                     spec,
                     viewer.getUniqueId(),
                     viewer.getName(),
-                    MessageService.unparsed("page", String.valueOf(current)),
-                    MessageService.unparsed("total_pages", String.valueOf(total))
+                    MessageBundle.unparsed("page", String.valueOf(current)),
+                    MessageBundle.unparsed("total_pages", String.valueOf(total))
                 );
             })
             .addClickHandler(click -> {
@@ -321,7 +325,7 @@ final class MenuSupport {
         var job = runtime.config().job(snap.jobId());
         var lv = job != null ? job.levelConfig(snap.level()) : null;
         var nextLv = job != null ? job.nextLevelConfig(snap.level()) : null;
-        var labels = runtime.config().messages().labels();
+        var labels = runtime.config().uiLabels();
 
         String status = !snap.settings().working()
             ? labels.statusPaused()
@@ -338,37 +342,37 @@ final class MenuSupport {
         String tpMoney = formatMoney(runtime, runtime.config().main().gameplay().teleportPrice());
 
         return new TagResolver[]{
-            MessageService.unparsed("id", snap.id().toString()),
-            MessageService.unparsed("name", snap.displayName()),
-            MessageService.unparsed("owner", snap.ownerName()),
-            MessageService.unparsed("job", job != null ? job.translatedName() : snap.jobId()),
-            MessageService.unparsed("job_name", job != null ? job.translatedName() : snap.jobId()),
-            MessageService.unparsed("level", String.valueOf(snap.level())),
-            MessageService.unparsed("max_level", String.valueOf(job != null ? job.maxLevel() : snap.level())),
-            MessageService.parsed("status", status),
-            MessageService.unparsed("stat", String.valueOf(snap.stats())),
-            MessageService.unparsed("exp", String.valueOf(snap.exp())),
-            MessageService.unparsed("hunger", String.valueOf(snap.hunger())),
-            MessageService.unparsed("max_hunger", String.valueOf(snap.maxHunger())),
-            MessageService.unparsed("items", String.valueOf(snap.totalStoredItems())),
-            MessageService.unparsed("max_items", String.valueOf(snap.maxStorageItems())),
-            MessageService.unparsed("facing", snap.facing().name()),
-            MessageService.unparsed("world", snap.position().world()),
-            MessageService.unparsed("x", String.valueOf(snap.position().x())),
-            MessageService.unparsed("y", String.valueOf(snap.position().y())),
-            MessageService.unparsed("z", String.valueOf(snap.position().z())),
-            MessageService.parsed("chest", chestText),
-            MessageService.unparsed("upgrade_price", nextPrice),
-            MessageService.unparsed("feed_price", feedMoney),
-            MessageService.unparsed("teleport_price", tpMoney),
-            MessageService.unparsed("interval", lv != null ? String.valueOf(lv.actionIntervalTicks()) : "20"),
-            MessageService.unparsed("range", lv != null ? String.valueOf(lv.range()) : "1"),
-            MessageService.unparsed("hologram", snap.settings().hologramEnabled() ? "开启" : "关闭"),
-            MessageService.unparsed("particle", snap.settings().particleEnabled() ? "开启" : "关闭"),
-            MessageService.unparsed("particle_type", snap.settings().selectedParticle() != null ? snap.settings().selectedParticle() : "默认"),
-            MessageService.unparsed("storage_state", snap.settings().storageEnabled() ? "开启" : "关闭"),
-            MessageService.unparsed("skin", snap.skinId() != null ? snap.skinId() : "默认"),
-            MessageService.unparsed("trusted_count", String.valueOf(snap.trustedPlayers().size()))
+            MessageBundle.unparsed("id", snap.id().toString()),
+            MessageBundle.unparsed("name", snap.displayName()),
+            MessageBundle.unparsed("owner", snap.ownerName()),
+            MessageBundle.unparsed("job", job != null ? job.translatedName() : snap.jobId()),
+            MessageBundle.unparsed("job_name", job != null ? job.translatedName() : snap.jobId()),
+            MessageBundle.unparsed("level", String.valueOf(snap.level())),
+            MessageBundle.unparsed("max_level", String.valueOf(job != null ? job.maxLevel() : snap.level())),
+            MessageBundle.parsed("status", status),
+            MessageBundle.unparsed("stat", String.valueOf(snap.stats())),
+            MessageBundle.unparsed("exp", String.valueOf(snap.exp())),
+            MessageBundle.unparsed("hunger", String.valueOf(snap.hunger())),
+            MessageBundle.unparsed("max_hunger", String.valueOf(snap.maxHunger())),
+            MessageBundle.unparsed("items", String.valueOf(snap.totalStoredItems())),
+            MessageBundle.unparsed("max_items", String.valueOf(snap.maxStorageItems())),
+            MessageBundle.unparsed("facing", snap.facing().name()),
+            MessageBundle.unparsed("world", snap.position().world()),
+            MessageBundle.unparsed("x", String.valueOf(snap.position().x())),
+            MessageBundle.unparsed("y", String.valueOf(snap.position().y())),
+            MessageBundle.unparsed("z", String.valueOf(snap.position().z())),
+            MessageBundle.parsed("chest", chestText),
+            MessageBundle.unparsed("upgrade_price", nextPrice),
+            MessageBundle.unparsed("feed_price", feedMoney),
+            MessageBundle.unparsed("teleport_price", tpMoney),
+            MessageBundle.unparsed("interval", lv != null ? String.valueOf(lv.actionIntervalTicks()) : "20"),
+            MessageBundle.unparsed("range", lv != null ? String.valueOf(lv.range()) : "1"),
+            MessageBundle.unparsed("hologram", snap.settings().hologramEnabled() ? "开启" : "关闭"),
+            MessageBundle.unparsed("particle", snap.settings().particleEnabled() ? "开启" : "关闭"),
+            MessageBundle.unparsed("particle_type", snap.settings().selectedParticle() != null ? snap.settings().selectedParticle() : "默认"),
+            MessageBundle.unparsed("storage_state", snap.settings().storageEnabled() ? "开启" : "关闭"),
+            MessageBundle.unparsed("skin", snap.skinId() != null ? snap.skinId() : "默认"),
+            MessageBundle.unparsed("trusted_count", String.valueOf(snap.trustedPlayers().size()))
         };
     }
 

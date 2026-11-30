@@ -1,7 +1,7 @@
 package com.aether.minions.job;
 
 import com.aether.minions.actor.MinionActor;
-import com.aether.minions.api.model.BlockPos;
+import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.MinionSnapshot;
 import com.aether.minions.config.JobSpec;
 import org.bukkit.plugin.Plugin;

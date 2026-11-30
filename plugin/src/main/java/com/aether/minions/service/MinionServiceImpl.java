@@ -8,7 +8,7 @@ import com.aether.minions.api.port.MinionService;
 import com.aether.minions.api.port.PriceValuationProvider;
 import com.aether.protection.ProtectionProvider;
 import com.aether.minions.config.JobSpec;
-import com.aether.minions.config.MessageService;
+import com.aether.config.paper.MessageBundle;
 import com.aether.minions.config.PluginConfig;
 import com.aether.minions.runtime.MinionRuntime;
 import org.bukkit.NamespacedKey;
@@ -63,7 +63,7 @@ public final class MinionServiceImpl implements MinionService {
     }
 
     @Override
-    public Optional<MinionSnapshot> getMinionAt(com.aether.minions.api.model.BlockPos position) {
+    public Optional<MinionSnapshot> getMinionAt(com.aether.runtime.spatial.BlockPos position) {
         if (position == null) {
             return Optional.empty();
         }
@@ -138,12 +138,12 @@ public final class MinionServiceImpl implements MinionService {
             template,
             ownerId,
             ownerName,
-            MessageService.unparsed("job_id", spec.id()),
-            MessageService.unparsed("job_name", spec.translatedName()),
-            MessageService.unparsed("level", String.valueOf(clampedLevel)),
-            MessageService.unparsed("hunger", String.valueOf(resolvedHunger)),
-            MessageService.unparsed("max_hunger", String.valueOf(lvSpec.maxHunger())),
-            MessageService.unparsed("stat", String.valueOf(stats))
+            MessageBundle.unparsed("job_id", spec.id()),
+            MessageBundle.unparsed("job_name", spec.translatedName()),
+            MessageBundle.unparsed("level", String.valueOf(clampedLevel)),
+            MessageBundle.unparsed("hunger", String.valueOf(resolvedHunger)),
+            MessageBundle.unparsed("max_hunger", String.valueOf(lvSpec.maxHunger())),
+            MessageBundle.unparsed("stat", String.valueOf(stats))
         );
         ItemMeta meta = stack.getItemMeta();
         if (meta != null) {

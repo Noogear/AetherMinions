@@ -1,5 +1,7 @@
 package com.aether.minions.api.model;
 
+import com.aether.runtime.spatial.BlockPos;
+
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Arrays;

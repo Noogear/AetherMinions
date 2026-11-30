@@ -1,20 +1,20 @@
 # AetherMinions 菜单配置 (minion) - Aether 声明式 YAML 格式
-Title: <gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>{name}
-Title-Update: 0
-Options:
-  Min-Click-Delay: 100
-Events:
-  Open:
+title: <gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>{name}
+title-update: 0
+options:
+  min-click-delay: 100
+events:
+  open:
   - 'sound: minecraft:block.chest.open'
-  Close:
+  close:
   - 'sound: minecraft:block.chest.close'
-Layout:
+layout:
 - '`##W#I#O##`'
 - '`#S#+#R#E#`'
 - '`#F#M#C#T#`'
 - '`#G#U#K#P#`'
 - '`##X#B#Q##`'
-Icons:
+icons:
   '#':
     display:
       material: GRAY_STAINED_GLASS_PANE
@@ -104,7 +104,7 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'open: feed_food'
+      - 'open: feed-food'
   C:
     display:
       material: TRAPPED_CHEST
@@ -150,7 +150,7 @@ Icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'open: manage_users'
+      - 'open: manage-users'
   K:
     display:
       material: LEATHER_CHESTPLATE

@@ -1,5 +1,7 @@
 package com.aether.minions.config;
 
+import com.aether.config.paper.MessageBundle;
+
 import com.aether.config.bind.SyncMode;
 import com.aether.config.bind.UnknownKeyPolicy;
 import com.aether.config.core.AetherDataLayout;
@@ -47,17 +49,17 @@ public final class PluginConfig {
 
     private static final String[] DEFAULT_MENU_RESOURCES = {
         "menus/main.yml",
-        "menus/my_minions.yml",
+        "menus/my-minions.yml",
         "menus/shop.yml",
         "menus/minion.yml",
         "menus/storage.yml",
         "menus/settings.yml",
-        "menus/manage_users.yml",
+        "menus/manage-users.yml",
         "menus/skins.yml",
         "menus/particles.yml",
-        "menus/feed_food.yml",
+        "menus/feed-food.yml",
         "menus/logs.yml",
-        "menus/admin_minions.yml",
+        "menus/admin-minions.yml",
         "menus/upgrades.yml"
     };
 
@@ -67,7 +69,7 @@ public final class PluginConfig {
     private final ConfigHandle<WorthConfig> worthHandle;
     private final ConfigHandle<SkinsConfig> skinsHandle;
     private final ConfigHandle<UpgradesConfig> upgradesHandle;
-    private final MessageService messageService;
+    private final MessageBundle messageService;
     private final DirectoryConfig<JobSpec> jobsDirectory;
     private final DirectoryConfig<MenuLayoutSpec> menusDirectory;
     private final AtomicLong revision = new AtomicLong(1L);
@@ -99,7 +101,7 @@ public final class PluginConfig {
         this.worthHandle = configManager.load(WorthConfig.class, layout.settingFile("prices"), resourceProvider, layout.settingResource("prices"));
         this.skinsHandle = configManager.load(SkinsConfig.class, layout.settingFile("skins"), resourceProvider, layout.settingResource("skins"));
         this.upgradesHandle = configManager.load(UpgradesConfig.class, layout.settingFile("upgrades"), resourceProvider, layout.settingResource("upgrades"));
-        this.messageService = new MessageService(configManager, dataDir, resourceProvider, this.mainHandle.get().locale());
+        this.messageService = MessageBundle.loadDefault(configManager, dataDir, resourceProvider, this.mainHandle.get().locale());
 
         this.jobsDirectory = configManager.directory(dataDir.resolve("jobs"))
             .<JobSpec>factory(JobSpec::parse)
@@ -121,7 +123,7 @@ public final class PluginConfig {
         startup.addAll(worthHandle.lastDiagnostics());
         startup.addAll(skinsHandle.lastDiagnostics());
         startup.addAll(upgradesHandle.lastDiagnostics());
-        startup.addAll(messageService.lastDiagnostics());
+        startup.addAll(messageService.diagnostics());
         startup.addAll(jobsDirectory.diagnostics());
         startup.addAll(menusDirectory.diagnostics());
         rebuildDerivedCaches(startup);
@@ -144,7 +146,7 @@ public final class PluginConfig {
         ReloadResult<SoundsConfig> s = soundsHandle.reload();
         ReloadResult<WorthConfig> w = worthHandle.reload();
         ReloadResult<SkinsConfig> sk = skinsHandle.reload();
-        ReloadResult<MessagesConfig> msg = messageService.reload();
+        var msg = messageService.reload();
         ReloadResult<Map<String, JobSpec>> jobs = jobsDirectory.reload();
         ReloadResult<Map<String, MenuLayoutSpec>> menus = menusDirectory.reload();
 
@@ -193,7 +195,7 @@ public final class PluginConfig {
         return worthHandle.get();
     }
 
-    public MessageService messages() {
+    public MessageBundle messages() {
         return messageService;
     }
 
@@ -231,5 +233,9 @@ public final class PluginConfig {
 
     public long revision() {
         return revision.get();
+    }
+
+    public UiLabels uiLabels() {
+        return UiLabels.DEFAULT;
     }
 }

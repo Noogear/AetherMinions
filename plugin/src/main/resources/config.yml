@@ -2,7 +2,7 @@
 # AetherMinions 主配置文件
 # 专为 Paper & Folia 1.21.4+ ~ 26.3 打造的高性能分片异步纯发包工偶插件
 # ==============================================================================
-config-version: 1
+config-version: 2
 
 locale: "zh_CN"
 
@@ -18,7 +18,6 @@ database:
   table-prefix: "aetherminions_"
   max-pool-size: 4
   auto-save-interval-ticks: 600
-  batch-flush-size: 200
 
 # 分片调度、Region预算、发包追踪与交互性能参数
 performance:
@@ -27,13 +26,13 @@ performance:
   # 单个 Chunk 每次 Region 调度周期允许处理的最大工偶工作批次，防止农场瞬时过载
   region-budget-per-chunk: 12
   # 实体渲染视距（方块）
-  entity-view-radius: 40
+  view-distance: 40
   # 头顶全息渲染视距（方块）
-  hologram-view-radius: 12
+  hologram-view-distance: 12
   # Netty 点击实体防抖时间（毫秒）
   interaction-debounce-ms: 200
   # 是否优先使用 LuckPerms CachedPermissionData 检查限额与权限
-  use-luck-perms-cache: true
+  use-luckperms-cache: true
 
 # 工偶全局玩法参数
 gameplay:
@@ -52,9 +51,9 @@ gameplay:
   allow-leader-break-other-minions: true
   sync-protection-check-on-work: true
   compact-number-format: true
-  sales-summary-interval-ticks: 12000
+  sell-notify-interval-ticks: 12000
   sales-window-seconds: 600
-  max-collector-pickup-delay: 32767
+  max-pickup-delay: 32767
   # 玩家自带附魔工具槽与可选耐久消耗配置
   tools:
     enabled: true

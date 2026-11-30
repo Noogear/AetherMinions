@@ -43,12 +43,14 @@ public final class SkinService {
 
     private final SkinsRestorerBridge skinsRestorer;
     private final BackgroundIoExecutor ioExecutor;
+    private final com.aether.hook.skin.SkinService delegate;
     private final ConcurrentHashMap<UUID, ResolvedSkin> mirrorCache = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, ResolvedSkin> namedCache = new ConcurrentHashMap<>();
 
     public SkinService(SkinsRestorerBridge skinsRestorer, BackgroundIoExecutor ioExecutor) {
         this.skinsRestorer = skinsRestorer;
         this.ioExecutor = ioExecutor;
+        this.delegate = new com.aether.hook.skin.SkinService(skinsRestorer, ioExecutor);
     }
 
     public void cachePlayerTextures(Player player) {
@@ -225,11 +227,13 @@ public final class SkinService {
 
     public void invalidateMirror(UUID ownerId) {
         mirrorCache.remove(ownerId);
+        delegate.invalidatePlayer(ownerId);
     }
 
     public void clearAll() {
         mirrorCache.clear();
         namedCache.clear();
+        delegate.clearCache();
     }
 
     private void putMirror(UUID uuid, ResolvedSkin skin) {

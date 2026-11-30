@@ -1,7 +1,7 @@
 package com.aether.minions.job;
 
 import com.aether.minions.api.event.MinionWorkPreEvent;
-import com.aether.minions.api.model.BlockPos;
+import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.MinionSnapshot;
 import com.aether.minions.config.JobSpec;
 import com.aether.minions.config.MainConfig;

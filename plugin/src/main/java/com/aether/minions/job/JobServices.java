@@ -1,7 +1,7 @@
 package com.aether.minions.job;
 
 import com.aether.minions.actor.MinionActor;
-import com.aether.minions.api.model.BlockPos;
+import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.MinionLogEntry;
 import com.aether.minions.appearance.ItemFactory;
 import com.aether.minions.appearance.SkinService;
@@ -11,11 +11,11 @@ import com.aether.hook.economy.VaultEconomyBridge;
 import com.aether.minions.hook.WorthService;
 import com.aether.minions.packet.MinionSceneNode;
 import com.aether.packet.PacketDispatcher;
-import com.aether.minions.packet.PacketInteractionRouter;
+import com.aether.packet.PacketInteractionRouter;
 import com.aether.minions.packet.StaticMinionSpatialIndex;
 import com.aether.runtime.spatial.LoadedChunkRegistry;
 import com.aether.minions.runtime.OnlineOwnerRegistry;
-import com.aether.minions.runtime.RegionWorkDispatcher;
+import com.aether.runtime.spatial.RegionWorkDispatcher;
 import com.aether.minions.runtime.WorkerShard;
 import com.github.retrooper.packetevents.wrapper.PacketWrapper;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
@@ -49,7 +49,7 @@ public interface JobServices {
 
     @Nullable PacketDispatcher packetDispatcher();
 
-    @Nullable PacketInteractionRouter interactionRouter();
+    @Nullable PacketInteractionRouter<UUID> interactionRouter();
 
     @Nullable SkinService skinService();
 

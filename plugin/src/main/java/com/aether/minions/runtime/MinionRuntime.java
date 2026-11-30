@@ -1,5 +1,7 @@
 package com.aether.minions.runtime;
 
+import com.aether.runtime.spatial.RegionWorkDispatcher;
+
 import com.aether.runtime.spatial.LoadedChunkRegistry;
 
 import com.aether.runtime.spatial.ChunkKey;
@@ -8,7 +10,7 @@ import com.aether.runtime.executor.BackgroundIoExecutor;
 
 import com.aether.minions.actor.MinionActor;
 import com.aether.minions.api.event.MinionPlaceEvent;
-import com.aether.minions.api.model.BlockPos;
+import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.MinionFacing;
 import com.aether.minions.api.model.MinionLogEntry;
 import com.aether.minions.api.model.MinionLogType;
@@ -20,7 +22,7 @@ import com.aether.minions.appearance.SkinService;
 import com.aether.hook.skin.SkinsRestorerBridge;
 import com.aether.minions.config.JobSpec;
 import com.aether.minions.config.MainConfig;
-import com.aether.minions.config.MessageService;
+import com.aether.config.paper.MessageBundle;
 import com.aether.minions.config.PluginConfig;
 import com.aether.minions.hook.AetherChestsBridge;
 import com.aether.minions.hook.AetherChestsProtectionProvider;
@@ -37,7 +39,7 @@ import com.aether.packet.EntityIdAllocator;
 import com.aether.packet.MetadataSchemaRegistry;
 import com.aether.minions.packet.MinionSceneNode;
 import com.aether.packet.PacketDispatcher;
-import com.aether.minions.packet.PacketInteractionRouter;
+import com.aether.packet.PacketInteractionRouter;
 import com.aether.minions.packet.ParticleEmitter;
 import com.aether.minions.packet.StaticMinionSpatialIndex;
 import com.aether.minions.service.MinionServiceImpl;
@@ -91,7 +93,7 @@ public final class MinionRuntime implements JobServices {
     private final PacketDispatcher packetDispatcher;
     private final ParticleEmitter particleEmitter;
     private final StaticMinionSpatialIndex spatialIndex;
-    private final PacketInteractionRouter interactionRouter;
+    private final PacketInteractionRouter<UUID> interactionRouter;
 
     private final SkinsRestorerBridge skinsRestorer;
     private final SkinService skinService;
@@ -121,7 +123,7 @@ public final class MinionRuntime implements JobServices {
     private final AtomicBoolean running = new AtomicBoolean(false);
     private final AtomicBoolean flushing = new AtomicBoolean(false);
     private final AtomicLong flushTicksCounter = new AtomicLong(0L);
-    private volatile PacketInteractionRouter.ClickDispatcher clickOpenHandler = (p, id, sneak, action) -> {};
+    private volatile PacketInteractionRouter.ClickHandler<UUID> clickOpenHandler = (p, id, sneak, action) -> {};
     private volatile @Nullable PacketListenerCommon interactionListenerHandle;
 
     public MinionRuntime(Plugin plugin) {
@@ -142,10 +144,10 @@ public final class MinionRuntime implements JobServices {
         this.spatialIndex = new StaticMinionSpatialIndex(packetDispatcher);
         this.spatialIndex.setViewDistances(main.performance().entityViewRadius(), main.performance().hologramViewRadius());
 
-        this.interactionRouter = new PacketInteractionRouter(
+        this.interactionRouter = new PacketInteractionRouter<>(
             plugin,
             main.performance().interactionDebounceMs(),
-            (player, minionId, sneak, action) -> clickOpenHandler.onMinionClick(player, minionId, sneak, action)
+            (player, minionId, sneak, action) -> clickOpenHandler.onInteract(player, minionId, sneak, action)
         );
 
         this.skinsRestorer = new SkinsRestorerBridge();
@@ -153,13 +155,13 @@ public final class MinionRuntime implements JobServices {
         this.itemFactory = new ItemFactory(config.messages(), skinService);
         this.economyBridge = new VaultEconomyBridge();
         this.worthService = new WorthService(config);
-        this.protectionService = new ProtectionService(plugin, plugin.getLogger(), BYPASS_PROTECTION_PERMISSION);
+        this.protectionService = new ProtectionService(plugin, plugin.getSLF4JLogger(), BYPASS_PROTECTION_PERMISSION);
         this.protectionService.excludePlugin("CraftEngine");
         this.protectionService.excludePlugin(AetherChestsBridge.PLUGIN_NAME);
         this.protectionService.addProvider(new CraftEngineProtectionProvider());
         this.protectionService.addProvider(new AetherChestsProtectionProvider());
         this.limitService = new LimitService(config, null);
-        this.luckPermsBridge = new LuckPermsBridge(plugin, plugin.getLogger(), this.limitService::invalidate);
+        this.luckPermsBridge = new LuckPermsBridge(plugin, plugin.getSLF4JLogger(), this.limitService::invalidate);
         this.limitService.attachLuckPerms(this.luckPermsBridge);
         this.jobRegistry = new JobRegistry();
         this.sellNotifier = new SellNotifierService(plugin, config);
@@ -167,11 +169,11 @@ public final class MinionRuntime implements JobServices {
         this.shardGroup = new WorkerShardGroup(
             main.performance().workerThreads(),
             packetDispatcher,
-            err -> plugin.getLogger().log(Level.SEVERE, "WorkerShard tick failure", err)
+            err -> plugin.getSLF4JLogger().error("WorkerShard tick failure", err)
         );
     }
 
-    public void setClickOpenHandler(PacketInteractionRouter.ClickDispatcher handler) {
+    public void setClickOpenHandler(PacketInteractionRouter.ClickHandler<UUID> handler) {
         this.clickOpenHandler = handler != null ? handler : (p, id, sneak, action) -> {};
     }
 
@@ -181,8 +183,8 @@ public final class MinionRuntime implements JobServices {
         }
         loadedChunks.seedFromLoadedWorlds();
         onlineOwners.seedOnlinePlayers();
-        economyBridge.init(plugin.getLogger());
-        skinsRestorer.init(plugin, plugin.getLogger(), this::handleOwnerSkinUpdate);
+        economyBridge.init(plugin.getSLF4JLogger());
+        skinsRestorer.init(plugin, plugin.getSLF4JLogger(), this::handleOwnerSkinUpdate);
         if (PacketEvents.getAPI() != null) {
             this.interactionListenerHandle = PacketEvents.getAPI().getEventManager().registerListener(interactionRouter);
         }
@@ -202,10 +204,10 @@ public final class MinionRuntime implements JobServices {
                     skinService.cachePlayerTextures(p);
                     spatialIndex.trackPlayerJoinOrTeleport(p, p.getLocation(), primary);
                 }
-                plugin.getLogger().info("已加载 " + loaded.size() + " 个工偶实例，分片工作线程数: " + shardGroup.workerCount());
+                plugin.getSLF4JLogger().info("已加载 " + loaded.size() + " 个工偶实例，分片工作线程数: " + shardGroup.workerCount());
             })
             .exceptionally(ex -> {
-                plugin.getLogger().log(Level.SEVERE, "AetherMinions 启动加载数据库失败", ex);
+                plugin.getSLF4JLogger().error("AetherMinions 启动加载数据库失败", ex);
                 return null;
             });
     }
@@ -242,7 +244,7 @@ public final class MinionRuntime implements JobServices {
                 flushing.set(false);
                 flushTicksCounter.incrementAndGet();
                 if (err != null) {
-                    plugin.getLogger().log(Level.WARNING, "异步保存工偶数据时发生异常", err);
+                    plugin.getSLF4JLogger().warn("异步保存工偶数据时发生异常", err);
                 }
             });
     }
@@ -267,7 +269,7 @@ public final class MinionRuntime implements JobServices {
                 : storage.appendLogs(finalLogs);
             CompletableFuture.allOf(saveAll, logAll).get(8, TimeUnit.SECONDS);
         } catch (Throwable ex) {
-            plugin.getLogger().log(Level.WARNING, "停服刷新数据库超时或失败", ex);
+            plugin.getSLF4JLogger().warn("停服刷新数据库超时或失败", ex);
         }
 
         shardGroup.shutdownAll(2000L);
@@ -480,7 +482,7 @@ public final class MinionRuntime implements JobServices {
         BlockPos pos = snap.position();
         Location loc = pos.toCenterLocation();
         if (loc == null || loc.getWorld() == null) {
-            config.messages().send(player, "teleport.world-missing", MessageService.unparsed("world", pos.world()));
+            config.messages().send(player, "teleport.world-missing", MessageBundle.unparsed("world", pos.world()));
             return;
         }
         double cost = config.main().gameplay().teleportPrice();
@@ -489,7 +491,7 @@ public final class MinionRuntime implements JobServices {
                 config.messages().send(
                     player,
                     "teleport-no-money",
-                    MessageService.unparsed("price", String.valueOf(cost))
+                    MessageBundle.unparsed("price", String.valueOf(cost))
                 );
                 return;
             }
@@ -498,8 +500,8 @@ public final class MinionRuntime implements JobServices {
         config.messages().send(
             player,
             "teleport-success",
-            MessageService.unparsed("name", snap.displayName()),
-            MessageService.unparsed("price", String.valueOf(cost))
+            MessageBundle.unparsed("name", snap.displayName()),
+            MessageBundle.unparsed("price", String.valueOf(cost))
         );
         config.sounds().play(player, "minion-rotated");
     }
@@ -561,7 +563,7 @@ public final class MinionRuntime implements JobServices {
 
     private List<MinionStorage.StoredMinion> drainDirtySnapshots() {
         List<MinionStorage.StoredMinion> out = new ArrayList<>();
-        int cap = Math.max(10, config.main().database().batchFlushSize());
+        int cap = Math.max(10, 200);
         var it = dirtyActorIds.iterator();
         while (it.hasNext() && out.size() < cap) {
             UUID id = it.next();
@@ -767,8 +769,8 @@ public final class MinionRuntime implements JobServices {
                             config.messages().send(
                                 player,
                                 "offline-catchup-summary",
-                                MessageService.unparsed("minions", String.valueOf(activeCount.get())),
-                                MessageService.unparsed("items", String.valueOf(totalItems.get()))
+                                MessageBundle.unparsed("minions", String.valueOf(activeCount.get())),
+                                MessageBundle.unparsed("items", String.valueOf(totalItems.get()))
                             );
                         }
                     }, null);
@@ -805,7 +807,7 @@ public final class MinionRuntime implements JobServices {
     }
 
     @Override
-    public PacketInteractionRouter interactionRouter() {
+    public PacketInteractionRouter<UUID> interactionRouter() {
         return interactionRouter;
     }
 

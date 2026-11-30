@@ -1,5 +1,7 @@
 package com.aether.minions.job;
 
+import com.aether.config.paper.MessageBundle;
+
 import com.aether.minions.actor.MinionActor;
 import com.aether.minions.api.model.MinionSnapshot;
 import com.aether.minions.config.JobSpec;
@@ -135,10 +137,10 @@ public final class SellerJob implements JobStrategy {
             services.notifyOwner(
                 snapshot.ownerId(),
                 "seller-auto-sold",
-                com.aether.minions.config.MessageService.unparsed("name", snapshot.displayName()),
-                com.aether.minions.config.MessageService.unparsed("amount", String.valueOf(totalItems)),
-                com.aether.minions.config.MessageService.unparsed("money", String.format("%.2f", netMoney)),
-                com.aether.minions.config.MessageService.unparsed("tax", String.valueOf(taxPercent))
+                com.aether.config.paper.MessageBundle.unparsed("name", snapshot.displayName()),
+                com.aether.config.paper.MessageBundle.unparsed("amount", String.valueOf(totalItems)),
+                com.aether.config.paper.MessageBundle.unparsed("money", String.format("%.2f", netMoney)),
+                com.aether.config.paper.MessageBundle.unparsed("tax", String.valueOf(taxPercent))
             );
         }
     }

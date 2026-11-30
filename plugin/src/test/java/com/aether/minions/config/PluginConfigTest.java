@@ -1,5 +1,7 @@
 package com.aether.minions.config;
 
+import com.aether.config.paper.MessageBundle;
+
 import com.aether.config.core.ResourceProvider;
 import com.aether.config.diagnostic.ConfigDiagnostics;
 import com.aether.minions.api.model.EntityModelType;
@@ -94,7 +96,7 @@ class PluginConfigTest {
         String rendered = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
             .serialize(config.messages().message(
                 "upgrade.upgraded",
-                MessageService.unparsed("level", "3")
+                MessageBundle.unparsed("level", "3")
             ));
         assertTrue(rendered.contains("Lv.3"), () -> "Rendered message unexpected: " + rendered);
     }

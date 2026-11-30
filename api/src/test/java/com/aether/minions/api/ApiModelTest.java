@@ -1,7 +1,7 @@
 package com.aether.minions.api;
 
 import com.aether.minions.api.appearance.SkinSource;
-import com.aether.minions.api.model.BlockPos;
+import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.FilterMode;
 import com.aether.minions.api.model.MinionFacing;
 import com.aether.minions.api.model.MinionSettings;
@@ -22,7 +22,7 @@ class ApiModelTest {
         BlockPos p2 = new BlockPos("world", -14, 68, 37);
         assertEquals(-2, p1.chunkX());
         assertEquals(2, p1.chunkZ());
-        assertEquals(BlockPos.packChunkKey(-2, 2), p1.chunkKey());
+        assertEquals(BlockPos.packChunkKey(-2, 2), p1.packedChunkKey());
         assertEquals(41.0, p1.distanceSquared(p2), 0.0001);
         assertTrue(p1.isSameWorld(new BlockPos("WORLD", 0, 0, 0)));
         assertFalse(p1.isSameWorld(new BlockPos("world_nether", 0, 0, 0)));

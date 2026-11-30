@@ -6,7 +6,7 @@ import com.aether.packet.MetadataSchemaRegistry;
 
 import com.aether.packet.EntityIdAllocator;
 
-import com.aether.minions.api.model.BlockPos;
+import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.EntityModelType;
 import com.aether.minions.api.model.MinionFacing;
 import com.aether.minions.appearance.ItemFactory;

@@ -2,7 +2,7 @@ package com.aether.minions.api.port;
 
 import com.aether.protection.ProtectionProvider;
 import com.aether.minions.api.job.JobDefinition;
-import com.aether.minions.api.model.BlockPos;
+import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.MinionSnapshot;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Nullable;

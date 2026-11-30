@@ -1,6 +1,6 @@
 package com.aether.minions.storage;
 
-import com.aether.minions.api.model.BlockPos;
+import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.MinionFacing;
 import com.aether.minions.api.model.MinionLogEntry;
 import com.aether.minions.api.model.MinionSettings;
@@ -82,6 +82,22 @@ public interface MinionStorage {
     CompletableFuture<List<MinionLogEntry>> queryAllLogs(int page, int pageSize);
 
     CompletableFuture<Integer> countAllLogs();
+
+    default List<MinionLogEntry> queryLogsByOwnerSync(UUID ownerId, int page, int pageSize) {
+        return queryLogsByOwner(ownerId, page, pageSize).join();
+    }
+
+    default int countLogsByOwnerSync(UUID ownerId) {
+        return countLogsByOwner(ownerId).join();
+    }
+
+    default List<MinionLogEntry> queryAllLogsSync(int page, int pageSize) {
+        return queryAllLogs(page, pageSize).join();
+    }
+
+    default int countAllLogsSync() {
+        return countAllLogs().join();
+    }
 
     void close();
 }

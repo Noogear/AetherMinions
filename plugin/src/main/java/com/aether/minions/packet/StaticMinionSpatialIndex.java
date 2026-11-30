@@ -2,7 +2,7 @@ package com.aether.minions.packet;
 
 import com.aether.packet.PacketDispatcher;
 
-import com.aether.minions.api.model.BlockPos;
+import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.runtime.WorkerShard;
 import com.github.retrooper.packetevents.PacketEvents;
 import com.github.retrooper.packetevents.protocol.player.User;
@@ -60,7 +60,7 @@ public final class StaticMinionSpatialIndex {
         nodeHologramViewers.putIfAbsent(id, ConcurrentHashMap.newKeySet());
 
         String worldKey = normalizeWorld(node.position().world());
-        long chunkKey = node.position().chunkKey();
+        long chunkKey = node.position().packedChunkKey();
         worldChunkNodes
             .computeIfAbsent(worldKey, ignored -> new ConcurrentHashMap<>())
             .computeIfAbsent(chunkKey, ignored -> ConcurrentHashMap.newKeySet())
@@ -88,7 +88,7 @@ public final class StaticMinionSpatialIndex {
             String worldKey = normalizeWorld(node.position().world());
             ConcurrentHashMap<Long, Set<MinionSceneNode>> chunks = worldChunkNodes.get(worldKey);
             if (chunks != null) {
-                Set<MinionSceneNode> bucket = chunks.get(node.position().chunkKey());
+                Set<MinionSceneNode> bucket = chunks.get(node.position().packedChunkKey());
                 if (bucket != null) {
                     bucket.remove(node);
                 }

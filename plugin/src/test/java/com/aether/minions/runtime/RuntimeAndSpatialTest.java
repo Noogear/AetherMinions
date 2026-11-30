@@ -1,8 +1,10 @@
 package com.aether.minions.runtime;
 
+import com.aether.runtime.loop.TickWheel;
+
 import com.aether.runtime.spatial.LoadedChunkRegistry;
 
-import com.aether.minions.api.model.BlockPos;
+import com.aether.runtime.spatial.BlockPos;
 import com.aether.packet.EntityIdAllocator;
 import com.aether.packet.MetadataSchemaRegistry;
 import com.aether.packet.PacketDispatcher;
@@ -114,7 +116,7 @@ class RuntimeAndSpatialTest {
         org.bukkit.plugin.Plugin worldGuard = pluginProxy("WorldGuard");
 
         com.aether.protection.ProtectionService service =
-            new com.aether.protection.ProtectionService(self, java.util.logging.Logger.getLogger("test"), null);
+            new com.aether.protection.ProtectionService(self, org.slf4j.LoggerFactory.getLogger("test"), null);
         service.excludePlugin("CraftEngine");
         service.excludePlugin("AetherChests");
 

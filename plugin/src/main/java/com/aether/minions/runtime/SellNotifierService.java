@@ -23,7 +23,7 @@ public final class SellNotifierService {
     }
 
     public synchronized void start() {
-        delegate.start(config.main().gameplay().salesSummaryIntervalTicks());
+        delegate.start(config.main().gameplay().sellNotifyIntervalTicks());
     }
 
     public synchronized void stop() {

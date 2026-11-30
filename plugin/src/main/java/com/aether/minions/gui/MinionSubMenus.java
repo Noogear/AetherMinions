@@ -143,7 +143,7 @@ final class MinionSubMenus {
         MenuSupport.bindStandardNavigation(pane, layout, runtime, player, page, btn -> {
             String act = btn.action() == null ? "" : btn.action().trim().toLowerCase(Locale.ROOT);
             return switch (act) {
-                case "smelt_all" -> click -> {
+                case "smelt-all" -> click -> {
                     MinionSnapshot cur = actor.snapshot();
                     JobSpec job = runtime.config().job(cur.jobId());
                     if (job == null || !job.levelConfig(cur.level()).smeltAbility()) {
@@ -163,7 +163,7 @@ final class MinionSubMenus {
                         }, null);
                     });
                 };
-                case "sell_all" -> click -> {
+                case "sell-all" -> click -> {
                     MinionSnapshot cur = actor.snapshot();
                     JobSpec job = runtime.config().job(cur.jobId());
                     if (job == null || !job.levelConfig(cur.level()).sellAbility()) {
@@ -189,7 +189,7 @@ final class MinionSubMenus {
                         }, null);
                     });
                 };
-                case "drop_all" -> click -> actor.shard().execute(() -> {
+                case "drop-all" -> click -> actor.shard().execute(() -> {
                     int dropped = actor.dropAllStorage(player.getUniqueId(), player.getName());
                     player.getScheduler().run(runtime.plugin(), t -> {
                         if (dropped > 0) {
@@ -200,7 +200,7 @@ final class MinionSubMenus {
                         }
                     }, null);
                 });
-                case "take_all" -> click -> actor.shard().execute(() -> {
+                case "take-all" -> click -> actor.shard().execute(() -> {
                     List<ItemStack> all = actor.takeAllStorage();
                     if (all.isEmpty()) {
                         player.getScheduler().run(runtime.plugin(), t -> runtime.config().messages().send(player, "storage.empty"), null);
@@ -273,7 +273,7 @@ final class MinionSubMenus {
                 snap -> MenuSupport.snapshotResolvers(runtime, snap),
                 click -> {
                     switch (act) {
-                        case "toggle_working" -> actor.shard().execute(() -> {
+                        case "toggle-working" -> actor.shard().execute(() -> {
                             actor.toggleWorking(player.getUniqueId(), player.getName());
                             boolean working = actor.snapshot().settings().working();
                             player.getScheduler().run(runtime.plugin(), t -> {
@@ -281,7 +281,7 @@ final class MinionSubMenus {
                                 runtime.config().sounds().play(player, "ui-click");
                             }, null);
                         });
-                        case "toggle_hologram" -> actor.shard().execute(() -> {
+                        case "toggle-hologram" -> actor.shard().execute(() -> {
                             actor.toggleHologram(player.getUniqueId(), player.getName());
                             boolean enabled = actor.snapshot().settings().hologramEnabled();
                             player.getScheduler().run(runtime.plugin(), t -> {
@@ -289,7 +289,7 @@ final class MinionSubMenus {
                                 runtime.config().sounds().play(player, "ui-click");
                             }, null);
                         });
-                        case "toggle_particle" -> actor.shard().execute(() -> {
+                        case "toggle-particle" -> actor.shard().execute(() -> {
                             actor.toggleParticle();
                             boolean enabled = actor.snapshot().settings().particleEnabled();
                             player.getScheduler().run(runtime.plugin(), t -> {
@@ -297,7 +297,7 @@ final class MinionSubMenus {
                                 runtime.config().sounds().play(player, "ui-click");
                             }, null);
                         });
-                        case "toggle_storage" -> actor.shard().execute(() -> {
+                        case "toggle-storage" -> actor.shard().execute(() -> {
                             actor.toggleStorage();
                             boolean enabled = actor.snapshot().settings().storageEnabled();
                             player.getScheduler().run(runtime.plugin(), t -> {
@@ -395,7 +395,7 @@ final class MinionSubMenus {
 
         MenuSupport.bindStandardNavigation(pane, layout, runtime, player, page, btn -> {
             String act = btn.action() == null ? "" : btn.action().trim().toLowerCase(Locale.ROOT);
-            if ("add_user".equals(act)) {
+            if ("add-user".equals(act)) {
                 return click -> {
                     var labels = runtime.config().uiLabels();
                     MenuSupport.openAnvilInput(
@@ -447,7 +447,7 @@ final class MinionSubMenus {
         var pane = MenuSupport.createPaneBuilder(layout, runtime, player);
         pane.addIngredient('.', feedTray);
         MenuSupport.bindStandardNavigation(pane, layout, runtime, player, null, btn -> {
-            if ("confirm_feed".equalsIgnoreCase(btn.action())) {
+            if ("confirm-feed".equalsIgnoreCase(btn.action())) {
                 return click -> {
                     MinionSnapshot snap = actor.snapshot();
                     int missing = Math.max(0, snap.maxHunger() - snap.hunger());

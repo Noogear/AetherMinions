@@ -266,19 +266,19 @@ public final class SparrowMenuEngine {
                 itemBuilder.addClickHandler(click -> {
                     Player viewer = click.player();
                     switch (action) {
-                        case "my-minions" -> {
+                        case "open:my-minions" -> {
                             runtime.config().sounds().play(viewer, "ui-click");
                             openMyMinionsMenu(viewer, click.window());
                         }
-                        case "shop" -> {
+                        case "open:shop" -> {
                             runtime.config().sounds().play(viewer, "ui-click");
                             openShopMenu(viewer, click.window());
                         }
-                        case "logs" -> {
+                        case "open:logs" -> {
                             runtime.config().sounds().play(viewer, "ui-click");
                             openLogsMenu(viewer, false, click.window());
                         }
-                        case "admin-minions" -> {
+                        case "open:admin-minions" -> {
                             if (!viewer.hasPermission("aetherminions.admin")) {
                                 runtime.config().messages().send(viewer, "common.no-permission");
                                 runtime.config().sounds().play(viewer, "error");
@@ -528,31 +528,31 @@ public final class SparrowMenuEngine {
     private void handleMinionMainAction(Player player, MinionActor actor, String action, net.momirealms.sparrow.ui.item.click.ItemClick click) {
         MinionSnapshot snap = actor.snapshot();
         switch (action) {
-            case "open_storage" -> {
+            case "open:storage" -> {
                 runtime.config().sounds().play(player, "ui-click");
                 openStorageMenu(player, actor.id(), click.window());
             }
-            case "open_settings" -> {
+            case "open:settings" -> {
                 runtime.config().sounds().play(player, "ui-click");
                 openSettingsMenu(player, actor.id(), click.window());
             }
-            case "open_users" -> {
+            case "open:manage-users" -> {
                 runtime.config().sounds().play(player, "ui-click");
                 openManageUsersMenu(player, actor.id(), click.window());
             }
-            case "open_skins" -> {
+            case "open:skins" -> {
                 runtime.config().sounds().play(player, "ui-click");
                 openSkinsMenu(player, actor.id(), click.window());
             }
-            case "open_particles" -> {
+            case "open:particles" -> {
                 runtime.config().sounds().play(player, "ui-click");
                 openParticlesMenu(player, actor.id(), click.window());
             }
-            case "open_feed-food" -> {
+            case "open:feed-food" -> {
                 runtime.config().sounds().play(player, "ui-click");
                 openFeedFoodMenu(player, actor.id(), click.window());
             }
-            case "feed_money" -> {
+            case "feed-money" -> {
                 JobSpec job = runtime.config().job(snap.jobId());
                 if (job == null) return;
                 if (snap.hunger() >= snap.maxHunger()) {
@@ -590,7 +590,7 @@ public final class SparrowMenuEngine {
                     runtime.config().sounds().play(player, "minion-rotated");
                 }, null);
             });
-            case "collect_exp" -> actor.shard().execute(() -> {
+            case "collect-exp" -> actor.shard().execute(() -> {
                 int drained = actor.drainCollectedExp();
                 player.getScheduler().run(runtime.plugin(), t -> {
                     if (drained <= 0) {
@@ -603,7 +603,7 @@ public final class SparrowMenuEngine {
                     }
                 }, null);
             });
-            case "link_chest" -> {
+            case "link-chest" -> {
                 if (click.clickType().isShiftClick()) {
                     if (snap.linkedChest() == null) {
                         runtime.config().messages().send(player, "chest.not-linked");
@@ -620,8 +620,8 @@ public final class SparrowMenuEngine {
                 runtime.config().messages().send(player, "chest.linking-prompt");
                 runtime.config().sounds().play(player, "ui-click");
             }
-            case "equip_tool", "unequip_tool" -> handleManageToolClick(player, actor, click);
-            case "open_upgrades" -> {
+            case "equip-tool", "unequip-tool" -> handleManageToolClick(player, actor, click);
+            case "open:upgrades" -> {
                 runtime.config().sounds().play(player, "ui-click");
                 openUpgradesMenu(player, actor.id(), click.window());
             }
@@ -673,7 +673,7 @@ public final class SparrowMenuEngine {
             char sym = entry.getKey();
             MenuLayoutSpec.ButtonSpec btn = entry.getValue();
             String action = btn.action() == null ? "" : btn.action().trim().toLowerCase(Locale.ROOT);
-            if ("back".equals(action) || "close".equals(action) || (!action.startsWith("upgrade_slot_") && !action.startsWith("install_upgrade_") && !action.startsWith("remove_upgrade_"))) {
+            if ("back".equals(action) || "close".equals(action) || (!action.startsWith("install-upgrade-") && !action.startsWith("remove-upgrade-"))) {
                 continue;
             }
             int slotIndex = Integer.parseInt(action.substring(action.lastIndexOf('_') + 1));

@@ -1,4 +1,4 @@
-# AetherMinions 菜单配置 (manage-users) - Aether 声明式 YAML 格式
+# 工偶信任成员管理菜单：添加或移除可协助操作该工偶的玩家
 title: <gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>信任成员管理
 title-update: 0
 options:
@@ -30,7 +30,7 @@ icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'call: remove_trusted_user'
+      - 'call: remove-trusted-user'
   +:
     display:
       material: EMERALD
@@ -41,7 +41,7 @@ icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'call: add_user'
+      - 'call: add-user'
   <:
     display:
       material: ARROW

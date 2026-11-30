@@ -1,4 +1,4 @@
-# AetherMinions 菜单配置 (minion) - Aether 声明式 YAML 格式
+# 单个工偶核心控制面板：集成仓库、升级、工具、喂食、链接箱与外观入口
 title: <gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>{name}
 title-update: 0
 options:
@@ -81,7 +81,7 @@ icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'call: collect_exp'
+      - 'call: collect-exp'
   F:
     display:
       material: GOLD_INGOT
@@ -93,7 +93,7 @@ icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'call: feed_money'
+      - 'call: feed-money'
   M:
     display:
       material: COOKED_BEEF
@@ -116,7 +116,7 @@ icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'call: link_chest'
+      - 'call: link-chest'
   T:
     display:
       material: ENDER_PEARL
@@ -210,10 +210,10 @@ icons:
     actions:
       left:
       - 'sound: minecraft:ui.button.click'
-      - 'call: equip_tool'
+      - 'call: equip-tool'
       right:
       - 'sound: minecraft:ui.button.click'
-      - 'call: unequip_tool'
+      - 'call: unequip-tool'
   O:
     display:
       material: NETHER_STAR

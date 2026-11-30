@@ -100,7 +100,7 @@ final class MinionCosmeticMenus {
         });
 
         MenuSupport.bindStandardNavigation(pane, layout, runtime, player, page, btn -> {
-            if ("reset_skin".equalsIgnoreCase(btn.action())) {
+            if ("reset-skin".equalsIgnoreCase(btn.action())) {
                 return click -> {
                     actor.shard().execute(() -> actor.applySkin(player.getUniqueId(), player.getName(), null));
                     runtime.config().messages().send(player, "setting.skin-changed", MessageBundle.unparsed("skin", "默认"));

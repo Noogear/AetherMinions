@@ -1,4 +1,4 @@
-# AetherMinions 菜单配置 (main) - Aether 声明式 YAML 格式
+# 工偶系统主导航菜单：提供我的工偶、商店、日志与管理员入口
 title: <gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>主菜单
 title-update: 0
 options:

@@ -85,7 +85,7 @@ public final class CollectorJob implements JobStrategy {
             if (RegionJobSupport.isNotCollectible(item)) {
                 continue;
             }
-            int maxPickupDelay = services.config().main().gameplay().maxCollectorPickupDelay();
+            int maxPickupDelay = services.config().main().gameplay().maxPickupDelay();
             if (item.getPickupDelay() >= maxPickupDelay) {
                 continue;
             }

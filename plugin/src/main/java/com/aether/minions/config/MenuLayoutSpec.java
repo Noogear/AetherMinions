@@ -160,21 +160,11 @@ public final class MenuLayoutSpec {
                             action = trimmed.substring("call:".length()).trim();
                         } else if (lower.startsWith("open:") && action.isEmpty()) {
                             String targetMenu = trimmed.substring("open:".length()).trim().toLowerCase(java.util.Locale.ROOT);
-                            action = switch (targetMenu) {
-                                case "storage" -> "open_storage";
-                                case "feed-food" -> "open_feed-food";
-                                case "settings" -> "open_settings";
-                                case "manage-users" -> "open_users";
-                                case "skins" -> "open_skins";
-                                case "particles" -> "open_particles";
-                                case "upgrades" -> "open_upgrades";
-                                case "minion" -> "open_minion";
-                                default -> targetMenu;
-                            };
+                            action = "open:" + targetMenu;
                         } else if (lower.equals("page: prev") && action.isEmpty()) {
-                            action = "prev_page";
+                            action = "prev-page";
                         } else if (lower.equals("page: next") && action.isEmpty()) {
-                            action = "next_page";
+                            action = "next-page";
                         } else if (lower.equals("back") && action.isEmpty()) {
                             action = "back";
                         } else if (lower.equals("close") && action.isEmpty()) {

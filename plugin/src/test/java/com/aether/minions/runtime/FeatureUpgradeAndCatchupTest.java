@@ -129,9 +129,9 @@ class FeatureUpgradeAndCatchupTest {
             base.gameplay().tools(),
             new MainConfig.OfflineCatchupSettings(true, 24, 0.5, true, true),
             base.gameplay().compactNumberFormat(),
-            base.gameplay().salesSummaryIntervalTicks(),
+            base.gameplay().sellNotifyIntervalTicks(),
             base.gameplay().salesWindowSeconds(),
-            base.gameplay().maxCollectorPickupDelay()
+            base.gameplay().maxPickupDelay()
         );
         MainConfig mainWithCatchup = new MainConfig(
             "zh_CN",

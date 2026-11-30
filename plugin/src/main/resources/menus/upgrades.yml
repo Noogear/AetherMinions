@@ -1,4 +1,4 @@
-# AetherMinions 菜单配置 (upgrades) - Aether 声明式 YAML 格式
+# 工偶升级槽位菜单：安装或卸载自动熔炼、自动售卖、范围扩展与燃料模块
 title: <gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>插件槽管理 <gray>- <white>{name}
 title-update: 0
 options:
@@ -28,10 +28,10 @@ icons:
     actions:
       left:
       - 'sound: minecraft:ui.button.click'
-      - 'call: install_upgrade_0'
+      - 'call: install-upgrade-0'
       right:
       - 'sound: minecraft:ui.button.click'
-      - 'call: remove_upgrade_0'
+      - 'call: remove-upgrade-0'
   '2':
     display:
       material: LIME_STAINED_GLASS_PANE
@@ -42,10 +42,10 @@ icons:
     actions:
       left:
       - 'sound: minecraft:ui.button.click'
-      - 'call: install_upgrade_1'
+      - 'call: install-upgrade-1'
       right:
       - 'sound: minecraft:ui.button.click'
-      - 'call: remove_upgrade_1'
+      - 'call: remove-upgrade-1'
   '3':
     display:
       material: LIME_STAINED_GLASS_PANE
@@ -56,10 +56,10 @@ icons:
     actions:
       left:
       - 'sound: minecraft:ui.button.click'
-      - 'call: install_upgrade_2'
+      - 'call: install-upgrade-2'
       right:
       - 'sound: minecraft:ui.button.click'
-      - 'call: remove_upgrade_2'
+      - 'call: remove-upgrade-2'
   B:
     display:
       material: DARK_OAK_DOOR

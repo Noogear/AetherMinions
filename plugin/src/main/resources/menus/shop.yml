@@ -1,4 +1,4 @@
-# AetherMinions 菜单配置 (shop) - Aether 声明式 YAML 格式
+# 工偶商店菜单：浏览并购买不同职业类型的工偶
 title: <gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>工偶雇佣商店
 title-update: 0
 options:
@@ -30,7 +30,7 @@ icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'call: buy_minion'
+      - 'call: buy-minion'
   <:
     display:
       material: ARROW

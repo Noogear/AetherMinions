@@ -142,7 +142,7 @@ public final class MinionRuntime implements JobServices {
         this.packetDispatcher = new PacketDispatcher();
         this.particleEmitter = new ParticleEmitter(packetDispatcher);
         this.spatialIndex = new StaticMinionSpatialIndex(packetDispatcher);
-        this.spatialIndex.setViewDistances(main.performance().entityViewRadius(), main.performance().hologramViewRadius());
+        this.spatialIndex.setViewDistances(main.performance().viewDistance(), main.performance().hologramViewDistance());
 
         this.interactionRouter = new PacketInteractionRouter<>(
             plugin,
@@ -427,7 +427,7 @@ public final class MinionRuntime implements JobServices {
         MainConfig main = config.main();
         protectionService.configure(main.protection().toProtectionConfig());
         regionDispatcher.setMaxActionsPerChunkDrain(main.performance().regionBudgetPerChunk());
-        spatialIndex.setViewDistances(main.performance().entityViewRadius(), main.performance().hologramViewRadius());
+        spatialIndex.setViewDistances(main.performance().viewDistance(), main.performance().hologramViewDistance());
         interactionRouter.setDebounceMs(main.performance().interactionDebounceMs());
         limitService.invalidateAll();
         sellNotifier.start();

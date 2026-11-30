@@ -1,4 +1,4 @@
-# AetherMinions 菜单配置 (particles) - Aether 声明式 YAML 格式
+# 工偶粒子特效菜单：选择工偶工作时展示的粒子效果
 title: <gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>工作粒子特效
 title-update: 0
 options:
@@ -29,7 +29,7 @@ icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'call: select_particle'
+      - 'call: select-particle'
   <:
     display:
       material: ARROW

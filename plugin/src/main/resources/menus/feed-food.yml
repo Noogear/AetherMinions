@@ -1,4 +1,4 @@
-# AetherMinions 菜单配置 (feed-food) - Aether 声明式 YAML 格式
+# 工偶食物喂食菜单：放入食物并确认补充工偶饱食度
 title: <gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>投喂工偶
 title-update: 0
 options:
@@ -26,7 +26,7 @@ icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'call: feed_item'
+      - 'call: feed-item'
   C:
     display:
       material: GOLDEN_APPLE
@@ -37,7 +37,7 @@ icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'call: confirm_feed'
+      - 'call: confirm-feed'
   B:
     display:
       material: DARK_OAK_DOOR

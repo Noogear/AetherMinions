@@ -35,7 +35,7 @@ public final class LimitService {
         if (permission == null || permission.isBlank()) {
             return true;
         }
-        if (config.main().performance().useLuckPermsCache()) {
+        if (config.main().performance().useLuckpermsCache()) {
             return resolver.hasPermission(player, permission);
         }
         return player.hasPermission(permission);

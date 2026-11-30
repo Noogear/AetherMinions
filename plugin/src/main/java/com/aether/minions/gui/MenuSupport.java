@@ -121,11 +121,11 @@ final class MenuSupport {
             }
             MenuIconSpec rawIcon = menuSpec != null ? menuSpec.icon(sym) : null;
             String action = btn.action() == null ? "" : btn.action().trim().toLowerCase();
-            if ("prev_page".equals(action) && page != null) {
+            if ("prev-page".equals(action) && page != null) {
                 pane.addIngredient(sym, buildPageNavButton(runtime, viewer, btn.item(), page, -1, rawIcon, navReg, throttleMs));
                 continue;
             }
-            if ("next_page".equals(action) && page != null) {
+            if ("next-page".equals(action) && page != null) {
                 pane.addIngredient(sym, buildPageNavButton(runtime, viewer, btn.item(), page, 1, rawIcon, navReg, throttleMs));
                 continue;
             }

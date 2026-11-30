@@ -1,4 +1,4 @@
-# AetherMinions 菜单配置 (storage) - Aether 声明式 YAML 格式
+# 工偶内部仓库菜单：支持单项取出、一键收集、熔炼、售卖与丢弃
 title: <gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>工偶存储 <gray>({items}/{max_items})
 title-update: 0
 options:
@@ -28,7 +28,7 @@ icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'call: take_item'
+      - 'call: take-item'
   D:
     display:
       material: DROPPER
@@ -39,7 +39,7 @@ icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'call: drop_all'
+      - 'call: drop-all'
   S:
     display:
       material: BLAST_FURNACE
@@ -50,7 +50,7 @@ icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'call: smelt_all'
+      - 'call: smelt-all'
   T:
     display:
       material: HOPPER
@@ -60,7 +60,7 @@ icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'call: take_all'
+      - 'call: take-all'
   $:
     display:
       material: EMERALD
@@ -71,7 +71,7 @@ icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'call: sell_all'
+      - 'call: sell-all'
   <:
     display:
       material: ARROW

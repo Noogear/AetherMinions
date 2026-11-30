@@ -1,4 +1,4 @@
-# AetherMinions 菜单配置 (admin-minions) - Aether 声明式 YAML 格式
+# 管理员全局工偶列表菜单：跨玩家检索、传送与远程管理全服工偶
 title: <gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>全服工偶管理 <gray>(<yellow>{count}<gray>)
 title-update: 0
 options:
@@ -34,7 +34,7 @@ icons:
     actions:
       left:
       - 'sound: minecraft:ui.button.click'
-      - 'call: teleport_minion'
+      - 'call: teleport-minion'
       right:
       - 'sound: minecraft:ui.button.click'
       - 'open: minion'

@@ -4,7 +4,6 @@ import com.aether.config.common.DatabaseConfigSection;
 
 import com.aether.config.annotation.Comment;
 import com.aether.config.annotation.Default;
-import com.aether.config.annotation.Key;
 import com.aether.config.annotation.Header;
 import com.aether.config.annotation.NonBlank;
 import com.aether.config.annotation.PostLoad;
@@ -139,13 +138,12 @@ public record MainConfig(
         @Comment("单个 Chunk 每次 Region 调度周期允许处理的最大工偶工作批次，防止农场瞬时过载")
         @Range(min = 1, max = 128) int regionBudgetPerChunk,
         @Comment("实体渲染视距（方块）")
-        @Range(min = 12, max = 128) @Key("view-distance") int entityViewRadius,
+        @Range(min = 12, max = 128) int viewDistance,
         @Comment("头顶全息渲染视距（方块）")
-        @Range(min = 4, max = 64) @Key("hologram-view-distance") int hologramViewRadius,
+        @Range(min = 4, max = 64) int hologramViewDistance,
         @Comment("Netty 点击实体防抖时间（毫秒）")
         @Range(min = 50, max = 2000) long interactionDebounceMs,
-        @Comment("是否优先使用 LuckPerms CachedPermissionData 检查限额与权限")
-        @Key("use-luckperms-cache") boolean useLuckPermsCache
+        @Comment("是否优先使用 LuckPerms CachedPermissionData 检查限额与权限") boolean useLuckpermsCache
     ) {
         public static final PerformanceSettings DEFAULT = new PerformanceSettings(0, 12, 40, 12, 200L, true);
     }
@@ -307,9 +305,9 @@ public record MainConfig(
         ToolSettings tools,
         OfflineCatchupSettings offlineCatchup,
         @Default("true") boolean compactNumberFormat,
-        @Default("12000") @Range(min = 0, max = 720000) @Key("sell-notify-interval-ticks") int salesSummaryIntervalTicks,
+        @Default("12000") @Range(min = 0, max = 720000) int sellNotifyIntervalTicks,
         @Default("600") @Range(min = 60, max = 86400) int salesWindowSeconds,
-        @Default("32767") @Range(min = 0, max = 32767) @Key("max-pickup-delay") int maxCollectorPickupDelay
+        @Default("32767") @Range(min = 0, max = 32767) int maxPickupDelay
     ) {
         public static final GameplaySettings DEFAULT = new GameplaySettings(
             true, true, false, false, false, 3, 100.0, 48, 32, true, true, "#,##0.00", true, true,
@@ -331,7 +329,7 @@ public record MainConfig(
             if (tools == null) tools = ToolSettings.DEFAULT;
             if (offlineCatchup == null) offlineCatchup = OfflineCatchupSettings.DEFAULT;
             if (salesWindowSeconds < 60) salesWindowSeconds = 600;
-            if (maxCollectorPickupDelay <= 0) maxCollectorPickupDelay = 32767;
+            if (maxPickupDelay <= 0) maxPickupDelay = 32767;
         }
 
         public GameplaySettings(
@@ -615,7 +613,7 @@ public record MainConfig(
 
     @PostLoad
     public void validate(ConfigDiagnostics diag) {
-        if (performance.hologramViewRadius() > performance.entityViewRadius()) {
+        if (performance.hologramViewDistance() > performance.viewDistance()) {
             diag.warn(
                 DiagnosticCategory.VALIDATION,
                 SourceSpan.ofSource("config.yml"),

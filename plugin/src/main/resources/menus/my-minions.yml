@@ -1,4 +1,4 @@
-# AetherMinions 菜单配置 (my-minions) - Aether 声明式 YAML 格式
+# 我的工偶列表菜单：查看、传送并管理玩家已放置的全部工偶
 title: <gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>我的工偶 <gray>(<yellow>{count}<gray>)
 title-update: 0
 options:
@@ -38,7 +38,7 @@ icons:
       - 'open: minion'
       right:
       - 'sound: minecraft:ui.button.click'
-      - 'call: teleport_minion'
+      - 'call: teleport-minion'
   <:
     display:
       material: ARROW

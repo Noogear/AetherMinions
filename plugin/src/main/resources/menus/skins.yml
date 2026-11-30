@@ -1,4 +1,4 @@
-# AetherMinions 菜单配置 (skins) - Aether 声明式 YAML 格式
+# 工偶外观皮肤菜单：切换或重置工偶穿戴的皮肤预设
 title: <gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>工偶皮肤库
 title-update: 0
 options:
@@ -29,7 +29,7 @@ icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'call: select_skin'
+      - 'call: select-skin'
   R:
     display:
       material: MILK_BUCKET
@@ -39,7 +39,7 @@ icons:
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-      - 'call: reset_skin'
+      - 'call: reset-skin'
   <:
     display:
       material: ARROW

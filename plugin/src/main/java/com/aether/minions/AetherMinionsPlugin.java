@@ -20,7 +20,7 @@ import org.jetbrains.annotations.Nullable;
 public final class AetherMinionsPlugin extends JavaPlugin {
 
     private @Nullable MinionRuntime runtime;
-    private @Nullable PlaceholderApiHook papiHook;
+    private @Nullable Runnable papiUnregister;
 
     @Override
     public void onEnable() {
@@ -45,25 +45,33 @@ public final class AetherMinionsPlugin extends JavaPlugin {
         runtime.start();
 
         if (Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) {
-            this.papiHook = new PlaceholderApiHook(runtime);
-            this.papiHook.register();
+            this.papiUnregister = PapiBootstrap.register(runtime);
         }
     }
 
     @Override
     public void onDisable() {
-        if (papiHook != null) {
+        if (papiUnregister != null) {
             try {
-                papiHook.unregister();
+                papiUnregister.run();
             } catch (Throwable ignored) {
             }
-            papiHook = null;
+            papiUnregister = null;
         }
         AetherMinionsAPI.setService(null);
         Bukkit.getServicesManager().unregisterAll(this);
         if (runtime != null) {
             runtime.shutdown();
             runtime = null;
+        }
+    }
+
+    /** Isolates optional PlaceholderAPI bytecode references from the plugin entrypoint class. */
+    private static final class PapiBootstrap {
+        static Runnable register(MinionRuntime runtime) {
+            PlaceholderApiHook hook = new PlaceholderApiHook(runtime);
+            hook.register();
+            return hook::unregister;
         }
     }
 }

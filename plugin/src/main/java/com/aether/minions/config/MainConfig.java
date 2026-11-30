@@ -161,9 +161,6 @@ public record MainConfig(
             200
         );
 
-        public int poolSize() {
-            return maxPoolSize;
-        }
     }
 
     public record PerformanceSettings(
@@ -508,17 +505,6 @@ public record MainConfig(
         public HologramSettings {
             if (lines == null) lines = List.of();
             if (style == null) style = HologramStyle.DEFAULT;
-        }
-
-        public HologramSettings(
-            boolean enabled,
-            int updateIntervalTicks,
-            double offsetY,
-            int lineWidth,
-            String backgroundColor,
-            List<String> lines
-        ) {
-            this(enabled, updateIntervalTicks, offsetY, lineWidth, backgroundColor, lines, HologramStyle.DEFAULT);
         }
     }
 

@@ -10,7 +10,7 @@ feed-money-price: 40.0
 
 place-item:
   material: "GOLDEN_CARROT"
-  name: "<#47D4FF>{job_name} <gray>[<gold>Lv.{level}<gray>]"
+  name: "<gradient:#38bdf8:#34d399>{job_name} <gray>[<gold>Lv.{level}<gray>]"
   lore:
     - "<gray>100% 纯异步调度执行，自动给周围饥饿的"
     - "<gray>同主人或受信任工偶投喂恢复饱食度"

@@ -10,7 +10,7 @@ feed-money-price: 55.0
 
 place-item:
   material: "FISHING_ROD"
-  name: "<#47D4FF>{job_name} <gray>[<gold>Lv.{level}<gray>]"
+  name: "<gradient:#38bdf8:#34d399>{job_name} <gray>[<gold>Lv.{level}<gray>]"
   lore:
     - "<gray>在水域旁放置即可纯异步自动垂钓"
     - "<gray>极低主线程消耗，海量部署友好"

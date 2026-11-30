@@ -10,7 +10,7 @@ feed-money-price: 65.0
 
 place-item:
   material: "EMERALD"
-  name: "<#47D4FF>{job_name} <gray>[<gold>Lv.{level}<gray>]"
+  name: "<gradient:#38bdf8:#34d399>{job_name} <gray>[<gold>Lv.{level}<gray>]"
   lore:
     - "<gray>使用 <gold>PLAYER 真人玩家模型 <gray>站柜"
     - "<gray>自动估算并出售关联箱子中的物品换取金币"

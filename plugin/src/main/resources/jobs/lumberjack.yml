@@ -10,7 +10,7 @@ feed-money-price: 50.0
 
 place-item:
   material: "IRON_AXE"
-  name: "<#47D4FF>{job_name} <gray>[<gold>Lv.{level}<gray>]"
+  name: "<gradient:#38bdf8:#34d399>{job_name} <gray>[<gold>Lv.{level}<gray>]"
   lore:
     - "<gray>自动砍伐周围原木与树叶，并补种树苗"
     - "<gray>等级: <gold>{level} <gray>| 饱食度: <green>{hunger}<gray>/<dark_green>{max_hunger}"

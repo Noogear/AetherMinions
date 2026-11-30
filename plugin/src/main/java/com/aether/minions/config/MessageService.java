@@ -1,12 +1,12 @@
 package com.aether.minions.config;
 
 import com.aether.config.core.AetherDataLayout;
-
 import com.aether.config.core.ConfigManager;
 import com.aether.config.core.ReloadResult;
 import com.aether.config.core.ResourceProvider;
 import com.aether.config.diagnostic.ConfigDiagnostics;
 import com.aether.config.paper.AetherMessageService;
+import com.aether.config.paper.MessageBundle;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.command.CommandSender;
@@ -14,25 +14,20 @@ import org.jetbrains.annotations.Nullable;
 
 import java.nio.file.Path;
 import java.util.List;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.Locale;
 
 /**
- * Plugin localization facade backed by {@link AetherMessageService}.
+ * Plugin localization facade backed by {@link AetherMessageService} and {@link MessageBundle}.
  */
 public final class MessageService {
 
     private final AetherMessageService<MessagesConfig> delegate;
-    private final ConcurrentHashMap<String, Component> staticCache = new ConcurrentHashMap<>();
-    private volatile List<String> talkLines;
-    private volatile MessagesConfig.UiLabels labels;
 
     public MessageService() {
         this.delegate = new AetherMessageService<>(
             MessagesConfig.DEFAULT.messages(),
             MessagesConfig.DEFAULT.prefix()
         );
-        this.talkLines = List.copyOf(MessagesConfig.DEFAULT.talkLines());
-        this.labels = MessagesConfig.DEFAULT.uiLabels();
     }
 
     public MessageService(
@@ -51,6 +46,10 @@ public final class MessageService {
     ) {
         AetherDataLayout layout = AetherDataLayout.of(dataDirectory);
         String resolved = AetherDataLayout.normalizeLocale(locale);
+        MessageBundle bundle = MessageBundle.builder(configManager, layout.langDir())
+            .defaultLocale(Locale.forLanguageTag(resolved.replace('_', '-')))
+            .defaults(resourceProvider, "lang/zh_CN.yml", "lang/en_US.yml")
+            .load();
         this.delegate = new AetherMessageService<>(
             configManager,
             layout.langFile(resolved),
@@ -60,70 +59,57 @@ public final class MessageService {
             MessagesConfig.DEFAULT,
             MessagesConfig::messages,
             MessagesConfig::prefix
-        );
-        syncExtras(delegate.snapshot());
+        ).attachBundle(bundle);
     }
 
     public ReloadResult<MessagesConfig> reload() {
-        ReloadResult<MessagesConfig> result = delegate.reload();
-        staticCache.clear();
-        if (result.success() && result.value() != null) {
-            syncExtras(result.value());
-        }
-        return result;
-    }
-
-    private void syncExtras(@Nullable MessagesConfig config) {
-        MessagesConfig effective = config != null ? config : MessagesConfig.DEFAULT;
-        this.talkLines = List.copyOf(effective.talkLines());
-        this.labels = effective.uiLabels();
+        return delegate.reload();
     }
 
     public ConfigDiagnostics lastDiagnostics() {
         return delegate.lastDiagnostics();
     }
 
+    public @Nullable MessageBundle bundle() {
+        return delegate.bundle();
+    }
+
+    public MessagesConfig config() {
+        MessagesConfig snap = delegate.snapshot();
+        return snap != null ? snap : MessagesConfig.DEFAULT;
+    }
+
     public MessagesConfig.UiLabels labels() {
-        return labels;
+        return config().uiLabels();
     }
 
     public List<String> talkLines() {
-        return talkLines;
+        return config().talkLines();
     }
 
     public String raw(String key) {
-        String value = delegate.rawOrNull(key);
-        return value != null ? value : "";
+        String val = delegate.rawOrNull(key);
+        return val != null ? val : "";
+    }
+
+    public Component render(String key, TagResolver... placeholders) {
+        return delegate.render(key, placeholders);
     }
 
     public Component message(String key, TagResolver... placeholders) {
-        String raw = delegate.rawOrNull(key);
-        if (raw == null || raw.isEmpty()) {
-            return Component.empty();
-        }
-        if (placeholders == null || placeholders.length == 0) {
-            return staticCache.computeIfAbsent(key, ignored -> delegate.deserializeUi(raw));
-        }
-        return delegate.deserializeUi(raw, placeholders);
+        return delegate.render(key, placeholders);
     }
 
     public void send(CommandSender sender, String key, TagResolver... placeholders) {
-        if (sender == null) {
-            return;
-        }
-        String raw = delegate.rawOrNull(key);
-        if (raw == null || raw.isEmpty()) {
-            return;
-        }
-        sender.sendMessage(message(key, placeholders));
+        delegate.send(sender, key, placeholders);
     }
 
-    public Component deserialize(@Nullable String miniMessageText, TagResolver... extraResolvers) {
-        return delegate.deserializeUi(miniMessageText, extraResolvers);
+    public Component deserialize(@Nullable String miniMessage, TagResolver... placeholders) {
+        return delegate.deserializeUi(miniMessage, placeholders);
     }
 
-    public List<Component> deserializeLines(@Nullable List<String> lines, TagResolver... extraResolvers) {
-        return delegate.deserializeLines(lines, extraResolvers);
+    public List<Component> deserializeLines(@Nullable List<String> lines, TagResolver... placeholders) {
+        return delegate.deserializeLines(lines, placeholders);
     }
 
     public static TagResolver unparsed(String key, String value) {

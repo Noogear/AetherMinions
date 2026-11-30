@@ -114,7 +114,7 @@ hologram:
   line-width: 220
   background-color: "#40000000"
   lines:
-    - "<#47D4FF>{name} <gray>[<gold>Lv.{level}<gray>]"
+    - "<gradient:#38bdf8:#34d399>{name} <gray>[<gold>Lv.{level}<gray>]"
     - "<gray>状态: {status} <gray>| 饱食度: <green>{hunger}<gray>/<dark_green>{max_hunger}"
     - "<gray>库存: <yellow>{items}<gray>/<gold>{max_items}"
   # Display 渲染扩展样式（对齐 AetherChests 纯发包 TextDisplay / ItemDisplay 标准）
@@ -166,11 +166,11 @@ place-limits:
 # 默认工偶放置物品外观（单个工种也可在 jobs/*.yml 中覆盖）
 default-place-item:
   material: "PLAYER_HEAD"
-  name: "<#47D4FF>{job_name} <gray>[<gold>Lv.{level}<gray>]"
+  name: "<gradient:#38bdf8:#34d399>{job_name} <gray>[<gold>Lv.{level}<gray>]"
   lore:
     - "<gray>放置即可部署这名工偶开始自动劳作"
     - ""
-    - "<gray>工种: <#47D4FF>{job_name}"
+    - "<gray>工种: <gradient:#38bdf8:#34d399>{job_name}"
     - "<gray>等级: <gold>{level}"
     - "<gray>饱食度: <green>{hunger} <gray>| 累计统计: <yellow>{stat}"
   skin: "mirror"

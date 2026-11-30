@@ -10,7 +10,7 @@ feed-money-price: 60.0
 
 place-item:
   material: "DIAMOND_SWORD"
-  name: "<#47D4FF>{job_name} <gray>[<gold>Lv.{level}<gray>]"
+  name: "<gradient:#38bdf8:#34d399>{job_name} <gray>[<gold>Lv.{level}<gray>]"
   lore:
     - "<gray>使用 <gold>PLAYER 真人玩家模型 <gray>出战"
     - "<gray>自动攻击周围怪物并精准回收战利品与经验"

@@ -10,7 +10,7 @@ feed-money-price: 50.0
 
 place-item:
   material: "IRON_PICKAXE"
-  name: "<#47D4FF>{job_name} <gray>[<gold>Lv.{level}<gray>]"
+  name: "<gradient:#38bdf8:#34d399>{job_name} <gray>[<gold>Lv.{level}<gray>]"
   lore:
     - "<gray>擅长沿朝向直线挖掘矿石与石材"
     - "<gray>等级越高挖掘范围更广，可解锁自动熔炼"

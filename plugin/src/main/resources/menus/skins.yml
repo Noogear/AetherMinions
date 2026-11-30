@@ -1,13 +1,21 @@
-# AetherMinions 菜单配置 (skins) - AetherLib 声明式 YAML 格式
-title: '<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>工偶皮肤库'
-options:
-  min-click-delay: 100
-layout:
-- '#########'
-- '#.......#'
-- '#.......#'
-- '##R<#>#B#'
-icons:
+# AetherMinions 菜单配置 (skins) - Aether 声明式 YAML 格式
+Title: '<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>工偶皮肤库'
+Title-Update: 0
+Options:
+  Min-Click-Delay: 100
+
+Events:
+  Open:
+    - 'sound: minecraft:block.chest.open'
+  Close:
+    - 'sound: minecraft:block.chest.close'
+
+Layout:
+  - '`#########`'
+  - '`#.......#`'
+  - '`#.......#`'
+  - '`##R<#>#B#`'
+Icons:
   '#':
     display:
       material: GRAY_STAINED_GLASS_PANE

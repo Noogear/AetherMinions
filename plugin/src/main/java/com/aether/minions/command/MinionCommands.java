@@ -86,7 +86,7 @@ public final class MinionCommands {
                                 .thenComparing(com.aether.minions.api.model.MinionSnapshot::displayName)
                                 .thenComparing(com.aether.minions.api.model.MinionSnapshot::id));
                             if (index < 1 || index > owned.size()) {
-                                runtime.config().messages().send(p, "minion-not-found");
+                                runtime.config().messages().send(p, "minion.not-found");
                                 return 0;
                             }
                             menuEngine.openStorageDirect(p, owned.get(index - 1).id());
@@ -246,7 +246,7 @@ public final class MinionCommands {
     ) {
         JobSpec job = runtime.config().job(jobId);
         if (job == null) {
-            runtime.config().messages().send(sender, "minion-not-found");
+            runtime.config().messages().send(sender, "minion.not-found");
             return 0;
         }
         int clampedLevel = Math.max(1, Math.min(job.maxLevel(), level));
@@ -289,7 +289,7 @@ public final class MinionCommands {
         if (sender instanceof Player player) {
             return player;
         }
-        runtime.config().messages().send(sender, "player-only");
+        runtime.config().messages().send(sender, "common.player-only");
         return null;
     }
 

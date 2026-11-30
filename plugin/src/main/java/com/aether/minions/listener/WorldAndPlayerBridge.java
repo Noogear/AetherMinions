@@ -190,7 +190,7 @@ public final class WorldAndPlayerBridge implements Listener {
                 ));
             }
             runtime.cancelChestLink(player.getUniqueId());
-            runtime.config().messages().send(player, "chest-linking-cancelled");
+            runtime.config().messages().send(player, "chest.linking-cancelled");
             return;
         }
         event.setCancelled(true);
@@ -207,17 +207,17 @@ public final class WorldAndPlayerBridge implements Listener {
     ) {
         if (action == Action.RIGHT_CLICK_AIR || action == Action.LEFT_CLICK_AIR || player.isSneaking() || clickedBlock == null) {
             runtime.cancelChestLink(player.getUniqueId());
-            runtime.config().messages().send(player, "chest-linking-cancelled");
+            runtime.config().messages().send(player, "chest.linking-cancelled");
             return;
         }
         MinionActor actor = runtime.actor(minionId);
         if (actor == null) {
             runtime.cancelChestLink(player.getUniqueId());
-            runtime.config().messages().send(player, "minion-not-found");
+            runtime.config().messages().send(player, "minion.not-found");
             return;
         }
         if (!com.aether.minions.job.RegionJobSupport.isSupportedChestBlock(clickedBlock)) {
-            runtime.config().messages().send(player, "chest-invalid-block");
+            runtime.config().messages().send(player, "chest.invalid-block");
             runtime.config().sounds().play(player, "error");
             return;
         }
@@ -226,7 +226,7 @@ public final class WorldAndPlayerBridge implements Listener {
         BlockPos chestPos = BlockPos.of(clickedBlock.getLocation());
         int maxDist = runtime.config().main().gameplay().maxChestLinkDistance();
         if (!snap.position().isSameWorld(chestPos) || snap.position().distance(chestPos) > maxDist) {
-            runtime.config().messages().send(player, "chest-too-far", MessageService.unparsed("max", String.valueOf(maxDist)));
+            runtime.config().messages().send(player, "chest.too-far", MessageService.unparsed("max", String.valueOf(maxDist)));
             runtime.config().sounds().play(player, "error");
             return;
         }
@@ -265,14 +265,14 @@ public final class WorldAndPlayerBridge implements Listener {
             return;
         }
         if (!runtime.config().main().worldFilter().isWorldAllowed(targetBlock.getWorld().getName())) {
-            runtime.config().messages().send(player, "world-blocked");
+            runtime.config().messages().send(player, "minion.world-blocked");
             runtime.config().sounds().play(player, "error");
             return;
         }
 
         BlockPos targetPos = BlockPos.of(targetBlock.getLocation());
         if (runtime.actorIdAt(targetPos) != null) {
-            runtime.config().messages().send(player, "nearby-minion-exists");
+            runtime.config().messages().send(player, "minion.nearby-exists");
             runtime.config().sounds().play(player, "error");
             return;
         }
@@ -286,7 +286,7 @@ public final class WorldAndPlayerBridge implements Listener {
         int currentCount = runtime.countOwnerMinions(player.getUniqueId(), perJob ? job.id() : null);
         int maxAllowed = runtime.limits().maxPlaceable(player);
         if (currentCount >= maxAllowed) {
-            runtime.config().messages().send(player, "limit-reached", MessageService.unparsed("max", String.valueOf(maxAllowed)));
+            runtime.config().messages().send(player, "minion.limit-reached", MessageService.unparsed("max", String.valueOf(maxAllowed)));
             runtime.config().sounds().play(player, "error");
             return;
         }
@@ -294,7 +294,7 @@ public final class WorldAndPlayerBridge implements Listener {
         if (maxChunk != Integer.MAX_VALUE) {
             int chunkCount = runtime.countChunkMinions(new com.aether.runtime.spatial.ChunkKey(targetPos.world(), targetPos.chunkX(), targetPos.chunkZ()));
             if (chunkCount >= maxChunk) {
-                runtime.config().messages().send(player, "limit-chunk-reached", MessageService.unparsed("max", String.valueOf(maxChunk)));
+                runtime.config().messages().send(player, "minion.limit-chunk-reached", MessageService.unparsed("max", String.valueOf(maxChunk)));
                 runtime.config().sounds().play(player, "error");
                 return;
             }
@@ -305,7 +305,7 @@ public final class WorldAndPlayerBridge implements Listener {
             if (regionId != null) {
                 int regionCount = runtime.countRegionMinions(regionId, targetPos.world());
                 if (regionCount >= maxRegion) {
-                    runtime.config().messages().send(player, "limit-region-reached", MessageService.unparsed("max", String.valueOf(maxRegion)));
+                    runtime.config().messages().send(player, "minion.limit-region-reached", MessageService.unparsed("max", String.valueOf(maxRegion)));
                     runtime.config().sounds().play(player, "error");
                     return;
                 }
@@ -313,7 +313,7 @@ public final class WorldAndPlayerBridge implements Listener {
         }
 
         if (!runtime.protection().canPlace(player, targetBlock, targetBlock.getLocation())) {
-            runtime.config().messages().send(player, "protection-denied");
+            runtime.config().messages().send(player, "minion.protection-denied");
             runtime.config().sounds().play(player, "error");
             return;
         }

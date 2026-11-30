@@ -93,10 +93,12 @@ val slimShadowJar = tasks.register<com.github.jengelman.gradle.plugins.shadow.ta
     dependencies {
         include(project(":api"))
         include(dependency("com.aether:.*"))
+        include(dependency("net.momirealms:sparrow-ui:.*"))
         exclude(dependency("org.yaml:snakeyaml"))
     }
     listOf("protection", "config", "common", "runtime", "database", "packet", "hook", "command", "gui").forEach { pkg ->
-        relocate("com.aether.$pkg", "com.aether.minions.libs.aether.$pkg")
+        relocate("net.momirealms.sparrow.ui", "com.aether.minions.libs.sparrow.ui")
+    relocate("com.aether.$pkg", "com.aether.minions.libs.aether.$pkg")
     }
 }
 

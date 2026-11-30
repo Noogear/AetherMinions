@@ -93,7 +93,7 @@ class PluginConfigTest {
         // Check normalized {key} and <key> rendering
         String rendered = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
             .serialize(config.messages().message(
-                "minion-upgraded",
+                "upgrade.upgraded",
                 MessageService.unparsed("level", "3")
             ));
         assertTrue(rendered.contains("Lv.3"), () -> "Rendered message unexpected: " + rendered);
@@ -106,14 +106,9 @@ class PluginConfigTest {
         assertFalse(diag.hasErrors());
         assertFalse(diag.hasWarnings());
 
-        var legacyGameplay = new MainConfig.GameplaySettings(
-            true, true, false, false, false, 3, 100.0, 48, 32, true, true, "#,##0.00", true, true
-        );
-        assertNotNull(legacyGameplay.advanced());
-        assertNotNull(legacyGameplay.clickActions());
-        assertNotNull(legacyGameplay.visuals());
-
-        var legacyHolo = new MainConfig.HologramSettings(true, 40, 2.15, 220, "#40000000", List.of("line"));
-        assertTrue(legacyHolo.style().fullBright());
+        assertNotNull(MainConfig.GameplaySettings.DEFAULT.advanced());
+        assertNotNull(MainConfig.GameplaySettings.DEFAULT.clickActions());
+        assertNotNull(MainConfig.GameplaySettings.DEFAULT.visuals());
+        assertTrue(MainConfig.HologramSettings.DEFAULT.style().fullBright());
     }
 }

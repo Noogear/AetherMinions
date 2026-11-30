@@ -1,12 +1,20 @@
-# AetherMinions 菜单配置 (feed_food) - AetherLib 声明式 YAML 格式
-title: '<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>投喂工偶'
-options:
-  min-click-delay: 100
-layout:
-- '#########'
-- '#.......#'
-- '###C#B###'
-icons:
+# AetherMinions 菜单配置 (feed_food) - Aether 声明式 YAML 格式
+Title: '<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>投喂工偶'
+Title-Update: 0
+Options:
+  Min-Click-Delay: 100
+
+Events:
+  Open:
+    - 'sound: minecraft:block.chest.open'
+  Close:
+    - 'sound: minecraft:block.chest.close'
+
+Layout:
+  - '`#########`'
+  - '`#.......#`'
+  - '`###C#B###`'
+Icons:
   '#':
     display:
       material: GRAY_STAINED_GLASS_PANE

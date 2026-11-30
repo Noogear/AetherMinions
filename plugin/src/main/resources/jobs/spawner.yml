@@ -10,7 +10,7 @@ feed-money-price: 75.0
 
 place-item:
   material: "SPAWNER"
-  name: "<#47D4FF>{job_name} <gray>[<gold>Lv.{level}<gray>]"
+  name: "<gradient:#38bdf8:#34d399>{job_name} <gray>[<gold>Lv.{level}<gray>]"
   lore:
     - "<gray>在安全范围内定期生成怪物，可配合猎手工偶组成刷怪塔"
     - "<gray>内置周边生物密度上限防止实体卡服"

@@ -184,37 +184,18 @@ public record MessagesConfig(
 
     public Map<String, String> messages() {
         Map<String, String> out = new LinkedHashMap<>();
-        common.forEach((k, v) -> { out.put("common." + k, v); out.put(k, v); });
-        minion.forEach((k, v) -> {
-            out.put("minion." + k, v);
-            switch (k) {
-                case "not-found", "placed", "picked-up", "rotated" -> out.put("minion-" + k, v);
-                case "nearby-exists" -> out.put("nearby-minion-exists", v);
-                default -> out.put(k, v);
-            }
-        });
-        upgrade.forEach((k, v) -> {
-            out.put("upgrade." + k, v);
-            if ("upgraded".equals(k)) out.put("minion-upgraded", v);
-            else out.put("upgrade-" + k, v);
-        });
-        feed.forEach((k, v) -> { out.put("feed." + k, v); out.put("fed-" + k, v); });
-        chest.forEach((k, v) -> { out.put("chest." + k, v); out.put("chest-" + k, v); });
-        storage.forEach((k, v) -> {
-            out.put("storage." + k, v);
-            if (k.startsWith("seller-")) out.put(k, v);
-            else out.put("storage-" + k, v);
-        });
-        setting.forEach((k, v) -> {
-            out.put("setting." + k, v);
-            if ("working".equals(k) || "paused".equals(k)) out.put("state-" + k, v);
-            else out.put(k, v);
-        });
-        trust.forEach((k, v) -> { out.put("trust." + k, v); out.put("trust-" + k, v); });
-        teleport.forEach((k, v) -> { out.put("teleport." + k, v); out.put("teleport-" + k, v); });
-        shop.forEach((k, v) -> { out.put("shop." + k, v); out.put("shop-" + k, v); });
-        tool.forEach((k, v) -> { out.put("tool." + k, v); out.put("tool-" + k, v); });
-        admin.forEach((k, v) -> { out.put("admin." + k, v); out.put("admin-" + k, v); });
+        common.forEach((k, v) -> out.put("common." + k, v));
+        minion.forEach((k, v) -> out.put("minion." + k, v));
+        upgrade.forEach((k, v) -> out.put("upgrade." + k, v));
+        feed.forEach((k, v) -> out.put("feed." + k, v));
+        chest.forEach((k, v) -> out.put("chest." + k, v));
+        storage.forEach((k, v) -> out.put("storage." + k, v));
+        setting.forEach((k, v) -> out.put("setting." + k, v));
+        trust.forEach((k, v) -> out.put("trust." + k, v));
+        teleport.forEach((k, v) -> out.put("teleport." + k, v));
+        shop.forEach((k, v) -> out.put("shop." + k, v));
+        tool.forEach((k, v) -> out.put("tool." + k, v));
+        admin.forEach((k, v) -> out.put("admin." + k, v));
         return Map.copyOf(out);
     }
 

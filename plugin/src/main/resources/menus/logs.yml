@@ -1,14 +1,22 @@
-# AetherMinions 菜单配置 (logs) - AetherLib 声明式 YAML 格式
-title: '<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>操作审计日志'
-options:
-  min-click-delay: 100
-layout:
-- '#########'
-- '#.......#'
-- '#.......#'
-- '#.......#'
-- '###<#>#B#'
-icons:
+# AetherMinions 菜单配置 (logs) - Aether 声明式 YAML 格式
+Title: '<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>操作审计日志'
+Title-Update: 0
+Options:
+  Min-Click-Delay: 100
+
+Events:
+  Open:
+    - 'sound: minecraft:block.chest.open'
+  Close:
+    - 'sound: minecraft:block.chest.close'
+
+Layout:
+  - '`#########`'
+  - '`#.......#`'
+  - '`#.......#`'
+  - '`#.......#`'
+  - '`###<#>#B#`'
+Icons:
   '#':
     display:
       material: GRAY_STAINED_GLASS_PANE
@@ -17,7 +25,7 @@ icons:
   .:
     display:
       material: PAPER
-      name: <#47D4FF>[{type}] <white>{actor}
+      name: <gradient:#38bdf8:#34d399>[{type}] <white>{actor}
       lore:
       - '<gray>变更详情: <yellow>{detail}'
       - '<gray>记录时间: <dark_gray>{time}'

@@ -26,7 +26,7 @@ import com.aether.minions.hook.AetherChestsBridge;
 import com.aether.minions.hook.AetherChestsProtectionProvider;
 import com.aether.minions.hook.CraftEngineProtectionProvider;
 import com.aether.minions.hook.LimitService;
-import com.aether.minions.hook.LuckPermsBridge;
+import com.aether.hook.permission.LuckPermsBridge;
 import com.aether.protection.ProtectionService;
 import com.aether.hook.economy.VaultEconomyBridge;
 import com.aether.minions.hook.WorthService;
@@ -480,7 +480,7 @@ public final class MinionRuntime implements JobServices {
         BlockPos pos = snap.position();
         Location loc = pos.toCenterLocation();
         if (loc == null || loc.getWorld() == null) {
-            config.messages().send(player, "teleport-world-missing", MessageService.unparsed("world", pos.world()));
+            config.messages().send(player, "teleport.world-missing", MessageService.unparsed("world", pos.world()));
             return;
         }
         double cost = config.main().gameplay().teleportPrice();

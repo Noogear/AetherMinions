@@ -1,14 +1,22 @@
-# AetherMinions 菜单配置 (minion) - AetherLib 声明式 YAML 格式
-title: '<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>{name}'
-options:
-  min-click-delay: 100
-layout:
-- '##W#I#O##'
-- '#S#+#R#E#'
-- '#F#M#C#T#'
-- '#G#U#K#P#'
-- '##X#B#Q##'
-icons:
+# AetherMinions 菜单配置 (minion) - Aether 声明式 YAML 格式
+Title: '<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>{name}'
+Title-Update: 0
+Options:
+  Min-Click-Delay: 100
+
+Events:
+  Open:
+    - 'sound: minecraft:block.chest.open'
+  Close:
+    - 'sound: minecraft:block.chest.close'
+
+Layout:
+  - '`##W#I#O##`'
+  - '`#S#+#R#E#`'
+  - '`#F#M#C#T#`'
+  - '`#G#U#K#P#`'
+  - '`##X#B#Q##`'
+Icons:
   '#':
     display:
       material: GRAY_STAINED_GLASS_PANE
@@ -19,7 +27,7 @@ icons:
     display:
       material: PLAYER_HEAD
       skin: mirror
-      name: <#47D4FF>{name} <gray>[<gold>Lv.{level}/{max_level}<gray>]
+      name: <gradient:#38bdf8:#34d399>{name} <gray>[<gold>Lv.{level}/{max_level}<gray>]
       lore:
       - '<gray>主人: <white>{owner} <gray>| 工种: <aqua>{job_name}'
       - '<gray>运行状态: {status}'

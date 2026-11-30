@@ -88,21 +88,21 @@ public final class SparrowMenuEngine {
     ) {
         MinionActor actor = runtime.actor(minionId);
         if (actor == null) {
-            runtime.config().messages().send(player, "minion-not-found");
+            runtime.config().messages().send(player, "minion.not-found");
             return;
         }
         MinionSnapshot snap = actor.snapshot();
         boolean adminBypass = player.hasPermission("aetherminions.admin.interact")
             || player.hasPermission("aetherminions.admin");
         if (!canAccessMinion(player, snap)) {
-            runtime.config().messages().send(player, "protection-denied");
+            runtime.config().messages().send(player, "minion.protection-denied");
             runtime.config().sounds().play(player, "error");
             return;
         }
         if (!adminBypass) {
             Location loc = snap.position().toCenterLocation();
             if (loc != null && !runtime.protection().canInteractAt(player, loc)) {
-                runtime.config().messages().send(player, "protection-denied");
+                runtime.config().messages().send(player, "minion.protection-denied");
                 runtime.config().sounds().play(player, "error");
                 return;
             }
@@ -121,7 +121,7 @@ public final class SparrowMenuEngine {
                 actor.rotateClockwise(player.getUniqueId(), player.getName());
                 MinionSnapshot after = actor.snapshot();
                 player.getScheduler().run(runtime.plugin(), t -> {
-                    runtime.config().messages().send(player, "minion-rotated", MessageService.unparsed("facing", after.facing().name()));
+                    runtime.config().messages().send(player, "minion.rotated", MessageService.unparsed("facing", after.facing().name()));
                     runtime.config().sounds().play(player, "minion-rotated");
                 }, null);
             });
@@ -129,7 +129,7 @@ public final class SparrowMenuEngine {
                 actor.toggleWorking(player.getUniqueId(), player.getName());
                 boolean working = actor.snapshot().settings().working();
                 player.getScheduler().run(runtime.plugin(), t -> {
-                    runtime.config().messages().send(player, working ? "state-working" : "state-paused");
+                    runtime.config().messages().send(player, working ? "setting.working" : "setting.paused");
                     runtime.config().sounds().play(player, "ui-click");
                 }, null);
             });
@@ -139,19 +139,19 @@ public final class SparrowMenuEngine {
                 player.getScheduler().run(runtime.plugin(), t -> {
                     if (drainedExp > 0) {
                         player.giveExp(drainedExp);
-                        runtime.config().messages().send(player, "exp-collected", MessageService.unparsed("exp", String.valueOf(drainedExp)));
+                        runtime.config().messages().send(player, "minion.exp-collected", MessageService.unparsed("exp", String.valueOf(drainedExp)));
                     }
                     if (!items.isEmpty()) {
                         List<ItemStack> leftover = MenuSupport.giveOrKeepRemainder(player, items);
                         if (!leftover.isEmpty()) {
                             actor.shard().execute(() -> actor.refundUnplacedItems(leftover));
-                            runtime.config().messages().send(player, "storage-player-full");
+                            runtime.config().messages().send(player, "storage.player-full");
                         } else {
-                            runtime.config().messages().send(player, "storage-took-all");
+                            runtime.config().messages().send(player, "storage.took-all");
                         }
                         runtime.config().sounds().play(player, "storage-took");
                     } else if (drainedExp <= 0) {
-                        runtime.config().messages().send(player, "storage-empty");
+                        runtime.config().messages().send(player, "storage.empty");
                     } else {
                         runtime.config().sounds().play(player, "exp-collected");
                     }
@@ -160,7 +160,7 @@ public final class SparrowMenuEngine {
             case QUICK_SELL -> {
                 JobSpec job = runtime.config().job(snap.jobId());
                 if (job == null || !job.levelConfig(snap.level()).sellAbility()) {
-                    runtime.config().messages().send(player, "upgrade-requires-higher");
+                    runtime.config().messages().send(player, "upgrade.requires-higher");
                     runtime.config().sounds().play(player, "error");
                     return;
                 }
@@ -177,7 +177,7 @@ public final class SparrowMenuEngine {
                             );
                             runtime.config().sounds().play(player, "storage-sold");
                         } else {
-                            runtime.config().messages().send(player, "storage-no-sellable");
+                            runtime.config().messages().send(player, "storage.no-sellable");
                         }
                     }, null);
                 });
@@ -189,11 +189,11 @@ public final class SparrowMenuEngine {
     public void openStorageDirect(Player player, UUID minionId) {
         MinionActor actor = runtime.actor(minionId);
         if (actor == null) {
-            runtime.config().messages().send(player, "minion-not-found");
+            runtime.config().messages().send(player, "minion.not-found");
             return;
         }
         if (!canAccessMinion(player, actor.snapshot())) {
-            runtime.config().messages().send(player, "protection-denied");
+            runtime.config().messages().send(player, "minion.protection-denied");
             runtime.config().sounds().play(player, "error");
             return;
         }
@@ -278,7 +278,7 @@ public final class SparrowMenuEngine {
                         }
                         case "admin_minions" -> {
                             if (!viewer.hasPermission("aetherminions.admin")) {
-                                runtime.config().messages().send(viewer, "no-permission");
+                                runtime.config().messages().send(viewer, "common.no-permission");
                                 runtime.config().sounds().play(viewer, "error");
                                 return;
                             }
@@ -414,12 +414,12 @@ public final class SparrowMenuEngine {
                 ))
             .addClickHandler(click -> {
                 if (!job.showOnShop()) {
-                    runtime.config().messages().send(player, "shop-disabled");
+                    runtime.config().messages().send(player, "shop.disabled");
                     return;
                 }
                 double price = job.shopPrice();
                 if (price > 0.0 && (!runtime.economy().isAvailable() || !runtime.economy().withdraw(player, price))) {
-                    runtime.config().messages().send(player, "shop-no-money", MessageService.unparsed("price", MenuSupport.formatMoney(runtime, price)));
+                    runtime.config().messages().send(player, "shop.no-money", MessageService.unparsed("price", MenuSupport.formatMoney(runtime, price)));
                     runtime.config().sounds().play(player, "error");
                     return;
                 }
@@ -449,12 +449,12 @@ public final class SparrowMenuEngine {
     private void openMinionMenu(Player player, UUID minionId, @Nullable Window parent) {
         MinionActor actor = runtime.actor(minionId);
         if (actor == null) {
-            runtime.config().messages().send(player, "minion-not-found");
+            runtime.config().messages().send(player, "minion.not-found");
             return;
         }
         MinionSnapshot initial = actor.snapshot();
         if (!canAccessMinion(player, initial)) {
-            runtime.config().messages().send(player, "protection-denied");
+            runtime.config().messages().send(player, "minion.protection-denied");
             runtime.config().sounds().play(player, "error");
             return;
         }
@@ -554,25 +554,25 @@ public final class SparrowMenuEngine {
                 JobSpec job = runtime.config().job(snap.jobId());
                 if (job == null) return;
                 if (snap.hunger() >= snap.maxHunger()) {
-                    runtime.config().messages().send(player, "fed-not-hungry");
+                    runtime.config().messages().send(player, "feed.not-hungry");
                     runtime.config().sounds().play(player, "error");
                     return;
                 }
                 double price = job.feedMoneyPrice();
                 if (price > 0.0 && (!runtime.economy().isAvailable() || !runtime.economy().withdraw(player, price))) {
-                    runtime.config().messages().send(player, "fed-no-money", MessageService.unparsed("price", MenuSupport.formatMoney(runtime, price)));
+                    runtime.config().messages().send(player, "feed.no-money", MessageService.unparsed("price", MenuSupport.formatMoney(runtime, price)));
                     runtime.config().sounds().play(player, "error");
                     return;
                 }
                 actor.shard().execute(() -> actor.updateHunger(snap.maxHunger(), true, player.getUniqueId()));
-                runtime.config().messages().send(player, "fed-money", MessageService.unparsed("price", MenuSupport.formatMoney(runtime, price)));
+                runtime.config().messages().send(player, "feed.money", MessageService.unparsed("price", MenuSupport.formatMoney(runtime, price)));
                 runtime.config().sounds().play(player, "minion-fed");
             }
             case "upgrade" -> actor.shard().execute(() -> {
                 MinionActor.UpgradeResult res = actor.upgrade(player);
                 player.getScheduler().run(runtime.plugin(), t -> {
                     if (res.success()) {
-                        runtime.config().messages().send(player, "minion-upgraded", MessageService.unparsed("level", String.valueOf(res.newLevel())));
+                        runtime.config().messages().send(player, "upgrade.upgraded", MessageService.unparsed("level", String.valueOf(res.newLevel())));
                         runtime.config().sounds().play(player, "minion-upgraded");
                     } else {
                         runtime.config().messages().send(player, res.messageKey(), MessageService.unparsed("price", MenuSupport.formatMoney(runtime, res.paid())));
@@ -584,7 +584,7 @@ public final class SparrowMenuEngine {
                 actor.rotateClockwise(player.getUniqueId(), player.getName());
                 MinionSnapshot after = actor.snapshot();
                 player.getScheduler().run(runtime.plugin(), t -> {
-                    runtime.config().messages().send(player, "minion-rotated", MessageService.unparsed("facing", after.facing().name()));
+                    runtime.config().messages().send(player, "minion.rotated", MessageService.unparsed("facing", after.facing().name()));
                     runtime.config().sounds().play(player, "minion-rotated");
                 }, null);
             });
@@ -592,11 +592,11 @@ public final class SparrowMenuEngine {
                 int drained = actor.drainCollectedExp();
                 player.getScheduler().run(runtime.plugin(), t -> {
                     if (drained <= 0) {
-                        runtime.config().messages().send(player, "exp-empty");
+                        runtime.config().messages().send(player, "minion.exp-empty");
                         runtime.config().sounds().play(player, "error");
                     } else {
                         player.giveExp(drained);
-                        runtime.config().messages().send(player, "exp-collected", MessageService.unparsed("exp", String.valueOf(drained)));
+                        runtime.config().messages().send(player, "minion.exp-collected", MessageService.unparsed("exp", String.valueOf(drained)));
                         runtime.config().sounds().play(player, "exp-collected");
                     }
                 }, null);
@@ -604,18 +604,18 @@ public final class SparrowMenuEngine {
             case "link_chest" -> {
                 if (click.clickType().isShiftClick()) {
                     if (snap.linkedChest() == null) {
-                        runtime.config().messages().send(player, "chest-not-linked");
+                        runtime.config().messages().send(player, "chest.not-linked");
                         runtime.config().sounds().play(player, "error");
                         return;
                     }
                     actor.shard().execute(() -> actor.linkChest(player.getUniqueId(), player.getName(), null));
-                    runtime.config().messages().send(player, "chest-unlinked");
+                    runtime.config().messages().send(player, "chest.unlinked");
                     runtime.config().sounds().play(player, "chest-unlinked");
                     return;
                 }
                 runtime.startChestLink(player.getUniqueId(), actor.id());
                 click.window().close();
-                runtime.config().messages().send(player, "chest-linking-prompt");
+                runtime.config().messages().send(player, "chest.linking-prompt");
                 runtime.config().sounds().play(player, "ui-click");
             }
             case "manage_tool" -> handleManageToolClick(player, actor, click);
@@ -652,7 +652,7 @@ public final class SparrowMenuEngine {
     public void openUpgradesMenu(Player player, UUID minionId, @Nullable Window parent) {
         MinionActor actor = runtime.actor(minionId);
         if (actor == null) {
-            runtime.config().messages().send(player, "minion-not-found");
+            runtime.config().messages().send(player, "minion.not-found");
             return;
         }
         MinionSnapshot initial = actor.snapshot();
@@ -708,7 +708,7 @@ public final class SparrowMenuEngine {
         MinionSnapshot snap = actor.snapshot();
         int unlocked = com.aether.minions.job.UpgradeModuleService.unlockedSlotCount(snap.level());
         if (slotIndex >= unlocked) {
-            runtime.config().messages().send(player, "upgrade-slot-locked");
+            runtime.config().messages().send(player, "upgrade.slot-locked");
             runtime.config().sounds().play(player, "error");
             return;
         }
@@ -726,7 +726,7 @@ public final class SparrowMenuEngine {
                             MenuSupport.giveOrDropAtPlayer(player, List.of(back));
                         }
                     }
-                    runtime.config().messages().send(player, "upgrade-unequipped",
+                    runtime.config().messages().send(player, "upgrade.unequipped",
                         MessageService.unparsed("slot", String.valueOf(slotIndex + 1)));
                     runtime.config().sounds().play(player, "ui-click");
                 }, null);
@@ -736,7 +736,7 @@ public final class SparrowMenuEngine {
         ItemStack inHand = player.getInventory().getItemInMainHand();
         var spec = com.aether.minions.job.UpgradeModuleService.resolveFromItem(inHand);
         if (spec == null) {
-            runtime.config().messages().send(player, "upgrade-invalid");
+            runtime.config().messages().send(player, "upgrade.invalid");
             runtime.config().sounds().play(player, "error");
             return;
         }
@@ -761,7 +761,7 @@ public final class SparrowMenuEngine {
                         MenuSupport.giveOrDropAtPlayer(player, List.of(back));
                     }
                 }
-                runtime.config().messages().send(player, "upgrade-equipped",
+                runtime.config().messages().send(player, "upgrade.equipped",
                     MessageService.unparsed("module", spec.displayName()),
                     MessageService.unparsed("slot", String.valueOf(slotIndex + 1)));
                 runtime.config().sounds().play(player, "minion-upgraded");
@@ -777,7 +777,7 @@ public final class SparrowMenuEngine {
         MinionSnapshot snap = actor.snapshot();
         if (!runtime.config().main().gameplay().tools().enabled()
             || !com.aether.minions.job.ToolSupport.supportsTool(actor.strategy().id())) {
-            runtime.config().messages().send(player, "tool-unsupported");
+            runtime.config().messages().send(player, "tool.unsupported");
             runtime.config().sounds().play(player, "error");
             return;
         }
@@ -788,7 +788,7 @@ public final class SparrowMenuEngine {
                 player.getScheduler().run(runtime.plugin(), t -> {
                     if (prev != null && !prev.getType().isAir()) {
                         MenuSupport.giveOrDropAtPlayer(player, List.of(prev));
-                        runtime.config().messages().send(player, "tool-unequipped");
+                        runtime.config().messages().send(player, "tool.unequipped");
                         runtime.config().sounds().play(player, "ui-click");
                     } else {
                         runtime.config().sounds().play(player, "error");
@@ -799,7 +799,7 @@ public final class SparrowMenuEngine {
         }
         ItemStack inHand = player.getInventory().getItemInMainHand();
         if (!com.aether.minions.job.ToolSupport.isValidToolForJob(actor.strategy().id(), inHand)) {
-            runtime.config().messages().send(player, "tool-invalid");
+            runtime.config().messages().send(player, "tool.invalid");
             runtime.config().sounds().play(player, "error");
             return;
         }
@@ -818,7 +818,7 @@ public final class SparrowMenuEngine {
                 if (prev != null && !prev.getType().isAir()) {
                     MenuSupport.giveOrDropAtPlayer(player, List.of(prev));
                 }
-                runtime.config().messages().send(player, "tool-equipped",
+                runtime.config().messages().send(player, "tool.equipped",
                     MessageService.unparsed("tool", toEquip.getType().name()));
                 runtime.config().sounds().play(player, "minion-upgraded");
             }, null);
@@ -831,7 +831,7 @@ public final class SparrowMenuEngine {
             || player.hasPermission("aetherminions.admin.interact")
             || player.hasPermission("aetherminions.admin");
         if (!ownerOrAdmin) {
-            runtime.config().messages().send(player, "protection-denied");
+            runtime.config().messages().send(player, "minion.protection-denied");
             runtime.config().sounds().play(player, "error");
             return;
         }
@@ -871,7 +871,7 @@ public final class SparrowMenuEngine {
             returned.addAll(refundedUpgrades);
             player.getScheduler().run(runtime.plugin(), t -> {
                 MenuSupport.giveOrDropAtPlayer(player, returned);
-                runtime.config().messages().send(player, "minion-picked-up");
+                runtime.config().messages().send(player, "minion.picked-up");
                 runtime.config().sounds().play(player, "minion-picked-up");
             }, null);
             if (!storedItems.isEmpty()) {
@@ -930,7 +930,7 @@ public final class SparrowMenuEngine {
                                     );
                                     runtime.config().sounds().play(player, "storage-sold");
                                 } else {
-                                    runtime.config().messages().send(player, "storage-no-sellable");
+                                    runtime.config().messages().send(player, "storage.no-sellable");
                                     runtime.config().sounds().play(player, "error");
                                 }
                             }, null);
@@ -949,7 +949,7 @@ public final class SparrowMenuEngine {
                 actor.shard().execute(() -> {
                     List<ItemStack> withdrawn = actor.takeStorageEntry(entry.entryId(), wanted);
                     if (withdrawn.isEmpty()) {
-                        player.getScheduler().run(runtime.plugin(), t -> runtime.config().messages().send(player, "storage-empty"), null);
+                        player.getScheduler().run(runtime.plugin(), t -> runtime.config().messages().send(player, "storage.empty"), null);
                         return;
                     }
                     player.getScheduler().run(runtime.plugin(), t -> {
@@ -958,10 +958,10 @@ public final class SparrowMenuEngine {
                         int took = withdrawn.stream().mapToInt(ItemStack::getAmount).sum() - leftoverCount;
                         if (!leftover.isEmpty()) {
                             actor.shard().execute(() -> actor.refundUnplacedItems(leftover));
-                            runtime.config().messages().send(player, "storage-player-full");
+                            runtime.config().messages().send(player, "storage.player-full");
                         }
                         if (took > 0) {
-                            runtime.config().messages().send(player, "storage-took", MessageService.unparsed("amount", String.valueOf(took)));
+                            runtime.config().messages().send(player, "storage.took", MessageService.unparsed("amount", String.valueOf(took)));
                             runtime.config().sounds().play(player, "storage-took");
                         }
                     }, null);
@@ -976,7 +976,7 @@ public final class SparrowMenuEngine {
                     MinionSnapshot cur = actor.snapshot();
                     JobSpec job = runtime.config().job(cur.jobId());
                     if (job == null || !job.levelConfig(cur.level()).smeltAbility()) {
-                        runtime.config().messages().send(player, "upgrade-requires-higher");
+                        runtime.config().messages().send(player, "upgrade.requires-higher");
                         runtime.config().sounds().play(player, "error");
                         return;
                     }
@@ -984,10 +984,10 @@ public final class SparrowMenuEngine {
                         int count = actor.smeltStorage();
                         player.getScheduler().run(runtime.plugin(), t -> {
                             if (count > 0) {
-                                runtime.config().messages().send(player, "storage-smelted", MessageService.unparsed("count", String.valueOf(count)));
+                                runtime.config().messages().send(player, "storage.smelted", MessageService.unparsed("count", String.valueOf(count)));
                                 runtime.config().sounds().play(player, "storage-smelted");
                             } else {
-                                runtime.config().messages().send(player, "storage-no-smeltable");
+                                runtime.config().messages().send(player, "storage.no-smeltable");
                             }
                         }, null);
                     });
@@ -996,7 +996,7 @@ public final class SparrowMenuEngine {
                     MinionSnapshot cur = actor.snapshot();
                     JobSpec job = runtime.config().job(cur.jobId());
                     if (job == null || !job.levelConfig(cur.level()).sellAbility()) {
-                        runtime.config().messages().send(player, "upgrade-requires-higher");
+                        runtime.config().messages().send(player, "upgrade.requires-higher");
                         runtime.config().sounds().play(player, "error");
                         return;
                     }
@@ -1013,7 +1013,7 @@ public final class SparrowMenuEngine {
                                 );
                                 runtime.config().sounds().play(player, "storage-sold");
                             } else {
-                                runtime.config().messages().send(player, "storage-no-sellable");
+                                runtime.config().messages().send(player, "storage.no-sellable");
                             }
                         }, null);
                     });
@@ -1022,26 +1022,26 @@ public final class SparrowMenuEngine {
                     int dropped = actor.dropAllStorage(player.getUniqueId(), player.getName());
                     player.getScheduler().run(runtime.plugin(), t -> {
                         if (dropped > 0) {
-                            runtime.config().messages().send(player, "storage-dropped");
+                            runtime.config().messages().send(player, "storage.dropped");
                             runtime.config().sounds().play(player, "minion-picked-up");
                         } else {
-                            runtime.config().messages().send(player, "storage-empty");
+                            runtime.config().messages().send(player, "storage.empty");
                         }
                     }, null);
                 });
                 case "take_all" -> click -> actor.shard().execute(() -> {
                     List<ItemStack> all = actor.takeAllStorage();
                     if (all.isEmpty()) {
-                        player.getScheduler().run(runtime.plugin(), t -> runtime.config().messages().send(player, "storage-empty"), null);
+                        player.getScheduler().run(runtime.plugin(), t -> runtime.config().messages().send(player, "storage.empty"), null);
                         return;
                     }
                     player.getScheduler().run(runtime.plugin(), t -> {
                         List<ItemStack> leftover = MenuSupport.giveOrKeepRemainder(player, all);
                         if (!leftover.isEmpty()) {
                             actor.shard().execute(() -> actor.refundUnplacedItems(leftover));
-                            runtime.config().messages().send(player, "storage-player-full");
+                            runtime.config().messages().send(player, "storage.player-full");
                         } else {
-                            runtime.config().messages().send(player, "storage-took-all");
+                            runtime.config().messages().send(player, "storage.took-all");
                         }
                         runtime.config().sounds().play(player, "storage-took");
                     }, null);
@@ -1105,7 +1105,7 @@ public final class SparrowMenuEngine {
                             actor.toggleWorking(player.getUniqueId(), player.getName());
                             boolean working = actor.snapshot().settings().working();
                             player.getScheduler().run(runtime.plugin(), t -> {
-                                runtime.config().messages().send(player, working ? "state-working" : "state-paused");
+                                runtime.config().messages().send(player, working ? "setting.working" : "setting.paused");
                                 runtime.config().sounds().play(player, "ui-click");
                             }, null);
                         });
@@ -1113,7 +1113,7 @@ public final class SparrowMenuEngine {
                             actor.toggleHologram(player.getUniqueId(), player.getName());
                             boolean enabled = actor.snapshot().settings().hologramEnabled();
                             player.getScheduler().run(runtime.plugin(), t -> {
-                                runtime.config().messages().send(player, enabled ? "hologram-enabled" : "hologram-disabled");
+                                runtime.config().messages().send(player, enabled ? "setting.hologram-enabled" : "setting.hologram-disabled");
                                 runtime.config().sounds().play(player, "ui-click");
                             }, null);
                         });
@@ -1121,7 +1121,7 @@ public final class SparrowMenuEngine {
                             actor.toggleParticle();
                             boolean enabled = actor.snapshot().settings().particleEnabled();
                             player.getScheduler().run(runtime.plugin(), t -> {
-                                runtime.config().messages().send(player, enabled ? "particle-enabled" : "particle-disabled");
+                                runtime.config().messages().send(player, enabled ? "setting.particle-enabled" : "setting.particle-disabled");
                                 runtime.config().sounds().play(player, "ui-click");
                             }, null);
                         });
@@ -1129,7 +1129,7 @@ public final class SparrowMenuEngine {
                             actor.toggleStorage();
                             boolean enabled = actor.snapshot().settings().storageEnabled();
                             player.getScheduler().run(runtime.plugin(), t -> {
-                                runtime.config().messages().send(player, enabled ? "storage-enabled" : "storage-disabled");
+                                runtime.config().messages().send(player, enabled ? "setting.storage-enabled" : "setting.storage-disabled");
                                 runtime.config().sounds().play(player, "ui-click");
                             }, null);
                         });
@@ -1139,7 +1139,7 @@ public final class SparrowMenuEngine {
                                     actor.resetName(player.getUniqueId(), player.getName());
                                     String reset = actor.snapshot().displayName();
                                     player.getScheduler().run(runtime.plugin(), t -> {
-                                        runtime.config().messages().send(player, "renamed", MessageService.unparsed("name", reset));
+                                        runtime.config().messages().send(player, "minion.renamed", MessageService.unparsed("name", reset));
                                         runtime.config().sounds().play(player, "ui-click");
                                     }, null);
                                 });
@@ -1155,11 +1155,11 @@ public final class SparrowMenuEngine {
                                 typed -> {
                                     int maxLen = runtime.config().main().gameplay().maxNameLength();
                                     if (typed.length() > maxLen) {
-                                        runtime.config().messages().send(player, "name-too-long", MessageService.unparsed("max", String.valueOf(maxLen)));
+                                        runtime.config().messages().send(player, "minion.name-too-long", MessageService.unparsed("max", String.valueOf(maxLen)));
                                         return;
                                     }
                                     actor.shard().execute(() -> actor.rename(player.getUniqueId(), player.getName(), typed));
-                                    runtime.config().messages().send(player, "renamed", MessageService.unparsed("name", typed));
+                                    runtime.config().messages().send(player, "minion.renamed", MessageService.unparsed("name", typed));
                                     click.window().backOrClose();
                                 }
                             );
@@ -1211,11 +1211,11 @@ public final class SparrowMenuEngine {
                 ))
                 .addClickHandler(click -> {
                     if (!actor.snapshot().ownerId().equals(player.getUniqueId()) && !player.hasPermission("aetherminions.admin")) {
-                        runtime.config().messages().send(player, "no-permission");
+                        runtime.config().messages().send(player, "common.no-permission");
                         return;
                     }
                     actor.shard().execute(() -> actor.removeTrusted(player.getUniqueId(), player.getName(), uuid, name));
-                    runtime.config().messages().send(player, "trust-removed", MessageService.unparsed("target", name));
+                    runtime.config().messages().send(player, "trust.removed", MessageService.unparsed("target", name));
                     runtime.config().sounds().play(player, "ui-click");
                 })
                 .build());
@@ -1235,16 +1235,16 @@ public final class SparrowMenuEngine {
                         targetName -> {
                             Player target = Bukkit.getPlayerExact(targetName);
                             if (target == null) {
-                                runtime.config().messages().send(player, "player-not-found", MessageService.unparsed("player", targetName));
+                                runtime.config().messages().send(player, "common.player-not-found", MessageService.unparsed("player", targetName));
                                 return;
                             }
                             MinionSnapshot cur = actor.snapshot();
                             if (target.getUniqueId().equals(cur.ownerId()) || cur.trustedPlayers().contains(target.getUniqueId())) {
-                                runtime.config().messages().send(player, "trust-already");
+                                runtime.config().messages().send(player, "trust.already");
                                 return;
                             }
                             actor.shard().execute(() -> actor.addTrusted(player.getUniqueId(), player.getName(), target.getUniqueId(), target.getName()));
-                            runtime.config().messages().send(player, "trust-added", MessageService.unparsed("target", target.getName()));
+                            runtime.config().messages().send(player, "trust.added", MessageService.unparsed("target", target.getName()));
                             click.window().backOrClose();
                         }
                     );
@@ -1290,12 +1290,12 @@ public final class SparrowMenuEngine {
                 ))
                 .addClickHandler(click -> {
                     if (!unlocked) {
-                        runtime.config().messages().send(player, "skin-invalid");
+                        runtime.config().messages().send(player, "setting.skin-invalid");
                         runtime.config().sounds().play(player, "error");
                         return;
                     }
                     actor.shard().execute(() -> actor.applySkin(player.getUniqueId(), player.getName(), skinId));
-                    runtime.config().messages().send(player, "skin-changed", MessageService.unparsed("skin", skin.displayName()));
+                    runtime.config().messages().send(player, "setting.skin-changed", MessageService.unparsed("skin", skin.displayName()));
                     runtime.config().sounds().play(player, "ui-click");
                 })
                 .build());
@@ -1305,7 +1305,7 @@ public final class SparrowMenuEngine {
             if ("reset_skin".equalsIgnoreCase(btn.action())) {
                 return click -> {
                     actor.shard().execute(() -> actor.applySkin(player.getUniqueId(), player.getName(), null));
-                    runtime.config().messages().send(player, "skin-changed", MessageService.unparsed("skin", "默认"));
+                    runtime.config().messages().send(player, "setting.skin-changed", MessageService.unparsed("skin", "默认"));
                     runtime.config().sounds().play(player, "ui-click");
                 };
             }
@@ -1343,7 +1343,7 @@ public final class SparrowMenuEngine {
             ))
             .addClickHandler(click -> {
                 actor.shard().execute(() -> actor.setParticle(particleName));
-                runtime.config().messages().send(player, "particle-changed", MessageService.unparsed("particle", particleName));
+                runtime.config().messages().send(player, "setting.particle-changed", MessageService.unparsed("particle", particleName));
                 runtime.config().sounds().play(player, "ui-click");
             })
             .build()));
@@ -1375,7 +1375,7 @@ public final class SparrowMenuEngine {
                     MinionSnapshot snap = actor.snapshot();
                     int missing = Math.max(0, snap.maxHunger() - snap.hunger());
                     if (missing <= 0) {
-                        runtime.config().messages().send(player, "fed-not-hungry");
+                        runtime.config().messages().send(player, "feed.not-hungry");
                         runtime.config().sounds().play(player, "error");
                         return;
                     }
@@ -1399,7 +1399,7 @@ public final class SparrowMenuEngine {
                         }
                     }
                     if (totalGained <= 0) {
-                        runtime.config().messages().send(player, "fed-no-food");
+                        runtime.config().messages().send(player, "feed.no-food");
                         runtime.config().sounds().play(player, "error");
                         return;
                     }

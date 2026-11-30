@@ -29,21 +29,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        id: java21
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
           cache-provider: basic
 
       - name: Checkout AetherLib
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: Noogear/AetherLib
           path: .ci-aetherlib
@@ -61,21 +62,23 @@ jobs:
       - name: Run tests and build plugin jars
         run: |
           chmod +x gradlew
-          ./gradlew check :plugin:shadowJar :plugin:slimShadowJar --no-daemon --stacktrace
+          ./gradlew check :plugin:shadowJar :plugin:slimShadowJar \
+            -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
+            --no-daemon --stacktrace
 
       - name: Upload plugin artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: AetherMinions-jars
           path: |
-            plugin/build/libs/AetherMinions-*-full.jar
-            plugin/build/libs/AetherMinions-*-slim.jar
+            plugin/build/libs/AetherMinions-*.jar
+            !plugin/build/libs/*-plain.jar
           if-no-files-found: error
           retention-days: 7
 
       - name: Upload test reports on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-reports
           path: '**/build/reports/tests/**'

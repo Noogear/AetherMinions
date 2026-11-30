@@ -62,7 +62,7 @@ public final class SqlMinionStorage implements MinionStorage {
             settings.username(),
             settings.password(),
             "",
-            Math.max(2, settings.poolSize()),
+            Math.max(2, settings.maxPoolSize()),
             10_000L,
             isSqlite ? null : "useSSL=false&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true&characterEncoding=utf8"
         );

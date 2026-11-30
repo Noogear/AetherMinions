@@ -44,13 +44,13 @@ dependencies:
 
 permissions:
   aetherminions.use:
-    description: Allows using player minion commands and menus
+    description: 允许使用工偶玩家命令与控制菜单
     default: true
   aetherminions.command.openinv:
-    description: Allows opening minion storage via /minion openinv
+    description: 允许通过命令打开工偶存储界面
     default: true
   aetherminions.admin:
-    description: Grants access to all AetherMinions admin commands and bypassing interact restrictions
+    description: 拥有 AetherMinions 全部管理权限并绕过交互限制
     default: op
     children:
       aetherminions.admin.give: true
@@ -64,14 +64,14 @@ permissions:
       aetherminions.bypass.protection: true
       aetherminions.bypass.teleportcost: true
   aetherminions.bypass.limit:
-    description: Bypass maximum minion placement limits
+    description: 绕过工偶最大放置数量限制
     default: op
   aetherminions.bypass.protection:
-    description: Bypass territory/skyblock protection checks
+    description: 绕过领地与空岛保护检测
     default: false
   aetherminions.bypass.teleportcost:
-    description: Bypass money cost when teleporting to minions
+    description: 绕过传送至工偶的金币消耗
     default: op
   aetherminions.limit.default:
-    description: Default minion placement limit group
+    description: 默认工偶放置上限权限组
     default: true

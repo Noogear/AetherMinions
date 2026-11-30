@@ -1,17 +1,18 @@
 # AetherMinions 菜单配置 (particles) - AetherLib 声明式 YAML 格式
-Title: <gold><bold>选择工作粒子特效
-Options:
-  Min-Click-Delay: 100
-Layout:
+title: '<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>工作粒子特效'
+options:
+  min-click-delay: 100
+layout:
 - '#########'
 - '#.......#'
 - '#.......#'
 - '###<#>#B#'
-Icons:
+icons:
   '#':
     display:
       material: GRAY_STAINED_GLASS_PANE
       name: ' '
+      hide-tooltip: true
   .:
     display:
       material: BLAZE_POWDER

@@ -29,7 +29,7 @@ public record MessagesConfig(
     UiLabels uiLabels
 ) {
 
-    private static final String DEFAULT_PREFIX = "<#47D4FF><bold>AetherMinions</bold> <dark_gray>» <reset>";
+    private static final String DEFAULT_PREFIX = "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>»</dark_gray> ";
     private static final List<String> DEFAULT_TALK_LINES = List.of(
         "<gray>「今天也是元气满满的劳作日，老板 <aqua>{owner}</aqua>！」",
         "<gray>「我已经认真完成 <yellow>{stat}</yellow> 次作业啦~」",

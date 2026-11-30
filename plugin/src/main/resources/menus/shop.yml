@@ -1,13 +1,13 @@
 # AetherMinions 菜单配置 (shop) - AetherLib 声明式 YAML 格式
-Title: <gold><bold>工偶雇佣商店
-Options:
-  Min-Click-Delay: 100
-Layout:
+title: '<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>工偶雇佣商店'
+options:
+  min-click-delay: 100
+layout:
 - '#########'
 - '#.......#'
 - '#.......#'
 - '###<#>#B#'
-Icons:
+icons:
   '#':
     display:
       material: BLACK_STAINED_GLASS_PANE
@@ -16,7 +16,7 @@ Icons:
     display:
       material: PLAYER_HEAD
       skin: mirror
-      name: <#47D4FF><bold>{job_name} <gray>[<aqua>{model_type}<gray>]
+      name: <#47D4FF>{job_name} <gray>[<aqua>{model_type}<gray>]
       lore:
       - '<gray>最高等级: <gold>Lv.{max_level}'
       - '<gray>雇佣价格: <gold>{price} 金币'

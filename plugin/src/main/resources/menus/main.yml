@@ -1,22 +1,23 @@
 # AetherMinions 菜单配置 (main) - AetherLib 声明式 YAML 格式
-Title: <#47D4FF><bold>AetherMinions <gray>» <white>主菜单
-Options:
-  Min-Click-Delay: 100
-Layout:
+title: '<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>主菜单'
+options:
+  min-click-delay: 100
+layout:
 - '#########'
 - '#M#S#L#A#'
 - '####Q####'
-Icons:
+icons:
   '#':
     display:
       material: GRAY_STAINED_GLASS_PANE
       name: ' '
+      hide-tooltip: true
   M:
     action: my_minions
     display:
       material: PLAYER_HEAD
       skin: mirror
-      name: <#47D4FF><bold>我的工偶
+      name: <#47D4FF>我的工偶
       lore:
       - <gray>查看并管理你已部署的所有工偶
       - <yellow>左键打开管理列表
@@ -24,7 +25,7 @@ Icons:
     action: shop
     display:
       material: EMERALD
-      name: <gold><bold>工偶商店
+      name: <gold>工偶商店
       lore:
       - <gray>购买各种工种的高效率工偶
       - <yellow>点击进入购买商店
@@ -32,7 +33,7 @@ Icons:
     action: logs
     display:
       material: WRITABLE_BOOK
-      name: <aqua><bold>审计日志
+      name: <aqua>审计日志
       lore:
       - <gray>查看所有放置、升级、售卖与权限记录
       - <yellow>点击查看异步日志分页
@@ -40,7 +41,7 @@ Icons:
     action: admin_minions
     display:
       material: COMMAND_BLOCK
-      name: <red><bold>管理员总览
+      name: <red>管理员总览
       lore:
       - <gray>查看并管理全服所有在线与离线工偶
       - '<dark_gray>需权限: aetherminions.admin'

@@ -1,16 +1,17 @@
 # AetherMinions 菜单配置 (upgrades) - AetherLib 声明式 YAML 格式
-Title: <#47D4FF>插件槽管理 <gray>- <white>{name}
-Options:
-  Min-Click-Delay: 100
-Layout:
+title: '<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>插件槽管理 <gray>- <white>{name}'
+options:
+  min-click-delay: 100
+layout:
 - '#########'
 - '##1#2#3##'
 - '###B#Q###'
-Icons:
+icons:
   '#':
     display:
       material: GRAY_STAINED_GLASS_PANE
       name: ' '
+      hide-tooltip: true
   '1':
     action: upgrade_slot_0
     display:

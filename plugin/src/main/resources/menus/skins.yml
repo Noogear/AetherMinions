@@ -1,17 +1,18 @@
 # AetherMinions 菜单配置 (skins) - AetherLib 声明式 YAML 格式
-Title: <light_purple><bold>工偶皮肤库
-Options:
-  Min-Click-Delay: 100
-Layout:
+title: '<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>工偶皮肤库'
+options:
+  min-click-delay: 100
+layout:
 - '#########'
 - '#.......#'
 - '#.......#'
 - '##R<#>#B#'
-Icons:
+icons:
   '#':
     display:
       material: GRAY_STAINED_GLASS_PANE
       name: ' '
+      hide-tooltip: true
   R:
     action: reset_skin
     display:

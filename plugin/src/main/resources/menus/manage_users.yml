@@ -1,17 +1,18 @@
 # AetherMinions 菜单配置 (manage_users) - AetherLib 声明式 YAML 格式
-Title: <#47D4FF>信任成员管理
-Options:
-  Min-Click-Delay: 100
-Layout:
+title: '<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>信任成员管理'
+options:
+  min-click-delay: 100
+layout:
 - '#########'
 - '#.......#'
 - '#.......#'
 - '##+<#>#B#'
-Icons:
+icons:
   '#':
     display:
       material: GRAY_STAINED_GLASS_PANE
       name: ' '
+      hide-tooltip: true
   .:
     display:
       material: PLAYER_HEAD
@@ -25,7 +26,7 @@ Icons:
     action: add_user
     display:
       material: EMERALD
-      name: <green><bold>添加信任成员
+      name: <green>添加信任成员
       lore:
       - <gray>点击输入目标在线玩家名字
       - <yellow>将共享该工偶的操作面板使用权限

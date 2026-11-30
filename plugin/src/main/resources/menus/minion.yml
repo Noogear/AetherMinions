@@ -1,24 +1,25 @@
 # AetherMinions 菜单配置 (minion) - AetherLib 声明式 YAML 格式
-Title: <#47D4FF>工偶管理 <gray>- <white>{name}
-Options:
-  Min-Click-Delay: 100
-Layout:
+title: '<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>{name}'
+options:
+  min-click-delay: 100
+layout:
 - '##W#I#O##'
 - '#S#+#R#E#'
 - '#F#M#C#T#'
 - '#G#U#K#P#'
 - '##X#B#Q##'
-Icons:
+icons:
   '#':
     display:
       material: GRAY_STAINED_GLASS_PANE
       name: ' '
+      hide-tooltip: true
   I:
     action: info
     display:
       material: PLAYER_HEAD
       skin: mirror
-      name: <#47D4FF><bold>{name} <gray>[<gold>Lv.{level}/{max_level}<gray>]
+      name: <#47D4FF>{name} <gray>[<gold>Lv.{level}/{max_level}<gray>]
       lore:
       - '<gray>主人: <white>{owner} <gray>| 工种: <aqua>{job_name}'
       - '<gray>运行状态: {status}'
@@ -31,7 +32,7 @@ Icons:
     action: open_storage
     display:
       material: CHEST
-      name: <gold><bold>打开存储仓库
+      name: <gold>打开存储仓库
       lore:
       - '<gray>当前库存: <yellow>{items}<gray>/<gold>{max_items}'
       - <gray>支持取出、一键熔炼与一键出售
@@ -40,7 +41,7 @@ Icons:
     action: upgrade
     display:
       material: EXPERIENCE_BOTTLE
-      name: <green><bold>升级工偶
+      name: <green>升级工偶
       lore:
       - '<gray>当前等级: <gold>Lv.{level} <gray>/ {max_level}'
       - '<gray>下一级费用: <gold>{upgrade_price}'
@@ -132,7 +133,7 @@ Icons:
     action: pickup
     display:
       material: NETHERITE_PICKAXE
-      name: <red><bold>回收工偶
+      name: <red>回收工偶
       lore:
       - <gray>收回工偶为随身携带的放置物品
       - <yellow>内部剩余存储物品将安全掉落在脚下
@@ -152,7 +153,7 @@ Icons:
     - fisher
     display:
       material: DIAMOND_PICKAXE
-      name: <aqua><bold>自定义附魔工具槽
+      name: <aqua>自定义附魔工具槽
       lore:
       - <gray>装备玩家自带附魔工具（支持时运/精准采集/抢夺/效率等）
       - <green>左键 <gray>» 装备/替换主手所持工具
@@ -161,7 +162,7 @@ Icons:
     action: open_upgrades
     display:
       material: NETHER_STAR
-      name: <gold><bold>插件槽与加速燃料
+      name: <gold>插件槽与加速燃料
       lore:
       - <gray>管理压缩机、自动熔炼、自动出售、范围扩张与燃料
       - <green>点击打开插件槽面板

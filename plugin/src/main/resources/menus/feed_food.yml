@@ -1,21 +1,22 @@
 # AetherMinions 菜单配置 (feed_food) - AetherLib 声明式 YAML 格式
-Title: <green><bold>放入食物投喂工偶
-Options:
-  Min-Click-Delay: 100
-Layout:
+title: '<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>投喂工偶'
+options:
+  min-click-delay: 100
+layout:
 - '#########'
 - '#.......#'
 - '###C#B###'
-Icons:
+icons:
   '#':
     display:
       material: GRAY_STAINED_GLASS_PANE
       name: ' '
+      hide-tooltip: true
   C:
     action: confirm_feed
     display:
       material: GOLDEN_APPLE
-      name: <green><bold>确认喂食
+      name: <green>确认喂食
       lore:
       - <gray>消耗上方槽位中的有效食物
       - <yellow>未消耗或关闭时剩余食物会安全返还

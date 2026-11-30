@@ -1,16 +1,17 @@
 # AetherMinions 菜单配置 (settings) - AetherLib 声明式 YAML 格式
-Title: <#47D4FF>工偶功能设置
-Options:
-  Min-Click-Delay: 100
-Layout:
+title: '<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>工偶功能设置'
+options:
+  min-click-delay: 100
+layout:
 - '#########'
 - '#W#H#P#S#'
 - '###N#B###'
-Icons:
+icons:
   '#':
     display:
       material: GRAY_STAINED_GLASS_PANE
       name: ' '
+      hide-tooltip: true
   W:
     action: toggle_working
     display:
@@ -44,7 +45,7 @@ Icons:
     action: rename
     display:
       material: ANVIL
-      name: <light_purple><bold>铁砧重命名
+      name: <light_purple>铁砧重命名
       lore:
       - '<gray>当前名称: <white>{name}'
       - <green>左键 <gray>» 打开铁砧修改工偶昵称

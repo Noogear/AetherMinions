@@ -1,7 +1,7 @@
 # AetherMinions 本地化消息配置文件（支持标准 Adventure MiniMessage 格式及 {key} / <key> 占位符）
 messages-version: 1
 
-prefix: "<#47D4FF><bold>AetherMinions</bold> <dark_gray>» <reset>"
+prefix: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>»</dark_gray> "
 
 messages:
   no-permission: "{prefix}<red>你没有权限执行此操作。"

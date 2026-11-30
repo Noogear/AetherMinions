@@ -28,11 +28,7 @@ public final class WorkerShardGroup {
     }
 
     public static int resolveWorkerCount(int configured) {
-        if (configured <= 0) {
-            int auto = Runtime.getRuntime().availableProcessors() / 2;
-            return Math.max(1, Math.min(4, auto));
-        }
-        return Math.max(1, Math.min(8, configured));
+        return com.aether.runtime.loop.ShardedEventLoopGroup.resolveWorkerCount(configured);
     }
 
     public void startAll() {

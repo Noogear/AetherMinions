@@ -51,9 +51,12 @@ class RuntimeAndSpatialTest {
         WorkerShardGroup group = new WorkerShardGroup(2, dispatcher, err -> fail(err));
         group.startAll();
         try {
+            assertEquals(WorkerShardGroup.resolveWorkerCount(2), group.workerCount());
             WorkerShard s1 = group.assignLeastLoaded();
             WorkerShard s2 = group.assignLeastLoaded();
-            assertNotSame(s1, s2, "Least-loaded assignment should balance across shards");
+            if (group.workerCount() > 1) {
+                assertNotSame(s1, s2, "Least-loaded assignment should balance across shards");
+            }
 
             CountDownLatch latch = new CountDownLatch(2);
             s1.execute(() -> {

@@ -1,0 +1,218 @@
+package com.aether.minions.job;
+
+import com.aether.minions.actor.MinionActor;
+import com.aether.minions.api.model.BlockPos;
+import com.aether.minions.api.model.MinionSnapshot;
+import com.aether.minions.appearance.ItemFactory;
+import com.aether.minions.config.JobSpec;
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.Tag;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
+
+/**
+ * Lumberjack strategy: harvests tree columns (logs + canopies up to {@code maxTreeHeight}) inside
+ * the configured square radius on the region thread and replants matching saplings on fertile soil.
+ */
+public final class LumberjackJob implements JobStrategy {
+
+    @Override
+    public String id() {
+        return "lumberjack";
+    }
+
+    @Override
+    public void executeAsyncTick(
+        MinionActor actor,
+        JobSpec job,
+        JobSpec.JobLevelSpec level,
+        MinionSnapshot snapshot,
+        JobServices services
+    ) {
+        var dispatcher = services.regionDispatcher();
+        if (dispatcher == null || !actor.tryBeginRegionJob()) {
+            return;
+        }
+        ItemStack handTool = RegionJobSupport.resolveEffectiveTool(snapshot, level, services);
+
+        boolean submitted = dispatcher.submitChunkTask(snapshot.position(), () -> {
+            try {
+                runRegionStep(actor, job, level, snapshot, services, handTool);
+            } finally {
+                actor.finishRegionJob();
+            }
+        });
+        if (!submitted) {
+            actor.finishRegionJob();
+        }
+    }
+
+    private static void runRegionStep(
+        MinionActor actor,
+        JobSpec job,
+        JobSpec.JobLevelSpec level,
+        MinionSnapshot snapshot,
+        JobServices services,
+        ItemStack handTool
+    ) {
+        BlockPos origin = snapshot.position();
+        World world = RegionJobSupport.resolveLoadedWorld(origin);
+        if (world == null) {
+            return;
+        }
+
+        JobSpec.JobExtras extras = job.extras();
+        Player owner = Bukkit.getPlayer(snapshot.ownerId());
+        int range = level.range();
+        int leafRange = range + extras.leafExtraRange();
+        int maxH = Math.min(world.getMaxHeight() - origin.y() - 1, extras.maxTreeHeight());
+
+        List<Block> harvestBlocks = new ArrayList<>();
+        List<Block> logBasesToReplant = new ArrayList<>();
+        List<Material> baseLogMaterials = new ArrayList<>();
+
+        for (int dx = -leafRange; dx <= leafRange; dx++) {
+            for (int dz = -leafRange; dz <= leafRange; dz++) {
+                if (dx == 0 && dz == 0) {
+                    continue;
+                }
+                boolean insideLogRange = Math.abs(dx) <= range && Math.abs(dz) <= range;
+                int tx = origin.x() + dx;
+                int tz = origin.z() + dz;
+                if (!RegionJobSupport.isBlockLoaded(world, tx, tz)) {
+                    continue;
+                }
+                for (int dy = 0; dy <= maxH; dy++) {
+                    Block block = world.getBlockAt(tx, origin.y() + dy, tz);
+                    Material mat = block.getType();
+                    if (mat == Material.DIRT) {
+                        break;
+                    }
+                    boolean isLog = insideLogRange && isLogMaterial(mat, extras);
+                    boolean isLeaf = !isLog && isLeafMaterial(mat, extras);
+                    if (!isLog && !isLeaf) {
+                        continue;
+                    }
+                    if (!job.isTargetAllowed(mat.name())) {
+                        continue;
+                    }
+                    if (!RegionJobSupport.canBreakBlock(services, snapshot, owner, block)) {
+                        continue;
+                    }
+                    harvestBlocks.add(block);
+                    if (isLog && isSoilAllowed(block.getRelative(BlockFace.DOWN).getType(), extras)) {
+                        logBasesToReplant.add(block);
+                        baseLogMaterials.add(mat);
+                    }
+                }
+            }
+        }
+
+        if (harvestBlocks.isEmpty() || !RegionJobSupport.firePreWorkEvent(snapshot, harvestBlocks, List.of(), List.of())) {
+            return;
+        }
+
+        List<ItemStack> drops = new ArrayList<>();
+        List<BlockPos> points = new ArrayList<>(harvestBlocks.size());
+        int felledWorkCount = 0;
+        int exp = 0;
+
+        for (Block block : harvestBlocks) {
+            Material mat = block.getType();
+            boolean isLog = isLogMaterial(mat, extras);
+            if (isLog) {
+                felledWorkCount++;
+                if (extras.collectLogs()) {
+                    drops.addAll(block.getDrops(handTool));
+                }
+            } else if (extras.collectLeaves()) {
+                collectLeafDrop(block, mat, handTool, drops);
+            }
+            block.setType(Material.AIR, true);
+            if (isLog && points.size() < 24) {
+                points.add(new BlockPos(origin.world(), block.getX(), block.getY(), block.getZ()));
+            }
+            if (isLog && ThreadLocalRandom.current().nextDouble(100.0) < level.dropExpChance()) {
+                exp += job.expFor(mat.name());
+            }
+        }
+
+        if (extras.plantSaplings()) {
+            for (int i = 0; i < logBasesToReplant.size(); i++) {
+                Block base = logBasesToReplant.get(i);
+                Block soil = base.getRelative(BlockFace.DOWN);
+                if (isSoilAllowed(soil.getType(), extras) && RegionJobSupport.canPlaceBlock(services, snapshot, owner, base)) {
+                    Material sapling = mapSapling(baseLogMaterials.get(i));
+                    if (sapling != null) {
+                        base.setType(sapling, true);
+                    }
+                }
+            }
+        }
+
+        RegionJobSupport.ProcessedDrops processed = RegionJobSupport.processProducedDrops(
+            services, world, snapshot, job, level, owner, drops
+        );
+        int finalWork = felledWorkCount > 0 ? felledWorkCount : harvestBlocks.size();
+        actor.submitWorkOutcome(WorkOutcome.processed(finalWork, processed, exp, points, true));
+    }
+
+    private static void collectLeafDrop(Block block, Material mat, ItemStack tool, List<ItemStack> drops) {
+        if (mat == Material.NETHER_WART_BLOCK || mat == Material.WARPED_WART_BLOCK || mat == Material.FLOWERING_AZALEA) {
+            drops.add(new ItemStack(mat, 1));
+            return;
+        }
+        drops.addAll(block.getDrops(tool));
+    }
+
+    private static boolean isLogMaterial(Material mat, JobSpec.JobExtras extras) {
+        return Tag.LOGS.isTagged(mat)
+            || mat == Material.CRIMSON_STEM
+            || mat == Material.WARPED_STEM
+            || mat == Material.MANGROVE_ROOTS
+            || mat == Material.MUDDY_MANGROVE_ROOTS
+            || extras.extraLogs().contains(mat);
+    }
+
+    private static boolean isLeafMaterial(Material mat, JobSpec.JobExtras extras) {
+        return Tag.LEAVES.isTagged(mat)
+            || mat == Material.NETHER_WART_BLOCK
+            || mat == Material.WARPED_WART_BLOCK
+            || mat == Material.SHROOMLIGHT
+            || mat == Material.AZALEA_LEAVES
+            || mat == Material.FLOWERING_AZALEA_LEAVES
+            || mat == Material.MANGROVE_PROPAGULE
+            || extras.extraLeaves().contains(mat);
+    }
+
+    private static boolean isSoilAllowed(Material soil, JobSpec.JobExtras extras) {
+        boolean matched = extras.soilTargets().contains(soil.name());
+        return extras.soilFilterMode().allows(matched);
+    }
+
+    private static @Nullable Material mapSapling(Material log) {
+        return switch (log) {
+            case OAK_LOG, OAK_WOOD -> Material.OAK_SAPLING;
+            case SPRUCE_LOG, SPRUCE_WOOD -> Material.SPRUCE_SAPLING;
+            case BIRCH_LOG, BIRCH_WOOD -> Material.BIRCH_SAPLING;
+            case JUNGLE_LOG, JUNGLE_WOOD -> Material.JUNGLE_SAPLING;
+            case ACACIA_LOG, ACACIA_WOOD -> Material.ACACIA_SAPLING;
+            case DARK_OAK_LOG, DARK_OAK_WOOD -> Material.DARK_OAK_SAPLING;
+            case CHERRY_LOG, CHERRY_WOOD -> Material.CHERRY_SAPLING;
+            case PALE_OAK_LOG, PALE_OAK_WOOD -> Material.PALE_OAK_SAPLING;
+            case MANGROVE_LOG, MANGROVE_WOOD -> Material.MANGROVE_PROPAGULE;
+            case CRIMSON_STEM -> Material.CRIMSON_FUNGUS;
+            case WARPED_STEM -> Material.WARPED_FUNGUS;
+            default -> null;
+        };
+    }
+}

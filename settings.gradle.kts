@@ -1,3 +1,3 @@
 rootProject.name = "AetherMinions"
 
-include("aetherminions-api", "aetherminions-plugin")
+include("api", "plugin")

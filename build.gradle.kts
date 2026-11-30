@@ -6,7 +6,7 @@ plugins {
 }
 
 allprojects {
-    group = providers.gradleProperty("group").orElse("com.aetherminions").get()
+    group = providers.gradleProperty("group").orElse("com.aether.minions").get()
     version = providers.gradleProperty("version").orElse("1.0.0").get()
 
     repositories {

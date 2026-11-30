@@ -61,15 +61,15 @@ jobs:
       - name: Run tests and build plugin jars
         run: |
           chmod +x gradlew
-          ./gradlew check :aetherminions-plugin:shadowJar :aetherminions-plugin:slimShadowJar --no-daemon --stacktrace
+          ./gradlew check :plugin:shadowJar :plugin:slimShadowJar --no-daemon --stacktrace
 
       - name: Upload plugin artifacts
         uses: actions/upload-artifact@v4
         with:
           name: AetherMinions-jars
           path: |
-            aetherminions-plugin/build/libs/AetherMinions-*-full.jar
-            aetherminions-plugin/build/libs/AetherMinions-*-slim.jar
+            plugin/build/libs/AetherMinions-*-full.jar
+            plugin/build/libs/AetherMinions-*-slim.jar
           if-no-files-found: error
           retention-days: 7
 

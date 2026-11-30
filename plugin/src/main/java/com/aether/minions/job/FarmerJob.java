@@ -1,0 +1,211 @@
+package com.aether.minions.job;
+
+import com.aether.minions.actor.MinionActor;
+import com.aether.minions.api.model.BlockPos;
+import com.aether.minions.api.model.MinionSnapshot;
+import com.aether.minions.appearance.ItemFactory;
+import com.aether.minions.config.JobSpec;
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
+import org.bukkit.block.data.Ageable;
+import org.bukkit.block.data.type.Farmland;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
+
+/**
+ * Farmer strategy: tills configured fertile soil at foot level into hydrated farmland and
+ * harvests mature crops (resetting crop growth without uprooting seeds).
+ */
+public final class FarmerJob implements JobStrategy {
+
+    @Override
+    public String id() {
+        return "farmer";
+    }
+
+    @Override
+    public void executeAsyncTick(
+        MinionActor actor,
+        JobSpec job,
+        JobSpec.JobLevelSpec level,
+        MinionSnapshot snapshot,
+        JobServices services
+    ) {
+        var dispatcher = services.regionDispatcher();
+        if (dispatcher == null || !actor.tryBeginRegionJob()) {
+            return;
+        }
+        ItemStack handTool = RegionJobSupport.resolveEffectiveTool(snapshot, level, services);
+
+        boolean submitted = dispatcher.submitChunkTask(snapshot.position(), () -> {
+            try {
+                runRegionStep(actor, job, level, snapshot, services, handTool);
+            } finally {
+                actor.finishRegionJob();
+            }
+        });
+        if (!submitted) {
+            actor.finishRegionJob();
+        }
+    }
+
+    private static void runRegionStep(
+        MinionActor actor,
+        JobSpec job,
+        JobSpec.JobLevelSpec level,
+        MinionSnapshot snapshot,
+        JobServices services,
+        ItemStack handTool
+    ) {
+        BlockPos origin = snapshot.position();
+        World world = RegionJobSupport.resolveLoadedWorld(origin);
+        if (world == null) {
+            return;
+        }
+
+        JobSpec.JobExtras extras = job.extras();
+        Player owner = Bukkit.getPlayer(snapshot.ownerId());
+        int range = level.range();
+        List<Block> cropsToHarvest = new ArrayList<>();
+        List<Block> soilsToTill = new ArrayList<>();
+
+        for (int dx = -range; dx <= range; dx++) {
+            for (int dz = -range; dz <= range; dz++) {
+                if (dx == 0 && dz == 0) {
+                    continue;
+                }
+                int tx = origin.x() + dx;
+                int tz = origin.z() + dz;
+                if (!RegionJobSupport.isBlockLoaded(world, tx, tz)) {
+                    continue;
+                }
+
+                Block cropBlock = world.getBlockAt(tx, origin.y(), tz);
+                Material cropMat = cropBlock.getType();
+                if (!cropMat.isAir()) {
+                    if (extras.harvestTallCrops() && isTallCropBase(cropMat)) {
+                        for (int dy = 3; dy >= 1; dy--) {
+                            Block upper = world.getBlockAt(tx, origin.y() + dy, tz);
+                            Material upMat = upper.getType();
+                            if (upMat == cropMat
+                                && job.isTargetAllowed(upMat.name())
+                                && RegionJobSupport.canBreakBlock(services, snapshot, owner, upper)) {
+                                cropsToHarvest.add(upper);
+                            }
+                        }
+                        continue;
+                    }
+                    if (isHarvestableCrop(cropBlock, cropMat) && job.isTargetAllowed(cropMat.name())) {
+                        if (RegionJobSupport.canBreakBlock(services, snapshot, owner, cropBlock)) {
+                            cropsToHarvest.add(cropBlock);
+                        }
+                        continue;
+                    }
+                }
+
+                if (extras.tillSoil() && cropMat.isAir()) {
+                    Block below = world.getBlockAt(tx, origin.y() - 1, tz);
+                    Material belowMat = below.getType();
+                    boolean soilMatched = extras.soilTargets().contains(belowMat.name());
+                    if (extras.soilFilterMode().allows(soilMatched)
+                        && belowMat != Material.FARMLAND
+                        && RegionJobSupport.canPlaceBlock(services, snapshot, owner, below)) {
+                        soilsToTill.add(below);
+                    }
+                }
+            }
+        }
+
+        if (cropsToHarvest.isEmpty() && soilsToTill.isEmpty()) {
+            return;
+        }
+
+        List<Block> allAffected = new ArrayList<>(cropsToHarvest.size() + soilsToTill.size());
+        allAffected.addAll(cropsToHarvest);
+        allAffected.addAll(soilsToTill);
+        if (!RegionJobSupport.firePreWorkEvent(snapshot, allAffected, List.of(), List.of())) {
+            return;
+        }
+
+        for (Block soil : soilsToTill) {
+            soil.setType(Material.FARMLAND, false);
+            if (soil.getBlockData() instanceof Farmland farmland) {
+                farmland.setMoisture(farmland.getMaximumMoisture());
+                soil.setBlockData(farmland, false);
+            }
+        }
+
+        List<ItemStack> drops = new ArrayList<>();
+        List<BlockPos> points = new ArrayList<>(cropsToHarvest.size());
+        int exp = 0;
+
+        for (Block crop : cropsToHarvest) {
+            Material mat = crop.getType();
+            if (mat == Material.SWEET_BERRY_BUSH) {
+                int berryCount = ThreadLocalRandom.current().nextInt(2, 4);
+                drops.add(new ItemStack(Material.SWEET_BERRIES, berryCount));
+            } else {
+                drops.addAll(crop.getDrops(handTool));
+            }
+            resetOrClearCrop(crop, mat, extras.replantCrops());
+            if (points.size() < 24) {
+                points.add(new BlockPos(origin.world(), crop.getX(), crop.getY(), crop.getZ()));
+            }
+            if (ThreadLocalRandom.current().nextDouble(100.0) < level.dropExpChance()) {
+                exp += job.expFor(mat.name());
+            }
+        }
+
+        RegionJobSupport.ProcessedDrops processed = RegionJobSupport.processProducedDrops(
+            services, world, snapshot, job, level, owner, drops
+        );
+        actor.submitWorkOutcome(WorkOutcome.processed(cropsToHarvest.size(), processed, exp, points, !cropsToHarvest.isEmpty()));
+    }
+
+    private static boolean isTallCropBase(Material mat) {
+        return mat == Material.SUGAR_CANE || mat == Material.CACTUS || mat == Material.BAMBOO;
+    }
+
+    private static boolean isHarvestableCrop(Block block, Material mat) {
+        if (mat == Material.MELON || mat == Material.PUMPKIN || mat == Material.TORCHFLOWER) {
+            return true;
+        }
+        if (block.getBlockData() instanceof Ageable ageable) {
+            if (mat == Material.MELON_STEM || mat == Material.PUMPKIN_STEM
+                || mat == Material.ATTACHED_MELON_STEM || mat == Material.ATTACHED_PUMPKIN_STEM) {
+                return false;
+            }
+            if (mat == Material.SWEET_BERRY_BUSH) {
+                return ageable.getAge() >= 2;
+            }
+            return ageable.getAge() >= ageable.getMaximumAge();
+        }
+        return false;
+    }
+
+    private static void resetOrClearCrop(Block crop, Material mat, boolean replantCrops) {
+        if (isTallCropBase(mat) || mat == Material.MELON || mat == Material.PUMPKIN || mat == Material.TORCHFLOWER) {
+            crop.setType(Material.AIR, true);
+            return;
+        }
+        if (mat == Material.PITCHER_CROP) {
+            Block up = crop.getRelative(BlockFace.UP);
+            if (up.getType() == Material.PITCHER_CROP) {
+                up.setType(Material.AIR, false);
+            }
+        }
+        if (replantCrops && crop.getBlockData() instanceof Ageable ageable) {
+            ageable.setAge(mat == Material.SWEET_BERRY_BUSH ? 1 : 0);
+            crop.setBlockData(ageable, true);
+        } else {
+            crop.setType(Material.AIR, true);
+        }
+    }
+}

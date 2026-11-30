@@ -20,6 +20,7 @@ icons:
       lore:
       - <gray>控制该工偶是否执行周期性劳作
       - <yellow>点击切换工作 / 暂停
+      click-sound: 'minecraft:ui.button.click'
   H:
     action: toggle_hologram
     display:
@@ -27,6 +28,7 @@ icons:
       name: <green>头顶全息开关 <gray>[<white>{hologram}<gray>]
       lore:
       - <gray>切换 TextDisplay 纯发包全息显示
+      click-sound: 'minecraft:ui.button.click'
   P:
     action: toggle_particle
     display:
@@ -34,6 +36,7 @@ icons:
       name: <gold>粒子特效开关 <gray>[<white>{particle}<gray>]
       lore:
       - <gray>控制作业时是否发送粒子特效包
+      click-sound: 'minecraft:ui.button.click'
   S:
     action: toggle_storage
     display:
@@ -41,6 +44,7 @@ icons:
       name: <yellow>内部存储收集 <gray>[<white>{storage_state}<gray>]
       lore:
       - <gray>关闭后仅向绑定的关联箱子输出
+      click-sound: 'minecraft:ui.button.click'
   N:
     action: rename
     display:
@@ -50,8 +54,10 @@ icons:
       - '<gray>当前名称: <white>{name}'
       - <green>左键 <gray>» 打开铁砧修改工偶昵称
       - <gold>右键 <gray>» 恢复工种默认名称
+      click-sound: 'minecraft:ui.button.click'
   B:
     action: back
     display:
       material: DARK_OAK_DOOR
       name: <aqua>返回工偶面板
+      click-sound: 'minecraft:ui.button.click'

@@ -21,6 +21,7 @@ icons:
       lore:
       - <gray>查看并管理你已部署的所有工偶
       - <yellow>左键打开管理列表
+      click-sound: 'minecraft:ui.button.click'
   S:
     action: shop
     display:
@@ -29,6 +30,7 @@ icons:
       lore:
       - <gray>购买各种工种的高效率工偶
       - <yellow>点击进入购买商店
+      click-sound: 'minecraft:ui.button.click'
   L:
     action: logs
     display:
@@ -37,6 +39,7 @@ icons:
       lore:
       - <gray>查看所有放置、升级、售卖与权限记录
       - <yellow>点击查看异步日志分页
+      click-sound: 'minecraft:ui.button.click'
   A:
     action: admin_minions
     display:
@@ -45,6 +48,7 @@ icons:
       lore:
       - <gray>查看并管理全服所有在线与离线工偶
       - '<dark_gray>需权限: aetherminions.admin'
+      click-sound: 'minecraft:ui.button.click'
   Q:
     action: close
     display:
@@ -52,3 +56,4 @@ icons:
       name: <red>关闭菜单
       lore:
       - <gray>点击退出
+      click-sound: 'minecraft:ui.button.click'

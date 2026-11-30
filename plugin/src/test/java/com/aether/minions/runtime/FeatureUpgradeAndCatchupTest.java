@@ -134,6 +134,7 @@ class FeatureUpgradeAndCatchupTest {
             base.gameplay().maxCollectorPickupDelay()
         );
         MainConfig mainWithCatchup = new MainConfig(
+            "zh_CN",
             base.database(),
             base.performance(),
             gpEnabled,

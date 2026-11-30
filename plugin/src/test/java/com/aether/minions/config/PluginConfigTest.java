@@ -102,7 +102,7 @@ class PluginConfigTest {
     @Test
     void compiledDefaultsRemainValid() {
         ConfigDiagnostics diag = new ConfigDiagnostics();
-        new MainConfig(null, null, null, null, null, null, null, null, null, null, null).validate(diag);
+        new MainConfig(null, null, null, null, null, null, null, null, null, null, null, null).validate(diag);
         assertFalse(diag.hasErrors());
         assertFalse(diag.hasWarnings());
 

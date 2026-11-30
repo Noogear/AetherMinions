@@ -20,8 +20,10 @@ icons:
       lore:
       - <gray>消耗上方槽位中的有效食物
       - <yellow>未消耗或关闭时剩余食物会安全返还
+      click-sound: 'minecraft:ui.button.click'
   B:
     action: back
     display:
       material: DARK_OAK_DOOR
       name: <aqua>返回（返还物品）
+      click-sound: 'minecraft:ui.button.click'

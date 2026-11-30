@@ -5,7 +5,7 @@ api-version: '1.21.4'
 folia-supported: true
 authors:
   - AetherMinions
-description: High-performance sharded async pure-packet Minions plugin for Paper & Folia 1.21.4+ ~ 26.3
+description: 适配 Paper & Folia 1.21.4+ 的高性能分片异步纯发包工偶插件
 
 dependencies:
   server:

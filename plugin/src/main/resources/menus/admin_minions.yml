@@ -26,18 +26,22 @@ icons:
       - ''
       - <green>左键 <gray>» 立即传送查看
       - <aqua>右键 <gray>» 强制打开该工偶管理面板
+      click-sound: 'minecraft:ui.button.click'
   <:
     action: prev_page
     display:
       material: ARROW
       name: <yellow>上一页 <gray>({page}/{total_pages})
+      click-sound: 'minecraft:ui.button.click'
   '>':
     action: next_page
     display:
       material: ARROW
       name: <yellow>下一页 <gray>({page}/{total_pages})
+      click-sound: 'minecraft:ui.button.click'
   B:
     action: back
     display:
       material: DARK_OAK_DOOR
       name: <aqua>返回
+      click-sound: 'minecraft:ui.button.click'

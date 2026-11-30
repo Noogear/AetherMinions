@@ -22,6 +22,7 @@ icons:
       lore:
       - <gray>将当前工偶内部存储的物品全部掉落在脚下
       - <red>请确保附近安全或不被路人拾取
+      click-sound: 'minecraft:ui.button.click'
   S:
     action: smelt_all
     display:
@@ -30,6 +31,7 @@ icons:
       lore:
       - <gray>将存储内矿石、原木、粘土等直接熔炼
       - <yellow>部分工种需先升级解锁此能力
+      click-sound: 'minecraft:ui.button.click'
   T:
     action: take_all
     display:
@@ -37,6 +39,7 @@ icons:
       name: <green>全部取出
       lore:
       - <gray>尽可能将库存物品放入你的背包
+      click-sound: 'minecraft:ui.button.click'
   $:
     action: sell_all
     display:
@@ -45,18 +48,22 @@ icons:
       lore:
       - <gray>按价格表与当前等级税率自动出售库存物品
       - <yellow>收益将直接汇入主人金币账户
+      click-sound: 'minecraft:ui.button.click'
   <:
     action: prev_page
     display:
       material: ARROW
       name: <yellow>上一页 <gray>({page}/{total_pages})
+      click-sound: 'minecraft:ui.button.click'
   '>':
     action: next_page
     display:
       material: ARROW
       name: <yellow>下一页 <gray>({page}/{total_pages})
+      click-sound: 'minecraft:ui.button.click'
   B:
     action: back
     display:
       material: DARK_OAK_DOOR
       name: <aqua>返回工偶面板
+      click-sound: 'minecraft:ui.button.click'

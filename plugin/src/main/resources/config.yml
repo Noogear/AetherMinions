@@ -4,6 +4,8 @@
 # ==============================================================================
 config-version: 1
 
+locale: "zh_CN"
+
 # 数据存储配置（支持 SQLITE WAL / MYSQL / MARIADB）
 database:
   type: SQLITE
@@ -13,7 +15,8 @@ database:
   database: "aetherminions"
   username: "root"
   password: ""
-  pool-size: 4
+  table-prefix: "aetherminions_"
+  max-pool-size: 4
   auto-save-interval-ticks: 600
   batch-flush-size: 200
 

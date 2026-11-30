@@ -101,7 +101,7 @@ public final class MinionCommands {
 
             registrar.register(playerRoot, "打开工偶主控制菜单", List.of("minions", "am", "gongou"));
 
-            var adminRoot = Commands.literal("aminion")
+            var adminRoot = Commands.literal("aetherminions")
                 .requires(src -> src.getSender().hasPermission("aetherminions.admin"))
                 .executes(ctx -> {
                     Player p = requirePlayer(ctx.getSource().getSender());
@@ -233,7 +233,7 @@ public final class MinionCommands {
                                     )))))))
                 .build();
 
-            registrar.register(adminRoot, "AetherMinions 管理员命令", List.of("adminminion", "aminions"));
+            registrar.register(adminRoot, "AetherMinions 管理员命令", List.of("aminion", "adminminion", "aminions"));
         });
     }
 

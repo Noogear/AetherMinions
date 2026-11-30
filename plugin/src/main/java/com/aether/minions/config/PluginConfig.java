@@ -99,7 +99,7 @@ public final class PluginConfig {
         this.worthHandle = configManager.load(WorthConfig.class, layout.settingFile("prices"), resourceProvider, layout.settingResource("prices"));
         this.skinsHandle = configManager.load(SkinsConfig.class, layout.settingFile("skins"), resourceProvider, layout.settingResource("skins"));
         this.upgradesHandle = configManager.load(UpgradesConfig.class, layout.settingFile("upgrades"), resourceProvider, layout.settingResource("upgrades"));
-        this.messageService = new MessageService(configManager, dataDir, resourceProvider);
+        this.messageService = new MessageService(configManager, dataDir, resourceProvider, this.mainHandle.get().locale());
 
         this.jobsDirectory = configManager.directory(dataDir.resolve("jobs"))
             .<JobSpec>factory(JobSpec::parse)

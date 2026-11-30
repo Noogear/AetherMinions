@@ -36,6 +36,9 @@ import java.util.stream.Collectors;
 })
 @Version(value = 1, key = "config-version", autoBackup = true)
 public record MainConfig(
+    @Default("zh_CN")
+    String locale,
+
     @Comment("数据存储配置（支持 SQLITE WAL / MYSQL / MARIADB）")
     DatabaseSettings database,
 
@@ -71,6 +74,7 @@ public record MainConfig(
 ) {
 
     public MainConfig {
+        if (locale == null || locale.isBlank()) locale = "zh_CN";
         if (database == null) database = DatabaseSettings.DEFAULT;
         if (performance == null) performance = PerformanceSettings.DEFAULT;
         if (gameplay == null) gameplay = GameplaySettings.DEFAULT;
@@ -138,7 +142,8 @@ public record MainConfig(
         String database,
         String username,
         String password,
-        @Range(min = 1, max = 32) int poolSize,
+        @Default("aetherminions_") String tablePrefix,
+        @Range(min = 1, max = 32) int maxPoolSize,
         @Range(min = 20, max = 72000) int autoSaveIntervalTicks,
         @Range(min = 10, max = 5000) int batchFlushSize
     ) {
@@ -150,10 +155,15 @@ public record MainConfig(
             "aetherminions",
             "root",
             "",
+            "aetherminions_",
             4,
             600,
             200
         );
+
+        public int poolSize() {
+            return maxPoolSize;
+        }
     }
 
     public record PerformanceSettings(

@@ -20,6 +20,7 @@ icons:
       lore:
       - <gray>左键 <white>» 安装/替换主手持有的插件模块或燃料
       - <gray>右键 <white>» 卸下该槽位的常驻插件模块
+      click-sound: 'minecraft:ui.button.click'
   '2':
     action: upgrade_slot_1
     display:
@@ -28,6 +29,7 @@ icons:
       lore:
       - <gray>左键 <white>» 安装/替换主手持有的插件模块或燃料
       - <gray>右键 <white>» 卸下该槽位的常驻插件模块
+      click-sound: 'minecraft:ui.button.click'
   '3':
     action: upgrade_slot_2
     display:
@@ -36,13 +38,16 @@ icons:
       lore:
       - <gray>左键 <white>» 安装/替换主手持有的插件模块或燃料
       - <gray>右键 <white>» 卸下该槽位的常驻插件模块
+      click-sound: 'minecraft:ui.button.click'
   B:
     action: back
     display:
       material: DARK_OAK_DOOR
       name: <aqua>返回
+      click-sound: 'minecraft:ui.button.click'
   Q:
     action: close
     display:
       material: BARRIER
       name: <red>关闭
+      click-sound: 'minecraft:ui.button.click'

@@ -28,6 +28,7 @@ icons:
       - '<gray>作业间隔: <white>{interval} ticks <gray>| 范围: <white>{range}'
       - '<gray>绑定容器: {chest}'
       - '<gray>朝向: <yellow>{facing} <gray>| 位置: <white>{world} ({x},{y},{z})'
+      click-sound: 'minecraft:ui.button.click'
   S:
     action: open_storage
     display:
@@ -37,6 +38,7 @@ icons:
       - '<gray>当前库存: <yellow>{items}<gray>/<gold>{max_items}'
       - <gray>支持取出、一键熔炼与一键出售
       - <green>点击进入仓库
+      click-sound: 'minecraft:ui.button.click'
   +:
     action: upgrade
     display:
@@ -46,6 +48,7 @@ icons:
       - '<gray>当前等级: <gold>Lv.{level} <gray>/ {max_level}'
       - '<gray>下一级费用: <gold>{upgrade_price}'
       - <yellow>点击消耗金币提升作业效率与存储上限
+      click-sound: 'minecraft:ui.button.click'
   R:
     action: rotate
     display:
@@ -54,6 +57,7 @@ icons:
       lore:
       - '<gray>当前朝向: <yellow>{facing}'
       - <green>点击旋转 90°
+      click-sound: 'minecraft:ui.button.click'
   E:
     action: collect_exp
     display:
@@ -62,6 +66,7 @@ icons:
       lore:
       - '<gray>可提取经验: <yellow>{exp}'
       - <green>点击提取到自身经验条
+      click-sound: 'minecraft:ui.button.click'
   F:
     action: feed_money
     display:
@@ -71,6 +76,7 @@ icons:
       - '<gray>当前饱食度: <green>{hunger}<gray>/<dark_green>{max_hunger}'
       - '<gray>补满费用: <gold>{feed_price}'
       - <yellow>点击直接付钱补满饱食度
+      click-sound: 'minecraft:ui.button.click'
   M:
     action: open_feed_food
     display:
@@ -79,6 +85,7 @@ icons:
       lore:
       - <gray>打开虚拟投喂槽放入食物喂食
       - <gray>支持苹果、面包、能量金苹果等食物
+      click-sound: 'minecraft:ui.button.click'
   C:
     action: link_chest
     display:
@@ -88,6 +95,7 @@ icons:
       - '<gray>当前绑定: {chest}'
       - <green>左键 <gray>» 进入箱子点选模式
       - <red>Shift+点击 <gray>» 解除当前绑定
+      click-sound: 'minecraft:ui.button.click'
   T:
     action: teleport
     display:
@@ -96,6 +104,7 @@ icons:
       lore:
       - '<gray>坐标: <white>{world} ({x}, {y}, {z})'
       - '<gray>传送费用: <gold>{teleport_price}'
+      click-sound: 'minecraft:ui.button.click'
   G:
     action: open_settings
     display:
@@ -105,6 +114,7 @@ icons:
       - '<gray>全息: <white>{hologram} <gray>| 粒子: <white>{particle}'
       - '<gray>内部存储: <white>{storage_state}'
       - <yellow>点击进入详细设置
+      click-sound: 'minecraft:ui.button.click'
   U:
     action: open_users
     display:
@@ -113,6 +123,7 @@ icons:
       lore:
       - '<gray>当前信任人数: <yellow>{trusted_count}'
       - <green>管理可协助开启控制面板的好友
+      click-sound: 'minecraft:ui.button.click'
   K:
     action: open_skins
     display:
@@ -121,6 +132,7 @@ icons:
       lore:
       - '<gray>当前皮肤: <aqua>{skin}'
       - <yellow>支持盔甲架搭配与纯发包 PLAYER 玩家分身
+      click-sound: 'minecraft:ui.button.click'
   P:
     action: open_particles
     display:
@@ -129,6 +141,7 @@ icons:
       lore:
       - '<gray>当前粒子: <aqua>{particle_type}'
       - <green>选择发包粒子特效样式
+      click-sound: 'minecraft:ui.button.click'
   X:
     action: pickup
     display:
@@ -137,11 +150,13 @@ icons:
       lore:
       - <gray>收回工偶为随身携带的放置物品
       - <yellow>内部剩余存储物品将安全掉落在脚下
+      click-sound: 'minecraft:ui.button.click'
   B:
     action: back
     display:
       material: DARK_OAK_DOOR
       name: <aqua>返回
+      click-sound: 'minecraft:ui.button.click'
   W:
     action: manage_tool
     visible-jobs:
@@ -158,6 +173,7 @@ icons:
       - <gray>装备玩家自带附魔工具（支持时运/精准采集/抢夺/效率等）
       - <green>左键 <gray>» 装备/替换主手所持工具
       - <yellow>右键 <gray>» 取回当前装备的工具
+      click-sound: 'minecraft:ui.button.click'
   O:
     action: open_upgrades
     display:
@@ -166,8 +182,10 @@ icons:
       lore:
       - <gray>管理压缩机、自动熔炼、自动出售、范围扩张与燃料
       - <green>点击打开插件槽面板
+      click-sound: 'minecraft:ui.button.click'
   Q:
     action: close
     display:
       material: BARRIER
       name: <red>关闭
+      click-sound: 'minecraft:ui.button.click'

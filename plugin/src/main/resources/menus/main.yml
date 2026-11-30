@@ -1,19 +1,17 @@
 # AetherMinions 菜单配置 (main) - Aether 声明式 YAML 格式
-Title: '<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>主菜单'
+Title: <gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>主菜单
 Title-Update: 0
 Options:
   Min-Click-Delay: 100
-
 Events:
   Open:
-    - 'sound: minecraft:block.chest.open'
+  - 'sound: minecraft:block.chest.open'
   Close:
-    - 'sound: minecraft:block.chest.close'
-
+  - 'sound: minecraft:block.chest.close'
 Layout:
-  - '`#########`'
-  - '`#M#S#L#A#`'
-  - '`####Q####`'
+- '`#########`'
+- '`#M#S#L#A#`'
+- '`####Q####`'
 Icons:
   '#':
     display:
@@ -21,7 +19,6 @@ Icons:
       name: ' '
       hide-tooltip: true
   M:
-    action: my_minions
     display:
       material: PLAYER_HEAD
       skin: mirror
@@ -29,39 +26,50 @@ Icons:
       lore:
       - <gray>查看并管理你已部署的所有工偶
       - <yellow>左键打开管理列表
-      click-sound: 'minecraft:ui.button.click'
+    actions:
+      all:
+      - 'sound: minecraft:ui.button.click'
+      - 'handler: my_minions'
   S:
-    action: shop
     display:
       material: EMERALD
       name: <gold>工偶商店
       lore:
       - <gray>购买各种工种的高效率工偶
       - <yellow>点击进入购买商店
-      click-sound: 'minecraft:ui.button.click'
+    actions:
+      all:
+      - 'sound: minecraft:ui.button.click'
+      - 'handler: shop'
   L:
-    action: logs
     display:
       material: WRITABLE_BOOK
       name: <aqua>审计日志
       lore:
       - <gray>查看所有放置、升级、售卖与权限记录
       - <yellow>点击查看异步日志分页
-      click-sound: 'minecraft:ui.button.click'
+    actions:
+      all:
+      - 'sound: minecraft:ui.button.click'
+      - 'handler: logs'
   A:
-    action: admin_minions
     display:
       material: COMMAND_BLOCK
       name: <red>管理员总览
       lore:
       - <gray>查看并管理全服所有在线与离线工偶
       - '<dark_gray>需权限: aetherminions.admin'
-      click-sound: 'minecraft:ui.button.click'
+    actions:
+      all:
+      - 'sound: minecraft:ui.button.click'
+      - 'handler: admin_minions'
   Q:
-    action: close
     display:
       material: BARRIER
       name: <red>关闭菜单
       lore:
       - <gray>点击退出
-      click-sound: 'minecraft:ui.button.click'
+    actions:
+      all:
+      - 'sound: minecraft:ui.button.click'
+      - close

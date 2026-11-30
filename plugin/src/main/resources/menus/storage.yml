@@ -1,21 +1,19 @@
 # AetherMinions 菜单配置 (storage) - Aether 声明式 YAML 格式
-Title: '<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>工偶存储 <gray>({items}/{max_items})'
+Title: <gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>工偶存储 <gray>({items}/{max_items})
 Title-Update: 0
 Options:
   Min-Click-Delay: 100
-
 Events:
   Open:
-    - 'sound: minecraft:block.chest.open'
+  - 'sound: minecraft:block.chest.open'
   Close:
-    - 'sound: minecraft:block.chest.close'
-
+  - 'sound: minecraft:block.chest.close'
 Layout:
-  - '`#########`'
-  - '`#.......#`'
-  - '`#.......#`'
-  - '`#.......#`'
-  - '`<DST#$#B>`'
+- '`#########`'
+- '`#.......#`'
+- '`#.......#`'
+- '`#.......#`'
+- '`<DST#$#B>`'
 Icons:
   '#':
     display:
@@ -23,55 +21,69 @@ Icons:
       name: ' '
       hide-tooltip: true
   D:
-    action: drop_all
     display:
       material: DROPPER
       name: <yellow>一键扔出全部
       lore:
       - <gray>将当前工偶内部存储的物品全部掉落在脚下
       - <red>请确保附近安全或不被路人拾取
-      click-sound: 'minecraft:ui.button.click'
+    actions:
+      all:
+      - 'sound: minecraft:ui.button.click'
+      - 'handler: drop_all'
   S:
-    action: smelt_all
     display:
       material: BLAST_FURNACE
       name: <gold>一键熔炼
       lore:
       - <gray>将存储内矿石、原木、粘土等直接熔炼
       - <yellow>部分工种需先升级解锁此能力
-      click-sound: 'minecraft:ui.button.click'
+    actions:
+      all:
+      - 'sound: minecraft:ui.button.click'
+      - 'handler: smelt_all'
   T:
-    action: take_all
     display:
       material: HOPPER
       name: <green>全部取出
       lore:
       - <gray>尽可能将库存物品放入你的背包
-      click-sound: 'minecraft:ui.button.click'
+    actions:
+      all:
+      - 'sound: minecraft:ui.button.click'
+      - 'handler: take_all'
   $:
-    action: sell_all
     display:
       material: EMERALD
       name: <aqua>一键出售
       lore:
       - <gray>按价格表与当前等级税率自动出售库存物品
       - <yellow>收益将直接汇入主人金币账户
-      click-sound: 'minecraft:ui.button.click'
+    actions:
+      all:
+      - 'sound: minecraft:ui.button.click'
+      - 'handler: sell_all'
   <:
-    action: prev_page
     display:
       material: ARROW
       name: <yellow>上一页 <gray>({page}/{total_pages})
-      click-sound: 'minecraft:ui.button.click'
+    actions:
+      all:
+      - 'sound: minecraft:ui.button.click'
+      - 'handler: prev_page'
   '>':
-    action: next_page
     display:
       material: ARROW
       name: <yellow>下一页 <gray>({page}/{total_pages})
-      click-sound: 'minecraft:ui.button.click'
+    actions:
+      all:
+      - 'sound: minecraft:ui.button.click'
+      - 'handler: next_page'
   B:
-    action: back
     display:
       material: DARK_OAK_DOOR
       name: <aqua>返回工偶面板
-      click-sound: 'minecraft:ui.button.click'
+    actions:
+      all:
+      - 'sound: minecraft:ui.button.click'
+      - 'handler: back'

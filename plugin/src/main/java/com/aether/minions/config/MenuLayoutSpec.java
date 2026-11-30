@@ -124,7 +124,7 @@ public final class MenuLayoutSpec {
             ? List.of("#########", "#.......#", "#.......#", "#########")
             : base.layout();
 
-        ConfigSection iconsSec = sec.has("Icons") ? sec.section("Icons") : sec.section("icons");
+        ConfigSection iconsSec = sec.section("Icons");
         ItemTemplateSpec filler = new ItemTemplateSpec(Material.GRAY_STAINED_GLASS_PANE, 0, null, Map.of(), " ", List.of(), null);
         ItemTemplateSpec template = null;
         Map<Character, ButtonSpec> buttons = new LinkedHashMap<>();
@@ -135,8 +135,26 @@ public final class MenuLayoutSpec {
             }
             char sym = key.charAt(0);
             ConfigSection icon = iconsSec.section(key);
-            ConfigSection display = icon.has("display") ? icon.section("display") : icon;
-            String action = icon.getString("action", "");
+            ConfigSection display = icon.section("display");
+            String action = "";
+            String sound = null;
+            if (icon.has("actions")) {
+                ConfigSection actionsSec = icon.section("actions");
+                for (String clickKey : actionsSec.keys()) {
+                    for (String line : actionsSec.getStringList(clickKey)) {
+                        if (line == null) continue;
+                        String trimmed = line.trim();
+                        String lower = trimmed.toLowerCase(java.util.Locale.ROOT);
+                        if (lower.startsWith("handler:") && action.isEmpty()) {
+                            action = trimmed.substring("handler:".length()).trim();
+                        } else if (lower.equals("close") && action.isEmpty()) {
+                            action = "close";
+                        } else if (lower.startsWith("sound:") && sound == null) {
+                            sound = trimmed.substring("sound:".length()).trim();
+                        }
+                    }
+                }
+            }
             if (sym == '#' && action.isBlank()) {
                 filler = MinionCodecs.parseItemSection(display, Material.GRAY_STAINED_GLASS_PANE);
                 continue;
@@ -148,8 +166,6 @@ public final class MenuLayoutSpec {
             ItemTemplateSpec item = MinionCodecs.parseItemSection(display, Material.STONE);
             String perm = icon.getString("permission", "");
             if (perm != null && perm.isBlank()) perm = null;
-            String sound = icon.getString("click-sound", "");
-            if (sound != null && sound.isBlank()) sound = null;
             java.util.Set<String> visJobs = new java.util.HashSet<>();
             for (String j : icon.getStringList("visible-jobs")) {
                 if (j != null && !j.isBlank()) {

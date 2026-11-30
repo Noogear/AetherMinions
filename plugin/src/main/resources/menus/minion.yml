@@ -1,21 +1,19 @@
 # AetherMinions 菜单配置 (minion) - Aether 声明式 YAML 格式
-Title: '<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>{name}'
+Title: <gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>{name}
 Title-Update: 0
 Options:
   Min-Click-Delay: 100
-
 Events:
   Open:
-    - 'sound: minecraft:block.chest.open'
+  - 'sound: minecraft:block.chest.open'
   Close:
-    - 'sound: minecraft:block.chest.close'
-
+  - 'sound: minecraft:block.chest.close'
 Layout:
-  - '`##W#I#O##`'
-  - '`#S#+#R#E#`'
-  - '`#F#M#C#T#`'
-  - '`#G#U#K#P#`'
-  - '`##X#B#Q##`'
+- '`##W#I#O##`'
+- '`#S#+#R#E#`'
+- '`#F#M#C#T#`'
+- '`#G#U#K#P#`'
+- '`##X#B#Q##`'
 Icons:
   '#':
     display:
@@ -23,7 +21,6 @@ Icons:
       name: ' '
       hide-tooltip: true
   I:
-    action: info
     display:
       material: PLAYER_HEAD
       skin: mirror
@@ -36,9 +33,11 @@ Icons:
       - '<gray>作业间隔: <white>{interval} ticks <gray>| 范围: <white>{range}'
       - '<gray>绑定容器: {chest}'
       - '<gray>朝向: <yellow>{facing} <gray>| 位置: <white>{world} ({x},{y},{z})'
-      click-sound: 'minecraft:ui.button.click'
+    actions:
+      all:
+      - 'sound: minecraft:ui.button.click'
+      - 'handler: info'
   S:
-    action: open_storage
     display:
       material: CHEST
       name: <gold>打开存储仓库
@@ -46,9 +45,11 @@ Icons:
       - '<gray>当前库存: <yellow>{items}<gray>/<gold>{max_items}'
       - <gray>支持取出、一键熔炼与一键出售
       - <green>点击进入仓库
-      click-sound: 'minecraft:ui.button.click'
+    actions:
+      all:
+      - 'sound: minecraft:ui.button.click'
+      - 'handler: open_storage'
   +:
-    action: upgrade
     display:
       material: EXPERIENCE_BOTTLE
       name: <green>升级工偶
@@ -56,27 +57,33 @@ Icons:
       - '<gray>当前等级: <gold>Lv.{level} <gray>/ {max_level}'
       - '<gray>下一级费用: <gold>{upgrade_price}'
       - <yellow>点击消耗金币提升作业效率与存储上限
-      click-sound: 'minecraft:ui.button.click'
+    actions:
+      all:
+      - 'sound: minecraft:ui.button.click'
+      - 'handler: upgrade'
   R:
-    action: rotate
     display:
       material: COMPASS
       name: <aqua>顺时针旋转朝向
       lore:
       - '<gray>当前朝向: <yellow>{facing}'
       - <green>点击旋转 90°
-      click-sound: 'minecraft:ui.button.click'
+    actions:
+      all:
+      - 'sound: minecraft:ui.button.click'
+      - 'handler: rotate'
   E:
-    action: collect_exp
     display:
       material: ENCHANTING_TABLE
       name: <light_purple>提取累计经验
       lore:
       - '<gray>可提取经验: <yellow>{exp}'
       - <green>点击提取到自身经验条
-      click-sound: 'minecraft:ui.button.click'
+    actions:
+      all:
+      - 'sound: minecraft:ui.button.click'
+      - 'handler: collect_exp'
   F:
-    action: feed_money
     display:
       material: GOLD_INGOT
       name: <gold>金币快速喂食
@@ -84,18 +91,22 @@ Icons:
       - '<gray>当前饱食度: <green>{hunger}<gray>/<dark_green>{max_hunger}'
       - '<gray>补满费用: <gold>{feed_price}'
       - <yellow>点击直接付钱补满饱食度
-      click-sound: 'minecraft:ui.button.click'
+    actions:
+      all:
+      - 'sound: minecraft:ui.button.click'
+      - 'handler: feed_money'
   M:
-    action: open_feed_food
     display:
       material: COOKED_BEEF
       name: <green>食物投喂槽
       lore:
       - <gray>打开虚拟投喂槽放入食物喂食
       - <gray>支持苹果、面包、能量金苹果等食物
-      click-sound: 'minecraft:ui.button.click'
+    actions:
+      all:
+      - 'sound: minecraft:ui.button.click'
+      - 'handler: open_feed_food'
   C:
-    action: link_chest
     display:
       material: TRAPPED_CHEST
       name: <yellow>绑定 / 解绑箱子
@@ -103,18 +114,22 @@ Icons:
       - '<gray>当前绑定: {chest}'
       - <green>左键 <gray>» 进入箱子点选模式
       - <red>Shift+点击 <gray>» 解除当前绑定
-      click-sound: 'minecraft:ui.button.click'
+    actions:
+      all:
+      - 'sound: minecraft:ui.button.click'
+      - 'handler: link_chest'
   T:
-    action: teleport
     display:
       material: ENDER_PEARL
       name: <aqua>传送到此工偶
       lore:
       - '<gray>坐标: <white>{world} ({x}, {y}, {z})'
       - '<gray>传送费用: <gold>{teleport_price}'
-      click-sound: 'minecraft:ui.button.click'
+    actions:
+      all:
+      - 'sound: minecraft:ui.button.click'
+      - 'handler: teleport'
   G:
-    action: open_settings
     display:
       material: COMPARATOR
       name: <white>功能开关与改名
@@ -122,51 +137,63 @@ Icons:
       - '<gray>全息: <white>{hologram} <gray>| 粒子: <white>{particle}'
       - '<gray>内部存储: <white>{storage_state}'
       - <yellow>点击进入详细设置
-      click-sound: 'minecraft:ui.button.click'
+    actions:
+      all:
+      - 'sound: minecraft:ui.button.click'
+      - 'handler: open_settings'
   U:
-    action: open_users
     display:
       material: WRITABLE_BOOK
       name: <aqua>信任成员管理
       lore:
       - '<gray>当前信任人数: <yellow>{trusted_count}'
       - <green>管理可协助开启控制面板的好友
-      click-sound: 'minecraft:ui.button.click'
+    actions:
+      all:
+      - 'sound: minecraft:ui.button.click'
+      - 'handler: open_users'
   K:
-    action: open_skins
     display:
       material: LEATHER_CHESTPLATE
       name: <light_purple>皮肤外观切换
       lore:
       - '<gray>当前皮肤: <aqua>{skin}'
       - <yellow>支持盔甲架搭配与纯发包 PLAYER 玩家分身
-      click-sound: 'minecraft:ui.button.click'
+    actions:
+      all:
+      - 'sound: minecraft:ui.button.click'
+      - 'handler: open_skins'
   P:
-    action: open_particles
     display:
       material: BLAZE_POWDER
       name: <gold>工作粒子特效
       lore:
       - '<gray>当前粒子: <aqua>{particle_type}'
       - <green>选择发包粒子特效样式
-      click-sound: 'minecraft:ui.button.click'
+    actions:
+      all:
+      - 'sound: minecraft:ui.button.click'
+      - 'handler: open_particles'
   X:
-    action: pickup
     display:
       material: NETHERITE_PICKAXE
       name: <red>回收工偶
       lore:
       - <gray>收回工偶为随身携带的放置物品
       - <yellow>内部剩余存储物品将安全掉落在脚下
-      click-sound: 'minecraft:ui.button.click'
+    actions:
+      all:
+      - 'sound: minecraft:ui.button.click'
+      - 'handler: pickup'
   B:
-    action: back
     display:
       material: DARK_OAK_DOOR
       name: <aqua>返回
-      click-sound: 'minecraft:ui.button.click'
+    actions:
+      all:
+      - 'sound: minecraft:ui.button.click'
+      - 'handler: back'
   W:
-    action: manage_tool
     visible-jobs:
     - miner
     - generator
@@ -181,19 +208,26 @@ Icons:
       - <gray>装备玩家自带附魔工具（支持时运/精准采集/抢夺/效率等）
       - <green>左键 <gray>» 装备/替换主手所持工具
       - <yellow>右键 <gray>» 取回当前装备的工具
-      click-sound: 'minecraft:ui.button.click'
+    actions:
+      all:
+      - 'sound: minecraft:ui.button.click'
+      - 'handler: manage_tool'
   O:
-    action: open_upgrades
     display:
       material: NETHER_STAR
       name: <gold>插件槽与加速燃料
       lore:
       - <gray>管理压缩机、自动熔炼、自动出售、范围扩张与燃料
       - <green>点击打开插件槽面板
-      click-sound: 'minecraft:ui.button.click'
+    actions:
+      all:
+      - 'sound: minecraft:ui.button.click'
+      - 'handler: open_upgrades'
   Q:
-    action: close
     display:
       material: BARRIER
       name: <red>关闭
-      click-sound: 'minecraft:ui.button.click'
+    actions:
+      all:
+      - 'sound: minecraft:ui.button.click'
+      - close

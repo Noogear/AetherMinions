@@ -334,7 +334,7 @@ public final class WorldAndPlayerBridge implements Listener {
         }
 
         String maxText = maxAllowed == Integer.MAX_VALUE
-            ? runtime.config().uiLabels().infinityText()
+            ? runtime.config().messages().raw("ui-labels.infinity-text")
             : String.valueOf(maxAllowed);
         runtime.config().messages().send(
             player,

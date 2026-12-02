@@ -1,6 +1,6 @@
 package com.aether.minions.api.job;
 
-import com.aether.minions.api.appearance.ItemTemplateSpec;
+import com.aether.gui.item.GuiItemSpec;
 import com.aether.minions.api.model.EntityModelType;
 
 /**
@@ -14,7 +14,7 @@ public record JobDefinition(
     double shopPrice,
     boolean showOnShop,
     double feedMoneyPrice,
-    ItemTemplateSpec placeItemTemplate,
+    GuiItemSpec placeItemTemplate,
     int maxLevel
 ) {
 }

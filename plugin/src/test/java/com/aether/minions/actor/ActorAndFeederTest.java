@@ -6,8 +6,8 @@ import com.aether.minions.api.model.MinionFacing;
 import com.aether.minions.api.model.MinionLogEntry;
 import com.aether.minions.api.model.MinionSettings;
 import com.aether.minions.api.model.MinionSnapshot;
-import com.aether.minions.appearance.ItemFactory;
-import com.aether.minions.appearance.SkinService;
+import com.aether.packet.PacketItemFactory;
+import com.aether.hook.skin.SkinService;
 import com.aether.minions.config.PluginConfig;
 import com.aether.protection.ProtectionService;
 import com.aether.hook.economy.VaultEconomyBridge;
@@ -201,7 +201,7 @@ class ActorAndFeederTest {
         @Override public @Nullable PacketDispatcher packetDispatcher() { return null; }
         @Override public @Nullable PacketInteractionRouter<UUID> interactionRouter() { return null; }
         @Override public @Nullable SkinService skinService() { return null; }
-        @Override public @Nullable ItemFactory itemFactory() { return null; }
+        @Override public @Nullable PacketItemFactory itemFactory() { return null; }
         @Override public OnlineOwnerRegistry onlineOwners() { return owners; }
         @Override public LoadedChunkRegistry loadedChunks() { return chunks; }
         @Override public void emitParticles(UUID minionId, @Nullable String particleName, List<BlockPos> points, int count) {}

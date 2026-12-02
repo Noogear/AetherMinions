@@ -207,7 +207,7 @@ public final class SlayerJob implements JobStrategy {
         if (!extras.slayerScaleWithTool() || level.handTool() == null) {
             return base;
         }
-        double toolBonus = switch (level.handTool().material()) {
+        double toolBonus = switch (com.aether.gui.item.GuiItems.resolveMaterial(level.handTool().material(), org.bukkit.Material.AIR)) {
             case WOODEN_SWORD, GOLDEN_SWORD -> 4.0;
             case STONE_SWORD -> 5.0;
             case IRON_SWORD -> 6.0;
@@ -215,7 +215,7 @@ public final class SlayerJob implements JobStrategy {
             case NETHERITE_SWORD -> 8.0;
             default -> 0.0;
         };
-        int sharp = level.handTool().enchantments().getOrDefault(org.bukkit.NamespacedKey.minecraft("sharpness"), 0);
+        int sharp = level.handTool().enchantments().getOrDefault("minecraft:sharpness", level.handTool().enchantments().getOrDefault("sharpness", 0));
         double enchBonus = sharp > 0 ? 0.5 * sharp + 0.5 : 0.0;
         return Math.max(base, base + enchBonus + Math.max(0.0, toolBonus - 4.0));
     }

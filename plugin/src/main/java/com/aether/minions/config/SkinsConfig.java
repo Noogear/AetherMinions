@@ -3,9 +3,9 @@ package com.aether.minions.config;
 import com.aether.config.annotation.Comment;
 import com.aether.config.annotation.Header;
 import com.aether.config.annotation.Version;
-import com.aether.minions.api.appearance.ItemTemplateSpec;
+import com.aether.gui.item.GuiItemSpec;
 import com.aether.minions.api.appearance.MinionSkinSpec;
-import com.aether.minions.api.appearance.SkinSource;
+import com.aether.hook.skin.SkinSource;
 import com.aether.minions.api.model.EntityModelType;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -43,12 +43,12 @@ public record SkinsConfig(
         String displayName,
         EntityModelType modelType,
         String playerSkin,
-        @Nullable ItemTemplateSpec helmet,
-        @Nullable ItemTemplateSpec chestplate,
-        @Nullable ItemTemplateSpec leggings,
-        @Nullable ItemTemplateSpec boots,
+        @Nullable GuiItemSpec helmet,
+        @Nullable GuiItemSpec chestplate,
+        @Nullable GuiItemSpec leggings,
+        @Nullable GuiItemSpec boots,
         String permission,
-        @Nullable ItemTemplateSpec icon,
+        @Nullable GuiItemSpec icon,
         @Nullable MinionPoseSpec pose,
         @Nullable String animationStyle
     ) {
@@ -56,12 +56,12 @@ public record SkinsConfig(
             String displayName,
             EntityModelType modelType,
             String playerSkin,
-            @Nullable ItemTemplateSpec helmet,
-            @Nullable ItemTemplateSpec chestplate,
-            @Nullable ItemTemplateSpec leggings,
-            @Nullable ItemTemplateSpec boots,
+            @Nullable GuiItemSpec helmet,
+            @Nullable GuiItemSpec chestplate,
+            @Nullable GuiItemSpec leggings,
+            @Nullable GuiItemSpec boots,
             String permission,
-            @Nullable ItemTemplateSpec icon
+            @Nullable GuiItemSpec icon
         ) {
             this(displayName, modelType, playerSkin, helmet, chestplate, leggings, boots, permission, icon, null, null);
         }
@@ -87,34 +87,34 @@ public record SkinsConfig(
             "<aqua>赛博骑士",
             EntityModelType.ARMOR_STAND,
             null,
-            new ItemTemplateSpec(Material.PLAYER_HEAD, 0, null, Map.<NamespacedKey, Integer>of(), null, List.of(), SkinSource.MIRROR),
-            new ItemTemplateSpec(Material.LEATHER_CHESTPLATE, 0, 0x00D4FF, Map.of(), null, List.of(), null),
-            new ItemTemplateSpec(Material.LEATHER_LEGGINGS, 0, 0x0088CC, Map.of(), null, List.of(), null),
-            new ItemTemplateSpec(Material.LEATHER_BOOTS, 0, 0x004466, Map.of(), null, List.of(), null),
+            new GuiItemSpec("PLAYER_HEAD", 1, null, List.of(), false, false, null, null, "mirror", null, List.of(), null, Map.of(), null, null),
+            new GuiItemSpec("LEATHER_CHESTPLATE", 1, null, List.of(), false, false, null, null, null, "#00D4FF", List.of(), null, Map.of(), null, null),
+            new GuiItemSpec("LEATHER_LEGGINGS", 1, null, List.of(), false, false, null, null, null, "#0088CC", List.of(), null, Map.of(), null, null),
+            new GuiItemSpec("LEATHER_BOOTS", 1, null, List.of(), false, false, null, null, null, "#004466", List.of(), null, Map.of(), null, null),
             "aetherminions.skin.cyber_knight",
-            new ItemTemplateSpec(Material.DIAMOND_HELMET, 0, null, Map.of(), "<aqua>赛博骑士皮肤", List.of("<gray>切换为赛博骑士盔甲外观"), null)
+            new GuiItemSpec("DIAMOND_HELMET", 1, "<aqua>赛博骑士皮肤", List.of("<gray>切换为赛博骑士盔甲外观"), false, false, null, null, null, null, List.of(), null, Map.of(), null, null)
         ));
         map.put("owner-mirror", new SkinEntry(
             "<gold>分身傀儡（真人模型）",
             EntityModelType.PLAYER,
             "mirror",
             null,
-            new ItemTemplateSpec(Material.IRON_CHESTPLATE, 0, null, Map.of(), null, List.of(), null),
+            GuiItemSpec.simple("IRON_CHESTPLATE"),
             null,
-            new ItemTemplateSpec(Material.IRON_BOOTS, 0, null, Map.of(), null, List.of(), null),
+            GuiItemSpec.simple("IRON_BOOTS"),
             "aetherminions.skin.owner_mirror",
-            new ItemTemplateSpec(Material.PLAYER_HEAD, 0, null, Map.of(), "<gold>主人分身（玩家模型）", List.of("<gray>以真人玩家实体形象出现", "<gray>实时镜像主人自身皮肤"), SkinSource.MIRROR)
+            new GuiItemSpec("PLAYER_HEAD", 1, "<gold>主人分身（玩家模型）", List.of("<gray>以真人玩家实体形象出现", "<gray>实时镜像主人自身皮肤"), false, false, null, null, "mirror", null, List.of(), null, Map.of(), null, null)
         ));
         map.put("crimson-mage", new SkinEntry(
             "<red>绯红术士",
             EntityModelType.ARMOR_STAND,
             null,
-            new ItemTemplateSpec(Material.REDSTONE_BLOCK, 0, null, Map.of(), null, List.of(), null),
-            new ItemTemplateSpec(Material.LEATHER_CHESTPLATE, 0, 0xD12828, Map.of(), null, List.of(), null),
-            new ItemTemplateSpec(Material.LEATHER_LEGGINGS, 0, 0x8C1515, Map.of(), null, List.of(), null),
-            new ItemTemplateSpec(Material.LEATHER_BOOTS, 0, 0x450808, Map.of(), null, List.of(), null),
+            GuiItemSpec.simple("REDSTONE_BLOCK"),
+            new GuiItemSpec("LEATHER_CHESTPLATE", 1, null, List.of(), false, false, null, null, null, "#D12828", List.of(), null, Map.of(), null, null),
+            new GuiItemSpec("LEATHER_LEGGINGS", 1, null, List.of(), false, false, null, null, null, "#8C1515", List.of(), null, Map.of(), null, null),
+            new GuiItemSpec("LEATHER_BOOTS", 1, null, List.of(), false, false, null, null, null, "#450808", List.of(), null, Map.of(), null, null),
             "aetherminions.skin.crimson_mage",
-            new ItemTemplateSpec(Material.BLAZE_POWDER, 0, null, Map.of(), "<red>绯红术士皮肤", List.of("<gray>烈焰红主题装扮"), null)
+            new GuiItemSpec("BLAZE_POWDER", 1, "<red>绯红术士皮肤", List.of("<gray>烈焰红主题装扮"), false, false, null, null, null, null, List.of(), null, Map.of(), null, null)
         ));
         return new SkinsConfig(map);
     }

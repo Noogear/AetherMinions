@@ -1,7 +1,7 @@
 package com.aether.minions.actor;
-import com.aether.minions.api.appearance.ItemTemplateSpec;
+import com.aether.gui.item.GuiItemSpec;
 import com.aether.minions.api.appearance.MinionSkinSpec;
-import com.aether.minions.api.appearance.SkinSource;
+import com.aether.hook.skin.SkinSource;
 import com.aether.minions.api.event.MinionFeedEvent;
 import com.aether.minions.api.event.MinionSellEvent;
 import com.aether.minions.api.event.MinionUpgradeEvent;
@@ -19,8 +19,8 @@ import com.aether.minions.job.ToolSupport;
 import com.aether.common.metrics.SlidingSalesTracker;
 import com.aether.common.format.NumberFormatUtil;
 import io.github.retrooper.packetevents.util.SpigotConversionUtil;
-import com.aether.minions.appearance.ItemFactory;
-import com.aether.minions.appearance.SkinService;
+import com.aether.packet.PacketItemFactory;
+import com.aether.hook.skin.SkinService;
 import com.aether.minions.config.JobSpec;
 import com.aether.minions.config.MainConfig;
 import com.aether.config.paper.MessageBundle;
@@ -220,7 +220,7 @@ final class MinionVisualController {
 
     EnumMap<EquipmentSlot, com.github.retrooper.packetevents.protocol.item.ItemStack> buildEquipmentPacketMap() {
         EnumMap<EquipmentSlot, com.github.retrooper.packetevents.protocol.item.ItemStack> map = new EnumMap<>(EquipmentSlot.class);
-        ItemFactory factory = actor.services.itemFactory();
+        PacketItemFactory factory = actor.services.itemFactory();
         JobSpec job = resolveJobSpec();
         if (factory == null || job == null) {
             return map;
@@ -230,25 +230,25 @@ final class MinionVisualController {
         JobSpec.ArmorSpec baseArmor = job.armor();
         JobSpec.JobLevelSpec lv = job.levelConfig(actor.level);
 
-        ItemTemplateSpec helmet = skin != null && skin.helmet() != null ? skin.helmet() : baseArmor.helmet();
-        ItemTemplateSpec chest = skin != null && skin.chestplate() != null ? skin.chestplate() : baseArmor.chestplate();
-        ItemTemplateSpec legs = skin != null && skin.leggings() != null ? skin.leggings() : baseArmor.leggings();
-        ItemTemplateSpec boots = skin != null && skin.boots() != null ? skin.boots() : baseArmor.boots();
+        GuiItemSpec helmet = skin != null && skin.helmet() != null ? skin.helmet() : baseArmor.helmet();
+        GuiItemSpec chest = skin != null && skin.chestplate() != null ? skin.chestplate() : baseArmor.chestplate();
+        GuiItemSpec legs = skin != null && skin.leggings() != null ? skin.leggings() : baseArmor.leggings();
+        GuiItemSpec boots = skin != null && skin.boots() != null ? skin.boots() : baseArmor.boots();
 
         EntityModelType targetModel = resolveDesiredModel();
         if (targetModel == EntityModelType.ARMOR_STAND) {
-            putEquip(map, EquipmentSlot.HELMET, factory.buildPacketItem(helmet, actor.ownerId, actor.ownerName));
+            putEquip(map, EquipmentSlot.HELMET, factory.toPacket(helmet, actor.ownerId, actor.ownerName));
         }
-        putEquip(map, EquipmentSlot.CHEST_PLATE, factory.buildPacketItem(chest, actor.ownerId, actor.ownerName));
-        putEquip(map, EquipmentSlot.LEGGINGS, factory.buildPacketItem(legs, actor.ownerId, actor.ownerName));
-        putEquip(map, EquipmentSlot.BOOTS, factory.buildPacketItem(boots, actor.ownerId, actor.ownerName));
+        putEquip(map, EquipmentSlot.CHEST_PLATE, factory.toPacket(chest, actor.ownerId, actor.ownerName));
+        putEquip(map, EquipmentSlot.LEGGINGS, factory.toPacket(legs, actor.ownerId, actor.ownerName));
+        putEquip(map, EquipmentSlot.BOOTS, factory.toPacket(boots, actor.ownerId, actor.ownerName));
         ItemStack customHand = actor.services.config().main().gameplay().tools().enabled()
             ? actor.cachedCustomTool
             : null;
         if (customHand != null && !customHand.getType().isAir()) {
             putEquip(map, EquipmentSlot.MAIN_HAND, SpigotConversionUtil.fromBukkitItemStack(customHand));
         } else {
-            putEquip(map, EquipmentSlot.MAIN_HAND, factory.buildPacketItem(lv.handTool(), actor.ownerId, actor.ownerName));
+            putEquip(map, EquipmentSlot.MAIN_HAND, factory.toPacket(lv.handTool(), actor.ownerId, actor.ownerName));
         }
         return map;
     }
@@ -321,14 +321,14 @@ final class MinionVisualController {
     }
 
     String cachedStatusLabel() {
-        var labels = actor.services.config().uiLabels();
+        var msgs = actor.services.config().messages();
         if (!actor.settings.working()) {
-            return labels.statusPaused();
+            return msgs.raw("ui-labels.status-paused");
         }
         if (!actor.services.config().main().gameplay().disableHunger() && actor.hunger <= 0) {
-            return labels.statusHungry();
+            return msgs.raw("ui-labels.status-hungry");
         }
-        return labels.statusWorking();
+        return msgs.raw("ui-labels.status-working");
     }
 
     void flushDirtyNodePackets() {

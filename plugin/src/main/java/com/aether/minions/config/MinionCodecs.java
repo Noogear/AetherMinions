@@ -7,8 +7,9 @@ import com.aether.config.node.ConfigNode;
 import com.aether.config.paper.PaperCodecs;
 import com.aether.config.view.ConfigSection;
 import com.aether.config.view.ConfigValue;
-import com.aether.minions.api.appearance.ItemTemplateSpec;
-import com.aether.minions.api.appearance.SkinSource;
+import com.aether.gui.item.GuiItemSpec;
+import com.aether.gui.menu.MenuParser;
+import com.aether.hook.skin.SkinSource;
 import com.aether.minions.api.model.EntityModelType;
 import com.aether.minions.api.model.FilterMode;
 import com.aether.minions.api.model.MinionFacing;
@@ -117,26 +118,37 @@ public final class MinionCodecs {
         (src, ctx) -> ConfigNode.ScalarNode.of(encodeSkinSource(src))
     );
 
-    public static final ConfigCodec<ItemTemplateSpec> ITEM_TEMPLATE = ConfigCodec.of(
+    public static final ConfigCodec<GuiItemSpec> GUI_ITEM = ConfigCodec.of(
         val -> {
             if (val.node() instanceof ConfigNode.ScalarNode) {
-                Material mat = parseMaterial(val.asString("STONE"), Material.STONE);
-                return ItemTemplateSpec.ofMaterial(mat);
+                return GuiItemSpec.simple(val.asString("STONE"));
             }
             ConfigSection sec = val.asSection();
-            return parseItemSection(sec, Material.STONE);
+            GuiItemSpec parsed = MenuParser.parseDisplay(sec);
+            if (parsed.head() == null && sec.has("skin")) {
+                String skin = sec.getString("skin", null);
+                if (skin != null && !skin.isBlank()) {
+                    return new GuiItemSpec(
+                        parsed.material() != null ? parsed.material() : "PLAYER_HEAD",
+                        parsed.amount(), parsed.name(), parsed.lore(), parsed.glow(), parsed.hideTooltip(),
+                        parsed.itemModel(), parsed.customModelData(), skin.trim(), parsed.color(),
+                        parsed.itemFlags(), parsed.clickSound(), parsed.enchantments(), parsed.trimMaterial(), parsed.trimPattern()
+                    );
+                }
+            }
+            return parsed;
         },
         (spec, ctx) -> {
             List<ConfigNode.MapEntry> entries = new java.util.ArrayList<>();
-            entries.add(ConfigNode.MapEntry.of("material", ConfigNode.ScalarNode.of(spec.material().name())));
-            if (spec.customModelData() > 0) {
+            entries.add(ConfigNode.MapEntry.of("material", ConfigNode.ScalarNode.of(spec.material() != null ? spec.material() : "STONE")));
+            if (spec.customModelData() != null && spec.customModelData() > 0) {
                 entries.add(ConfigNode.MapEntry.of("custom-model-data", ConfigNode.ScalarNode.of(spec.customModelData())));
             }
-            if (spec.leatherColorRgb() != null) {
-                entries.add(ConfigNode.MapEntry.of("color", ConfigNode.ScalarNode.of(String.format("#%06X", spec.leatherColorRgb() & 0xFFFFFF))));
+            if (spec.color() != null) {
+                entries.add(ConfigNode.MapEntry.of("color", ConfigNode.ScalarNode.of(spec.color())));
             }
-            if (spec.displayName() != null) {
-                entries.add(ConfigNode.MapEntry.of("name", ConfigNode.ScalarNode.of(spec.displayName())));
+            if (spec.name() != null) {
+                entries.add(ConfigNode.MapEntry.of("name", ConfigNode.ScalarNode.of(spec.name())));
             }
             if (!spec.lore().isEmpty()) {
                 List<ConfigNode> loreNodes = spec.lore().stream()
@@ -144,13 +156,13 @@ public final class MinionCodecs {
                     .toList();
                 entries.add(ConfigNode.MapEntry.of("lore", ConfigNode.ListNode.of(loreNodes)));
             }
-            if (spec.skullSkin() != null) {
-                entries.add(ConfigNode.MapEntry.of("skin", ConfigNode.ScalarNode.of(encodeSkinSource(spec.skullSkin()))));
+            if (spec.head() != null) {
+                entries.add(ConfigNode.MapEntry.of("head", ConfigNode.ScalarNode.of(spec.head())));
             }
             if (!spec.enchantments().isEmpty()) {
                 List<ConfigNode.MapEntry> enchEntries = new java.util.ArrayList<>();
                 spec.enchantments().forEach((k, lvl) ->
-                    enchEntries.add(ConfigNode.MapEntry.of(k.asString(), ConfigNode.ScalarNode.of(lvl)))
+                    enchEntries.add(ConfigNode.MapEntry.of(k, ConfigNode.ScalarNode.of(lvl)))
                 );
                 entries.add(ConfigNode.MapEntry.of("enchantments", ConfigNode.MapNode.ofEntries(enchEntries)));
             }
@@ -170,27 +182,7 @@ public final class MinionCodecs {
             .register(MainConfig.TextAlignment.class, TEXT_ALIGNMENT)
             .register(MinionPoseSpec.class, POSE_SPEC)
             .register(SkinSource.class, SKIN_SOURCE)
-            .register(ItemTemplateSpec.class, ITEM_TEMPLATE);
-    }
-
-    public static ItemTemplateSpec parseItemSection(@Nullable ConfigSection sec, Material fallback) {
-        if (sec == null || sec.isEmpty()) {
-            return ItemTemplateSpec.ofMaterial(fallback);
-        }
-        String matRaw = sec.getString("material", fallback.name());
-        SkinSource inlineHead = null;
-        if (matRaw != null && matRaw.trim().toLowerCase(Locale.ROOT).startsWith("head:")) {
-            inlineHead = SkinSource.parse(matRaw.trim().substring("head:".length()).trim());
-            matRaw = "PLAYER_HEAD";
-        }
-        Material material = parseMaterial(matRaw, fallback);
-        int cmd = sec.getInt("custom-model-data", 0);
-        Integer rgb = parseRgbOrNull(sec.getString("color", null));
-        String name = sec.has("name") ? sec.getString("name", null) : null;
-        List<String> lore = sec.has("lore") ? sec.getStringList("lore") : List.of();
-        SkinSource skin = inlineHead;
-        Map<NamespacedKey, Integer> enchantments = parseEnchantments(sec.section("enchantments"));
-        return new ItemTemplateSpec(material, cmd, rgb, enchantments, name, lore, skin);
+            .register(GuiItemSpec.class, GUI_ITEM);
     }
 
     public static Material parseMaterial(@Nullable String raw, Material fallback) {
@@ -199,53 +191,6 @@ public final class MinionCodecs {
         }
         Material mat = Material.matchMaterial(raw.trim());
         return mat != null ? mat : fallback;
-    }
-
-    public static Map<NamespacedKey, Integer> parseEnchantments(@Nullable ConfigSection sec) {
-        if (sec == null || sec.isEmpty()) {
-            return Map.of();
-        }
-        Map<NamespacedKey, Integer> result = new LinkedHashMap<>();
-        var registry = Bukkit.getServer() != null
-            ? RegistryAccess.registryAccess().getRegistry(RegistryKey.ENCHANTMENT)
-            : null;
-        for (String key : sec.keys()) {
-            NamespacedKey ns = NamespacedKey.fromString(key.trim().toLowerCase(Locale.ROOT));
-            if (ns != null && (registry == null || registry.get(ns) != null)) {
-                int lvl = Math.max(1, sec.getInt(key, 1));
-                result.put(ns, lvl);
-            }
-        }
-        return result;
-    }
-
-    public static @Nullable Integer parseRgbOrNull(@Nullable String raw) {
-        if (raw == null || raw.isBlank()) {
-            return null;
-        }
-        String trimmed = raw.trim();
-        if (trimmed.contains(",")) {
-            String[] parts = trimmed.split(",");
-            if (parts.length == 3) {
-                try {
-                    int r = clampByte(Integer.parseInt(parts[0].trim()));
-                    int g = clampByte(Integer.parseInt(parts[1].trim()));
-                    int b = clampByte(Integer.parseInt(parts[2].trim()));
-                    return (r << 16) | (g << 8) | b;
-                } catch (NumberFormatException ignored) {
-                    return null;
-                }
-            }
-        }
-        String hex = trimmed.startsWith("#") ? trimmed.substring(1) : trimmed;
-        if (hex.startsWith("0x") || hex.startsWith("0X")) {
-            hex = hex.substring(2);
-        }
-        try {
-            return Integer.parseInt(hex, 16) & 0xFFFFFF;
-        } catch (NumberFormatException ignored) {
-            return null;
-        }
     }
 
     public static int parseArgb(@Nullable String raw, int fallback) {

@@ -77,8 +77,8 @@ class PluginConfigTest {
         assertEquals(2, config.job("lumberjack").extras().leafExtraRange());
         assertFalse(config.job("feeder").extras().feederFeedOtherFeeders());
 
-        for (Map.Entry<String, MenuLayoutSpec> e : config.menus().entrySet()) {
-            String[] rows = e.getValue().patternArray();
+        for (Map.Entry<String, com.aether.gui.menu.MenuSpec> e : config.menus().entrySet()) {
+            String[] rows = e.getValue().layout().toArray(String[]::new);
             assertTrue(rows.length >= 3, "Menu " + e.getKey() + " too small");
             for (String row : rows) {
                 assertEquals(9, row.length(), "Menu " + e.getKey() + " row length must be 9: " + row);

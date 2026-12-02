@@ -3,8 +3,8 @@ package com.aether.minions.job;
 import com.aether.minions.actor.MinionActor;
 import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.MinionLogEntry;
-import com.aether.minions.appearance.ItemFactory;
-import com.aether.minions.appearance.SkinService;
+import com.aether.packet.PacketItemFactory;
+import com.aether.hook.skin.SkinService;
 import com.aether.minions.config.PluginConfig;
 import com.aether.protection.ProtectionService;
 import com.aether.hook.economy.VaultEconomyBridge;
@@ -53,7 +53,7 @@ public interface JobServices {
 
     @Nullable SkinService skinService();
 
-    @Nullable ItemFactory itemFactory();
+    @Nullable PacketItemFactory itemFactory();
 
     OnlineOwnerRegistry onlineOwners();
 

@@ -1,5 +1,8 @@
 package com.aether.minions.api.appearance;
 
+import com.aether.gui.item.GuiItemSpec;
+import com.aether.hook.skin.SkinSource;
+
 import com.aether.minions.api.model.EntityModelType;
 import org.jetbrains.annotations.Nullable;
 
@@ -14,10 +17,10 @@ public record MinionSkinSpec(
     String displayName,
     EntityModelType modelType,
     @Nullable SkinSource playerSkin,
-    @Nullable ItemTemplateSpec helmet,
-    @Nullable ItemTemplateSpec chestplate,
-    @Nullable ItemTemplateSpec leggings,
-    @Nullable ItemTemplateSpec boots,
+    @Nullable GuiItemSpec helmet,
+    @Nullable GuiItemSpec chestplate,
+    @Nullable GuiItemSpec leggings,
+    @Nullable GuiItemSpec boots,
     @Nullable String permission
 ) {
 

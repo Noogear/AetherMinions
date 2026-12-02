@@ -87,7 +87,7 @@ public final class PlaceholderApiHook extends PlaceholderExpansion {
             }
             int max = runtime.limits().maxPlaceable(offlinePlayer.getPlayer());
             if (max == Integer.MAX_VALUE) {
-                return runtime.config().uiLabels().infinityText();
+                return runtime.config().messages().raw("ui-labels.infinity-text");
             }
             return String.valueOf(Math.max(0, max - owned.size()));
         }
@@ -160,7 +160,7 @@ public final class PlaceholderApiHook extends PlaceholderExpansion {
 
     private String formatLimit(int max) {
         return max == Integer.MAX_VALUE
-            ? runtime.config().uiLabels().infinityText()
+            ? runtime.config().messages().raw("ui-labels.infinity-text")
             : String.valueOf(max);
     }
 

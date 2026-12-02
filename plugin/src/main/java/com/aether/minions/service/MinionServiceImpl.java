@@ -1,7 +1,7 @@
 package com.aether.minions.service;
 
 import com.aether.minions.actor.MinionActor;
-import com.aether.minions.api.appearance.ItemTemplateSpec;
+import com.aether.gui.item.GuiItemSpec;
 import com.aether.minions.api.job.JobDefinition;
 import com.aether.minions.api.model.MinionSnapshot;
 import com.aether.minions.api.port.MinionService;
@@ -98,7 +98,7 @@ public final class MinionServiceImpl implements MinionService {
     @Override
     public Collection<JobDefinition> getJobDefinitions() {
         PluginConfig cfg = runtime.config();
-        ItemTemplateSpec fallback = cfg.main().defaultPlaceItem();
+        GuiItemSpec fallback = cfg.main().defaultPlaceItem();
         List<JobDefinition> out = new ArrayList<>(cfg.jobs().size());
         for (JobSpec spec : cfg.jobs().values()) {
             out.add(spec.toDefinition(fallback));
@@ -130,11 +130,11 @@ public final class MinionServiceImpl implements MinionService {
         int clampedLevel = Math.max(1, Math.min(spec.maxLevel(), level));
         JobSpec.JobLevelSpec lvSpec = spec.levelConfig(clampedLevel);
         int resolvedHunger = initialClampedHunger(hunger, lvSpec.maxHunger());
-        ItemTemplateSpec template = spec.placeItemOverride() != null
+        GuiItemSpec template = spec.placeItemOverride() != null
             ? spec.placeItemOverride()
             : cfg.main().defaultPlaceItem();
 
-        ItemStack stack = runtime.itemFactory().buildBukkit(
+        ItemStack stack = runtime.itemFactory().toBukkit(
             template,
             ownerId,
             ownerName,

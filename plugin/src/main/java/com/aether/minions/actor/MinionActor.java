@@ -1,8 +1,8 @@
 package com.aether.minions.actor;
 
-import com.aether.minions.api.appearance.ItemTemplateSpec;
+import com.aether.gui.item.GuiItemSpec;
 import com.aether.minions.api.appearance.MinionSkinSpec;
-import com.aether.minions.api.appearance.SkinSource;
+import com.aether.hook.skin.SkinSource;
 import com.aether.minions.api.event.MinionFeedEvent;
 import com.aether.minions.api.event.MinionSellEvent;
 import com.aether.minions.api.event.MinionUpgradeEvent;
@@ -20,8 +20,8 @@ import com.aether.minions.job.ToolSupport;
 import com.aether.common.metrics.SlidingSalesTracker;
 import com.aether.common.format.NumberFormatUtil;
 import io.github.retrooper.packetevents.util.SpigotConversionUtil;
-import com.aether.minions.appearance.ItemFactory;
-import com.aether.minions.appearance.SkinService;
+import com.aether.packet.PacketItemFactory;
+import com.aether.hook.skin.SkinService;
 import com.aether.minions.config.JobSpec;
 import com.aether.minions.config.MainConfig;
 import com.aether.config.paper.MessageBundle;

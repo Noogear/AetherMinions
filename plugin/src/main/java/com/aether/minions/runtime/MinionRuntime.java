@@ -17,8 +17,8 @@ import com.aether.minions.api.model.MinionLogType;
 import com.aether.minions.api.model.MinionSettings;
 import com.aether.minions.api.model.MinionSnapshot;
 import com.aether.minions.api.model.MinionStorageEntry;
-import com.aether.minions.appearance.ItemFactory;
-import com.aether.minions.appearance.SkinService;
+import com.aether.packet.PacketItemFactory;
+import com.aether.hook.skin.SkinService;
 import com.aether.hook.skin.SkinsRestorerBridge;
 import com.aether.minions.config.JobSpec;
 import com.aether.minions.config.MainConfig;
@@ -97,7 +97,7 @@ public final class MinionRuntime implements JobServices {
 
     private final SkinsRestorerBridge skinsRestorer;
     private final SkinService skinService;
-    private final ItemFactory itemFactory;
+    private final PacketItemFactory itemFactory;
     private final VaultEconomyBridge economyBridge;
     private final WorthService worthService;
     private final ProtectionService protectionService;
@@ -152,7 +152,7 @@ public final class MinionRuntime implements JobServices {
 
         this.skinsRestorer = new SkinsRestorerBridge();
         this.skinService = new SkinService(skinsRestorer, ioExecutor);
-        this.itemFactory = new ItemFactory(config.messages(), skinService);
+        this.itemFactory = new PacketItemFactory(skinService);
         this.economyBridge = new VaultEconomyBridge();
         this.worthService = new WorthService(config);
         this.protectionService = new ProtectionService(plugin, plugin.getSLF4JLogger(), BYPASS_PROTECTION_PERMISSION);
@@ -431,7 +431,7 @@ public final class MinionRuntime implements JobServices {
         interactionRouter.setDebounceMs(main.performance().interactionDebounceMs());
         limitService.invalidateAll();
         sellNotifier.start();
-        skinService.clearAll();
+        skinService.clearCache();
         for (Player p : Bukkit.getOnlinePlayers()) {
             skinService.cachePlayerTextures(p);
         }
@@ -548,7 +548,7 @@ public final class MinionRuntime implements JobServices {
     }
 
     public void handleOwnerSkinUpdate(UUID ownerId) {
-        skinService.invalidateMirror(ownerId);
+        skinService.invalidatePlayer(ownerId);
         Set<UUID> owned = actorIdsByOwner.get(ownerId);
         if (owned == null || owned.isEmpty()) {
             return;
@@ -817,7 +817,7 @@ public final class MinionRuntime implements JobServices {
     }
 
     @Override
-    public ItemFactory itemFactory() {
+    public PacketItemFactory itemFactory() {
         return itemFactory;
     }
 

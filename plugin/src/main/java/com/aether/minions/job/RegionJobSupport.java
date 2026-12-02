@@ -126,7 +126,7 @@ public final class RegionJobSupport {
         }
         var itemFactory = services.itemFactory();
         return itemFactory != null
-            ? itemFactory.buildBukkit(level.handTool(), snapshot.ownerId(), snapshot.ownerName())
+            ? itemFactory.toBukkit(level.handTool(), snapshot.ownerId(), snapshot.ownerName())
             : new ItemStack(Material.AIR);
     }
 

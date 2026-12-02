@@ -1,6 +1,6 @@
 package com.aether.minions.api;
 
-import com.aether.minions.api.appearance.SkinSource;
+import com.aether.hook.skin.SkinSource;
 import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.FilterMode;
 import com.aether.minions.api.model.MinionFacing;

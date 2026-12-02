@@ -3,7 +3,7 @@ package com.aether.minions.job;
 import com.aether.minions.actor.MinionActor;
 import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.MinionSnapshot;
-import com.aether.minions.appearance.ItemFactory;
+import com.aether.packet.PacketItemFactory;
 import com.aether.minions.config.JobSpec;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;

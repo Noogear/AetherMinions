@@ -9,7 +9,7 @@ import com.aether.packet.EntityIdAllocator;
 import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.EntityModelType;
 import com.aether.minions.api.model.MinionFacing;
-import com.aether.minions.appearance.ItemFactory;
+import com.aether.packet.PacketItemFactory;
 import com.aether.minions.config.MainConfig;
 import com.aether.minions.config.MinionCodecs;
 import com.aether.minions.config.MinionPoseSpec;
@@ -259,7 +259,7 @@ public final class MinionSceneNode {
     public boolean updateVisualAndAlertState(
         VisualState nextState,
         MainConfig.HologramSettings holoCfg,
-        @Nullable ItemFactory itemFactory
+        @Nullable PacketItemFactory itemFactory
     ) {
         boolean stateChanged = this.visualState != nextState;
         this.visualState = nextState;
@@ -293,8 +293,8 @@ public final class MinionSceneNode {
         if (targetMat != null) {
             if (!Objects.equals(this.alertIconMaterial, targetMat)) {
                 this.alertIconMaterial = targetMat;
-                ItemStack peItem = itemFactory.buildPacketItem(
-                    com.aether.minions.api.appearance.ItemTemplateSpec.ofMaterial(targetMat),
+                ItemStack peItem = itemFactory.toPacket(
+                    com.aether.gui.item.GuiItemSpec.simple(targetMat.name()),
                     null,
                     null
                 );

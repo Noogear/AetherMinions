@@ -1,6 +1,5 @@
 package com.aether.minions.gui;
 
-import com.aether.minions.api.appearance.ItemTemplateSpec;
 import net.momirealms.sparrow.ui.inventory.VirtualInventory;
 import net.momirealms.sparrow.ui.item.Item;
 import net.momirealms.sparrow.ui.item.ItemBuilder;
@@ -15,7 +14,12 @@ import net.momirealms.sparrow.ui.window.Window;
 import net.momirealms.sparrow.ui.window.WindowSession;
 
 import com.aether.minions.api.model.MinionLogEntry;
-import com.aether.minions.config.MenuLayoutSpec;
+import com.aether.gui.menu.MenuRegistry;
+import com.aether.gui.menu.MenuSession;
+import com.aether.gui.item.GuiItemSpec;
+import com.aether.gui.item.GuiItems;
+import com.aether.gui.menu.MenuAction;
+import com.aether.gui.menu.MenuSpec;
 import com.aether.config.paper.MessageBundle;
 import com.aether.minions.runtime.MinionRuntime;
 import org.bukkit.Material;
@@ -39,18 +43,9 @@ final class MinionLogsMenu {
     private MinionLogsMenu() {
     }
 
-    static void open(MinionRuntime runtime, Player player, boolean allServer, @Nullable Window parent) {
-        MenuLayoutSpec layout = MenuSupport.resolveLayout(
-            runtime,
-            "logs",
-            "<#47D4FF>工偶操作审计日志",
-            "#########",
-            "#.......#",
-            "#.......#",
-            "#.......#",
-            "###<#>#B#"
-        );
-        int pageSize = Math.max(1, MenuSupport.countChar(layout.patternArray(), '.'));
+    static void open(MenuRegistry registry, MinionRuntime runtime, Player player, boolean allServer, @Nullable Window parent) {
+        MenuSpec layout = MenuSpec.orFallback(runtime.config().menu("logs"), "logs", "<#47D4FF>工偶操作审计日志", MenuSupport.DEFAULT_CLICK_THROTTLE_MS, Material.GRAY_STAINED_GLASS_PANE, List.of("#########", "#.......#", "#.......#", "#.......#", "###<#>#B#"));
+        int pageSize = Math.max(1, layout.countSymbol('.'));
         Page<MinionLogEntry> page = Page.async(
             runtime.ioExecutor(),
             pageIndex -> allServer
@@ -61,22 +56,27 @@ final class MinionLogsMenu {
                 : runtime.storage().countLogsByOwnerSync(player.getUniqueId())
         );
 
-        ItemTemplateSpec template = layout.templateItem() != null
-            ? layout.templateItem()
-            : new ItemTemplateSpec(Material.PAPER, 0, null, Map.of(), "<aqua>{type} <gray>- {actor}", List.of("<gray>详情: <white>{detail}", "<gray>时间: <dark_gray>{time}"), null);
+        GuiItemSpec template = layout.iconDisplay('.');
 
-        var pane = MenuSupport.createPaneBuilder(layout, runtime, player);
-        pane.addIngredient('.', page, log -> Element.item(Item.simple(runtime.itemFactory().buildBukkit(
+        var pane = MenuAction.createPaneBuilder(layout, MenuSupport.SHARED_CACHE, Material.GRAY_STAINED_GLASS_PANE, MenuSupport.DEFAULT_FALLBACK_ROWS);
+        pane.addIngredient('.', page, log -> Element.item(Item.simple(GuiItems.fromSpec(
             template,
-            log.actorId(),
-            log.actorName(),
+            Material.PAPER,
+            GuiItems.mm("<aqua>" + log.logType().name() + " <gray>- " + log.actorName()),
+            List.of(
+                GuiItems.mm("<gray>详情: <white>" + (log.detail() != null ? log.detail() : "-")),
+                GuiItems.mm("<gray>时间: <dark_gray>" + LOG_TIME_FORMAT.format(Instant.ofEpochMilli(log.timestampMs())))
+            ),
+            false,
+            log.actorId() != null ? org.bukkit.Bukkit.getOfflinePlayer(log.actorId()) : null,
             MessageBundle.unparsed("type", log.logType().name()),
             MessageBundle.unparsed("actor", log.actorName()),
             MessageBundle.unparsed("detail", log.detail() != null ? log.detail() : "-"),
             MessageBundle.unparsed("time", LOG_TIME_FORMAT.format(Instant.ofEpochMilli(log.timestampMs())))
         ))));
 
-        MenuSupport.bindStandardNavigation(pane, layout, runtime, player, page, btn -> click -> {});
-        MenuSupport.openOrNavigate(parent, player, runtime.config().messages().deserialize(layout.title()), pane.build(), runtime, null, null);
+        MenuSession session = new MenuSession("logs", new net.kyori.adventure.text.minimessage.tag.resolver.TagResolver[0], java.util.Map.of("page", page));
+        MenuAction.bindStandardNavigation(pane, layout, player, page, registry, session, java.util.Set.of(), MenuSupport.DEFAULT_CLICK_THROTTLE_MS);
+        MenuAction.openOrNavigate(parent, player, runtime.config().messages().deserialize(layout.primaryTitle()), pane.build(), layout, session, registry, null);
     }
 }

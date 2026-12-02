@@ -14,8 +14,8 @@ import com.aether.config.diagnostic.DiagnosticCategory;
 import com.aether.protection.ProbeMode;
 import com.aether.protection.ProbePolicy;
 import com.aether.config.node.SourceSpan;
-import com.aether.minions.api.appearance.ItemTemplateSpec;
-import com.aether.minions.api.appearance.SkinSource;
+import com.aether.gui.item.GuiItemSpec;
+import com.aether.hook.skin.SkinSource;
 import com.aether.minions.api.model.FilterMode;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -63,7 +63,7 @@ public record MainConfig(
     PlaceLimitSettings placeLimits,
 
     @Comment("默认工偶放置物品外观（单个工种也可在 jobs/*.yml 中覆盖）")
-    ItemTemplateSpec defaultPlaceItem,
+    GuiItemSpec defaultPlaceItem,
 
     @Comment("熔炼转化映射表（用于自动熔炼与存储一键熔炼）")
     Map<String, String> smeltConversions,
@@ -90,11 +90,9 @@ public record MainConfig(
         if (feedFoods == null) feedFoods = DEFAULT_FEED_FOODS;
     }
 
-    public static final ItemTemplateSpec DEFAULT_PLACE_ITEM = new ItemTemplateSpec(
-        Material.PLAYER_HEAD,
-        0,
-        null,
-        Map.<NamespacedKey, Integer>of(),
+    public static final GuiItemSpec DEFAULT_PLACE_ITEM = new GuiItemSpec(
+        "PLAYER_HEAD",
+        1,
         "<#47D4FF>{job_name} <gray>[<gold>Lv.{level}<gray>]",
         List.of(
             "<gray>放置即可部署这名工偶开始自动劳作",
@@ -103,7 +101,17 @@ public record MainConfig(
             "<gray>等级: <gold>{level}",
             "<gray>饱食度: <green>{hunger} <gray>| 累计统计: <yellow>{stat}"
         ),
-        SkinSource.MIRROR
+        false,
+        false,
+        null,
+        null,
+        "mirror",
+        null,
+        List.of(),
+        null,
+        Map.of(),
+        null,
+        null
     );
 
     public static final Map<String, String> DEFAULT_SMELT_MAP = Map.ofEntries(

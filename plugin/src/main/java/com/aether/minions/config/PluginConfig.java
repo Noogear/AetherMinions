@@ -1,5 +1,8 @@
 package com.aether.minions.config;
 
+import com.aether.gui.menu.MenuParser;
+import com.aether.gui.menu.MenuSpec;
+
 import com.aether.config.paper.MessageBundle;
 
 import com.aether.config.bind.SyncMode;
@@ -71,7 +74,7 @@ public final class PluginConfig {
     private final ConfigHandle<UpgradesConfig> upgradesHandle;
     private final MessageBundle messageService;
     private final DirectoryConfig<JobSpec> jobsDirectory;
-    private final DirectoryConfig<MenuLayoutSpec> menusDirectory;
+    private final DirectoryConfig<MenuSpec> menusDirectory;
     private final AtomicLong revision = new AtomicLong(1L);
 
     private volatile Map<Material, Material> smeltMap = Map.of();
@@ -111,7 +114,7 @@ public final class PluginConfig {
             .load();
 
         this.menusDirectory = configManager.directory(dataDir.resolve("menus"))
-            .<MenuLayoutSpec>factory(MenuLayoutSpec::parse)
+            .<MenuSpec>factory(MenuParser::parse)
             .fileAsEntry(true)
             .duplicatePolicy(DirectoryConfig.DuplicateKeyPolicy.ERROR_AND_SKIP)
             .defaults(resourceProvider, DirectoryConfig.DefaultSeedPolicy.FILL_MISSING, DEFAULT_MENU_RESOURCES)
@@ -148,7 +151,7 @@ public final class PluginConfig {
         ReloadResult<SkinsConfig> sk = skinsHandle.reload();
         var msg = messageService.reload();
         ReloadResult<Map<String, JobSpec>> jobs = jobsDirectory.reload();
-        ReloadResult<Map<String, MenuLayoutSpec>> menus = menusDirectory.reload();
+        ReloadResult<Map<String, MenuSpec>> menus = menusDirectory.reload();
 
         combined.addAll(m.diagnostics());
         combined.addAll(s.diagnostics());
@@ -223,11 +226,11 @@ public final class PluginConfig {
         return jobsDirectory.get(id != null ? id.toLowerCase(Locale.ROOT) : null);
     }
 
-    public MenuLayoutSpec menu(String id) {
+    public MenuSpec menu(String id) {
         return menusDirectory.get(id != null ? id.toLowerCase(Locale.ROOT) : null);
     }
 
-    public Map<String, MenuLayoutSpec> menus() {
+    public Map<String, MenuSpec> menus() {
         return menusDirectory.all();
     }
 
@@ -235,7 +238,5 @@ public final class PluginConfig {
         return revision.get();
     }
 
-    public UiLabels uiLabels() {
-        return UiLabels.DEFAULT;
-    }
+
 }

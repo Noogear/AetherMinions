@@ -1,8 +1,9 @@
 package com.aether.minions.config;
 
 import com.aether.config.view.ConfigSection;
-import com.aether.minions.api.appearance.ItemTemplateSpec;
-import com.aether.minions.api.appearance.SkinSource;
+import com.aether.gui.item.GuiItemSpec;
+import com.aether.gui.menu.MenuParser;
+import com.aether.hook.skin.SkinSource;
 import com.aether.minions.api.job.JobDefinition;
 import com.aether.minions.api.model.EntityModelType;
 import com.aether.minions.api.model.FilterMode;
@@ -28,10 +29,10 @@ import java.util.TreeMap;
 public final class JobSpec {
 
     public record ArmorSpec(
-        ItemTemplateSpec helmet,
-        ItemTemplateSpec chestplate,
-        ItemTemplateSpec leggings,
-        ItemTemplateSpec boots
+        GuiItemSpec helmet,
+        GuiItemSpec chestplate,
+        GuiItemSpec leggings,
+        GuiItemSpec boots
     ) {
     }
 
@@ -50,7 +51,7 @@ public final class JobSpec {
         int maxHunger,
         int range,
         int upgradePrice,
-        ItemTemplateSpec handTool,
+        GuiItemSpec handTool,
         double dropExpChance,
         boolean smeltAbility,
         boolean sellAbility,
@@ -157,7 +158,7 @@ public final class JobSpec {
     private final double shopPrice;
     private final boolean showOnShop;
     private final double feedMoneyPrice;
-    private final @Nullable ItemTemplateSpec placeItemOverride;
+    private final @Nullable GuiItemSpec placeItemOverride;
     private final ArmorSpec armor;
     private final ParticleSpec particle;
     private final FilterMode filterMode;
@@ -178,7 +179,7 @@ public final class JobSpec {
         double shopPrice,
         boolean showOnShop,
         double feedMoneyPrice,
-        @Nullable ItemTemplateSpec placeItemOverride,
+        @Nullable GuiItemSpec placeItemOverride,
         ArmorSpec armor,
         ParticleSpec particle,
         FilterMode filterMode,
@@ -205,7 +206,7 @@ public final class JobSpec {
         double shopPrice,
         boolean showOnShop,
         double feedMoneyPrice,
-        @Nullable ItemTemplateSpec placeItemOverride,
+        @Nullable GuiItemSpec placeItemOverride,
         ArmorSpec armor,
         ParticleSpec particle,
         FilterMode filterMode,
@@ -283,7 +284,7 @@ public final class JobSpec {
         return feedMoneyPrice;
     }
 
-    public @Nullable ItemTemplateSpec placeItemOverride() {
+    public @Nullable GuiItemSpec placeItemOverride() {
         return placeItemOverride;
     }
 
@@ -343,7 +344,7 @@ public final class JobSpec {
         return extras;
     }
 
-    public JobDefinition toDefinition(ItemTemplateSpec fallbackPlaceItem) {
+    public JobDefinition toDefinition(GuiItemSpec fallbackPlaceItem) {
         return new JobDefinition(
             id,
             translatedName,
@@ -373,8 +374,8 @@ public final class JobSpec {
         boolean showOnShop = sec.getBoolean("show-on-shop", true);
         double feedMoneyPrice = sec.getDouble("feed-money-price", 50.0);
 
-        ItemTemplateSpec placeItem = sec.has("place-item")
-            ? MinionCodecs.parseItemSection(sec.section("place-item"), Material.PLAYER_HEAD)
+        GuiItemSpec placeItem = sec.has("place-item")
+            ? MenuParser.parseDisplay(sec.section("place-item"))
             : null;
 
         ArmorSpec armor = parseArmor(sec.section("armor"));
@@ -406,9 +407,9 @@ public final class JobSpec {
                 continue;
             }
             ConfigSection entry = lvSec.section(key);
-            ItemTemplateSpec handTool = entry.has("hand")
-                ? MinionCodecs.parseItemSection(entry.section("hand"), Material.WOODEN_PICKAXE)
-                : ItemTemplateSpec.ofMaterial(Material.WOODEN_PICKAXE);
+            GuiItemSpec handTool = entry.has("hand")
+                ? MenuParser.parseDisplay(entry.section("hand"))
+                : GuiItemSpec.simple("WOODEN_PICKAXE");
             levels.put(lvl, new JobLevelSpec(
                 lvl,
                 Math.max(1, entry.getInt("action-ticks", 80)),
@@ -432,7 +433,7 @@ public final class JobSpec {
         if (levels.isEmpty()) {
             levels.put(1, new JobLevelSpec(
                 1, 80, 4, 400, 64, 100, 2, 1000,
-                ItemTemplateSpec.ofMaterial(Material.IRON_PICKAXE),
+                GuiItemSpec.simple("IRON_PICKAXE"),
                 25.0, false, false, false, false, 1.0, 5.0
             ));
         }
@@ -456,35 +457,25 @@ public final class JobSpec {
     }
 
     private static ArmorSpec parseArmor(ConfigSection sec) {
-        ItemTemplateSpec helmet = sec.has("helmet")
-            ? MinionCodecs.parseItemSection(sec.section("helmet"), Material.PLAYER_HEAD)
-            : new ItemTemplateSpec(Material.PLAYER_HEAD, 0, null, Map.of(), null, List.of(), SkinSource.MIRROR);
-        ItemTemplateSpec chest = sec.has("chestplate")
-            ? MinionCodecs.parseItemSection(sec.section("chestplate"), Material.LEATHER_CHESTPLATE)
-            : ItemTemplateSpec.ofMaterial(Material.LEATHER_CHESTPLATE);
-        ItemTemplateSpec legs = sec.has("leggings")
-            ? MinionCodecs.parseItemSection(sec.section("leggings"), Material.LEATHER_LEGGINGS)
-            : ItemTemplateSpec.ofMaterial(Material.LEATHER_LEGGINGS);
-        ItemTemplateSpec boots = sec.has("boots")
-            ? MinionCodecs.parseItemSection(sec.section("boots"), Material.LEATHER_BOOTS)
-            : ItemTemplateSpec.ofMaterial(Material.LEATHER_BOOTS);
-        Integer globalRgb = sec.has("color") ? MinionCodecs.parseRgbOrNull(sec.getString("color", null)) : null;
-        if (globalRgb != null) {
-            chest = withColorIfMissing(chest, globalRgb);
-            legs = withColorIfMissing(legs, globalRgb);
-            boots = withColorIfMissing(boots, globalRgb);
+        GuiItemSpec helmet = sec.has("helmet")
+            ? MenuParser.parseDisplay(sec.section("helmet"))
+            : new GuiItemSpec("PLAYER_HEAD", 1, null, List.of(), false, false, null, null, "mirror", null, List.of(), null, Map.of(), null, null);
+        GuiItemSpec chest = sec.has("chestplate")
+            ? MenuParser.parseDisplay(sec.section("chestplate"))
+            : GuiItemSpec.simple("LEATHER_CHESTPLATE");
+        GuiItemSpec legs = sec.has("leggings")
+            ? MenuParser.parseDisplay(sec.section("leggings"))
+            : GuiItemSpec.simple("LEATHER_LEGGINGS");
+        GuiItemSpec boots = sec.has("boots")
+            ? MenuParser.parseDisplay(sec.section("boots"))
+            : GuiItemSpec.simple("LEATHER_BOOTS");
+        String globalColor = sec.has("color") ? sec.getString("color", null) : null;
+        if (globalColor != null && !globalColor.isBlank()) {
+            chest = chest.withColorIfMissing(globalColor.trim());
+            legs = legs.withColorIfMissing(globalColor.trim());
+            boots = boots.withColorIfMissing(globalColor.trim());
         }
         return new ArmorSpec(helmet, chest, legs, boots);
-    }
-
-    private static ItemTemplateSpec withColorIfMissing(ItemTemplateSpec spec, int rgb) {
-        if (spec.leatherColorRgb() != null) {
-            return spec;
-        }
-        return new ItemTemplateSpec(
-            spec.material(), spec.customModelData(), rgb,
-            spec.enchantments(), spec.displayName(), spec.lore(), spec.skullSkin()
-        );
     }
 
     private static ParticleSpec parseParticle(ConfigSection sec) {

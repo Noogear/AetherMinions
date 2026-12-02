@@ -13,10 +13,10 @@ import com.aether.minions.packet.MinionSceneNode;
 import com.aether.packet.PacketDispatcher;
 import com.aether.packet.PacketInteractionRouter;
 import com.aether.minions.packet.StaticMinionSpatialIndex;
+import com.aether.runtime.OnlineOwnerRegistry;
+import com.aether.runtime.loop.ShardedEventLoop;
 import com.aether.runtime.spatial.LoadedChunkRegistry;
-import com.aether.minions.runtime.OnlineOwnerRegistry;
 import com.aether.runtime.spatial.RegionWorkDispatcher;
-import com.aether.minions.runtime.WorkerShard;
 import com.github.retrooper.packetevents.wrapper.PacketWrapper;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.event.Event;
@@ -76,7 +76,7 @@ public interface JobServices {
 
     void refreshHologramViewers(MinionSceneNode node);
 
-    void syncModelReplacement(MinionSceneNode node, int oldPrimaryId, @Nullable WorkerShard shard);
+    void syncModelReplacement(MinionSceneNode node, int oldPrimaryId, @Nullable ShardedEventLoop shard);
 
     default void syncAlertIconToggle(MinionSceneNode node) {
     }

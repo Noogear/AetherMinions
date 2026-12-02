@@ -14,7 +14,7 @@ import com.aether.config.diagnostic.DiagnosticCategory;
 import com.aether.protection.ProbeMode;
 import com.aether.protection.ProbePolicy;
 import com.aether.config.node.SourceSpan;
-import com.aether.gui.item.GuiItemSpec;
+import com.aether.item.GuiItemSpec;
 import com.aether.hook.skin.SkinSource;
 import com.aether.minions.api.model.FilterMode;
 import org.bukkit.Material;
@@ -590,11 +590,41 @@ public record MainConfig(
         @Range(min = 1, max = 100000) int hungerRestore,
         String material,
         int customModelData,
+        @org.jetbrains.annotations.Nullable String itemModel,
         String name,
         List<String> lore
     ) {
+        public FeedFoodSpec(int hungerRestore, String material, int customModelData, String name, List<String> lore) {
+            this(hungerRestore, material, customModelData, null, name, lore);
+        }
+
         public Material resolveMaterial() {
             return MinionCodecs.parseMaterial(material, Material.APPLE);
+        }
+
+        public boolean matches(org.bukkit.inventory.ItemStack item) {
+            if (item == null || item.getType() != resolveMaterial()) {
+                return false;
+            }
+            org.bukkit.inventory.meta.ItemMeta meta = item.getItemMeta();
+            if (itemModel != null && !itemModel.isBlank()) {
+                if (meta == null || !meta.hasItemModel() || meta.getItemModel() == null) {
+                    return false;
+                }
+                if (!itemModel.trim().equalsIgnoreCase(meta.getItemModel().asString())) {
+                    return false;
+                }
+            }
+            if (customModelData > 0) {
+                if (meta == null) {
+                    return false;
+                }
+                List<Float> floats = meta.getCustomModelDataComponent().getFloats();
+                if (floats.isEmpty() || Math.round(floats.getFirst()) != customModelData) {
+                    return false;
+                }
+            }
+            return true;
         }
     }
 

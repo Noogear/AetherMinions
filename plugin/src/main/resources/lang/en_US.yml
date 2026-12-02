@@ -127,3 +127,254 @@ ui-labels:
   anvil-trust-initial-text: "Enter player name"
   unknown-player: "Unknown"
   infinity-text: "Unlimited"
+  state-enabled: "Enabled"
+  state-disabled: "Disabled"
+  state-default: "Default"
+  skin-unlocked: "Unlocked"
+  skin-locked: "Locked"
+  slot-locked: "<red>Locked"
+  slot-empty: "<gray>Empty"
+  slot-timed: "<aqua>{module} <gray>({remain} left)"
+  slot-installed: "<green>{module}"
+  time-min-sec: "{min}m {sec}s"
+  time-sec: "{sec}s"
+  prompt-submit: "<green><bold>Confirm"
+  prompt-cancel: "<red>Cancel"
+  prompt-anvil-lore: "<gray>Click the output slot above to confirm"
+
+ui-menus:
+  common:
+    prev-page: "<yellow>Previous <gray>({page.current}/{page.total})"
+    next-page: "<yellow>Next <gray>({page.current}/{page.total})"
+    back: "<aqua>Back"
+    back-prev: "<aqua>Back"
+    back-main: "<aqua>Back to Main"
+    back-minion: "<aqua>Back to Minion"
+    close: "<red>Close"
+    close-menu: "<red>Close Menu"
+    close-lore:
+      - "<gray>Click to close"
+  main:
+    title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>Main Menu"
+    my-minions-name: "<gradient:#38bdf8:#34d399>My Minions"
+    my-minions-lore:
+      - "<gray>View and manage all your deployed minions"
+      - "<yellow>Click to open list"
+    shop-name: "<gold>Minion Shop"
+    shop-lore:
+      - "<gray>Purchase specialized minions"
+      - "<yellow>Click to open shop"
+    logs-name: "<aqua>Audit Logs"
+    logs-lore:
+      - "<gray>Inspect placement, upgrade, sale, and trust logs"
+      - "<yellow>Click to view paginated logs"
+    admin-name: "<red>Admin Overview"
+    admin-lore:
+      - "<gray>Manage all online and offline minions server-wide"
+      - "<dark_gray>Requires: aetherminions.admin"
+  my-minions:
+    title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>My Minions <gray>(<yellow>{count}<gray>)"
+    entry-name: "<gradient:#38bdf8:#34d399>{name} <gray>[<gold>Lv.{level}<gray>]"
+    entry-lore:
+      - "<gray>Job: <aqua>{job_name}"
+      - "<gray>Status: {status} <gray>| Hunger: <green>{hunger}<gray>/<dark_green>{max_hunger}"
+      - "<gray>Storage: <yellow>{items}<gray>/<gold>{max_items} <gray>| Stats: <aqua>{stat}"
+      - "<gray>Location: <white>{world} ({x}, {y}, {z})"
+      - ""
+      - "<green>Left-Click <gray>» Open minion panel"
+      - "<yellow>Right-Click <gray>» Teleport to minion (<gold>{teleport_price}<gray>)"
+  admin-minions:
+    title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>All Minions <gray>(<yellow>{count}<gray>)"
+    title-filtered: "<red>Admin - {target_name}'s Minions <gray>(<yellow>{count}<gray>)"
+    entry-name: "<gold>{name} <gray>[<aqua>{owner}<gray>]"
+    entry-lore:
+      - "<gray>Job: <white>{job_name} <gray>| Level: <gold>Lv.{level}"
+      - "<gray>Status: {status} <gray>| Hunger: <green>{hunger}<gray>/<dark_green>{max_hunger}"
+      - "<gray>Storage: <yellow>{items}<gray>/<gold>{max_items} <gray>| Stats: <aqua>{stat}"
+      - "<gray>Location: <white>{world} ({x}, {y}, {z})"
+      - ""
+      - "<green>Left-Click <gray>» Teleport"
+      - "<aqua>Right-Click <gray>» Open minion panel"
+  shop:
+    title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>Minion Shop"
+    entry-name: "<gradient:#38bdf8:#34d399>{job_name} <gray>[<aqua>{model_type}<gray>]"
+    entry-lore:
+      - "<gray>Max Level: <gold>Lv.{max_level}"
+      - "<gray>Price: <gold>{price}"
+      - ""
+      - "<green>Click to purchase"
+  minion:
+    title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>{name}"
+    info-name: "<gradient:#38bdf8:#34d399>{name} <gray>[<gold>Lv.{level}/{max_level}<gray>]"
+    info-lore:
+      - "<gray>Owner: <white>{owner} <gray>| Job: <aqua>{job_name}"
+      - "<gray>Status: {status}"
+      - "<gray>Hunger: <green>{hunger}<gray>/<dark_green>{max_hunger} <gray>| EXP: <yellow>{exp}"
+      - "<gray>Storage: <yellow>{items}<gray>/<gold>{max_items} <gray>| Stats: <aqua>{stat}"
+      - "<gray>Interval: <white>{interval} ticks <gray>| Range: <white>{range}"
+      - "<gray>Linked Chest: {chest}"
+      - "<gray>Facing: <yellow>{facing} <gray>| Pos: <white>{world} ({x},{y},{z})"
+    storage-name: "<gold>Open Storage"
+    storage-lore:
+      - "<gray>Stored: <yellow>{items}<gray>/<gold>{max_items}"
+      - "<gray>Withdraw, smelt, or sell stored items"
+      - "<green>Click to open storage"
+    upgrade-name: "<green>Upgrade Minion"
+    upgrade-lore:
+      - "<gray>Level: <gold>Lv.{level} <gray>/ {max_level}"
+      - "<gray>Next Cost: <gold>{upgrade_price}"
+      - "<yellow>Click to upgrade efficiency & storage"
+    rotate-name: "<aqua>Rotate Facing"
+    rotate-lore:
+      - "<gray>Facing: <yellow>{facing}"
+      - "<green>Click to rotate 90°"
+    exp-name: "<light_purple>Collect EXP"
+    exp-lore:
+      - "<gray>Stored EXP: <yellow>{exp}"
+      - "<green>Click to collect"
+    feed-money-name: "<gold>Quick Feed (Money)"
+    feed-money-lore:
+      - "<gray>Hunger: <green>{hunger}<gray>/<dark_green>{max_hunger}"
+      - "<gray>Refill Cost: <gold>{feed_price}"
+      - "<yellow>Click to refill hunger with money"
+    feed-food-name: "<green>Feed Food Tray"
+    feed-food-lore:
+      - "<gray>Open virtual tray to feed food items"
+    chest-name: "<yellow>Link / Unlink Chest"
+    chest-lore:
+      - "<gray>Linked: {chest}"
+      - "<green>Left-Click <gray>» Enter chest link mode"
+      - "<red>Shift+Click <gray>» Unlink current chest"
+    teleport-name: "<aqua>Teleport to Minion"
+    teleport-lore:
+      - "<gray>Pos: <white>{world} ({x}, {y}, {z})"
+      - "<gray>Cost: <gold>{teleport_price}"
+    settings-name: "<white>Settings & Rename"
+    settings-lore:
+      - "<gray>Hologram: <white>{hologram} <gray>| Particle: <white>{particle}"
+      - "<gray>Internal Storage: <white>{storage_state}"
+      - "<yellow>Click to open settings"
+    trust-name: "<aqua>Trusted Members"
+    trust-lore:
+      - "<gray>Trusted Count: <yellow>{trusted_count}"
+      - "<green>Manage players who can access this minion"
+    skins-name: "<light_purple>Appearance Skins"
+    skins-lore:
+      - "<gray>Current Skin: <aqua>{skin}"
+      - "<yellow>Switch armor stand or packet player skins"
+    particles-name: "<gold>Work Particles"
+    particles-lore:
+      - "<gray>Current Particle: <aqua>{particle_type}"
+      - "<green>Choose packet particle effect"
+    pickup-name: "<red>Pick Up Minion"
+    pickup-lore:
+      - "<gray>Return minion as a placeable item"
+      - "<yellow>Remaining stored items drop safely at its feet"
+    tool-name: "<aqua>Custom Enchanted Tool"
+    tool-lore:
+      - "<gray>Equip your own enchanted tool (Fortune/Silk Touch/Looting/etc.)"
+      - "<green>Left-Click <gray>» Equip/swap main-hand tool"
+      - "<yellow>Right-Click <gray>» Unequip current tool"
+    upgrades-name: "<gold>Upgrade Slots & Fuel"
+    upgrades-lore:
+      - "<gray>Manage compactor, auto-smelt, auto-sell, range & fuel"
+      - "<green>Click to open upgrade slots"
+  upgrades:
+    title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>Upgrade Slots <gray>- <white>{name}"
+    slot-1-name: "<green>Slot #1 <gray>(Lv.1)"
+    slot-1-lore:
+      - "<gray>Installed: {slot_0}"
+      - "<gray>Left-Click <white>» Install/replace held module or fuel"
+      - "<gray>Right-Click <white>» Unequip module"
+    slot-2-name: "<green>Slot #2 <gray>(Lv.2)"
+    slot-2-lore:
+      - "<gray>Installed: {slot_1}"
+      - "<gray>Left-Click <white>» Install/replace held module or fuel"
+      - "<gray>Right-Click <white>» Unequip module"
+    slot-3-name: "<green>Slot #3 <gray>(Lv.3)"
+    slot-3-lore:
+      - "<gray>Installed: {slot_2}"
+      - "<gray>Left-Click <white>» Install/replace held module or fuel"
+      - "<gray>Right-Click <white>» Unequip module"
+  storage:
+    title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>Storage <gray>({items}/{max_items})"
+    entry-lore:
+      - ""
+      - "<gray>Total Stored: <yellow>{amount}"
+      - "<green>Left-Click <gray>» Take 1 <gray>| <yellow>Right-Click <gray>» Take 1 Stack"
+      - "<aqua>Shift+Right <gray>» Take All <gray>| <gold>Shift+Left <gray>» Quick Sell"
+    drop-name: "<yellow>Drop All"
+    drop-lore:
+      - "<gray>Drop all stored items at the minion's feet"
+      - "<red>Make sure the area is safe"
+    smelt-name: "<gold>Smelt All"
+    smelt-lore:
+      - "<gray>Smelt ores, logs, and clay in storage"
+      - "<yellow>Some jobs require upgrading to unlock"
+    take-all-name: "<green>Take All"
+    take-all-lore:
+      - "<gray>Move as many stored items as possible into your inventory"
+    sell-all-name: "<aqua>Sell All"
+    sell-all-lore:
+      - "<gray>Sell stored items using price table and level tax"
+      - "<yellow>Proceeds go to the owner's balance"
+  settings:
+    title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>Minion Settings"
+    working-name: "<aqua>Work Toggle <gray>[{status}<gray>]"
+    working-lore:
+      - "<gray>Control whether this minion performs tasks"
+      - "<yellow>Click to pause / resume"
+    hologram-name: "<green>Hologram <gray>[<white>{hologram}<gray>]"
+    hologram-lore:
+      - "<gray>Toggle packet TextDisplay hologram"
+    particle-name: "<gold>Particles <gray>[<white>{particle}<gray>]"
+    particle-lore:
+      - "<gray>Toggle work particle packets"
+    storage-name: "<yellow>Internal Storage <gray>[<white>{storage_state}<gray>]"
+    storage-lore:
+      - "<gray>When off, output only goes to the linked chest"
+    rename-name: "<light_purple>Rename Minion"
+    rename-lore:
+      - "<gray>Current Name: <white>{name}"
+      - "<green>Left-Click <gray>» Enter new nickname"
+      - "<gold>Right-Click <gray>» Reset to default name"
+  manage-users:
+    title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>Trusted Members"
+    entry-name: "<aqua>{target}"
+    entry-lore:
+      - "<gray>Status: <green>Trusted Collaborator"
+      - "<gray>UUID: <dark_gray>{uuid}"
+      - "<red>Click to revoke access"
+    add-name: "<green>Add Trusted Member"
+    add-lore:
+      - "<gray>Click to enter an online player name"
+      - "<yellow>Shares access to this minion's control panel"
+  skins:
+    title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>Minion Skins"
+    entry-name: "<gradient:#38bdf8:#34d399>{skin_name}</gradient>"
+    entry-lore:
+      - "<gray>Skin ID: <aqua>{skin_id} <gray>| Model: <white>{model}"
+      - "<gray>Status: <yellow>{status}"
+      - "<green>Click to apply this skin"
+    reset-name: "<yellow>Reset to Default Skin"
+    reset-lore:
+      - "<gray>Clear custom skin and restore default job appearance"
+  particles:
+    title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>Work Particles"
+    entry-name: "<gradient:#38bdf8:#34d399>{particle}"
+    entry-lore:
+      - "<gray>Zero-tick packet particle effect"
+      - "<green>Click to select"
+  feed-food:
+    title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>Feed Minion"
+    confirm-name: "<green>Confirm Feed"
+    confirm-lore:
+      - "<gray>Consume valid food placed in the tray above"
+      - "<yellow>Unused food is safely returned when closing"
+    back-name: "<aqua>Back (Return Items)"
+  logs:
+    title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>Audit Logs"
+    entry-name: "<gradient:#38bdf8:#34d399>[{type}] <white>{actor}"
+    entry-lore:
+      - "<gray>Detail: <yellow>{detail}"
+      - "<gray>Time: <dark_gray>{time}"

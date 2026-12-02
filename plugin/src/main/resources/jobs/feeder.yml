@@ -1,4 +1,4 @@
-# 供餐员工偶配置（100% 纯异步在 WorkerShard 执行，零 Region 调度，自动喂食附近同主人的饥饿工偶）
+# 供餐员工偶配置（自动喂食附近同主人的饥饿工偶）
 strategy: feeder
 translated-name: "供餐员工偶"
 custom-name: "{owner} 的供餐员"

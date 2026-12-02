@@ -2,14 +2,14 @@ package com.aether.minions.config;
 
 import com.aether.config.annotation.Header;
 import com.aether.config.annotation.Version;
-import org.bukkit.Sound;
+import com.aether.item.GuiItems;
 import org.bukkit.entity.Player;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Sound presets configuration ({@code sounds.yml}) dispatching native Paper player sounds.
+ * Sound presets configuration ({@code sounds.yml}) dispatching native Paper player sounds via {@link GuiItems}.
  */
 @Header({
     "AetherMinions 音效配置文件（格式: 'SOUND_KEY;音量;音调'，空字符串表示静音）"
@@ -34,23 +34,7 @@ public record SoundsConfig(Map<String, String> sounds) {
         if (player == null) {
             return;
         }
-        String spec = sounds.get(key);
-        if (spec == null || spec.isBlank()) {
-            return;
-        }
-        String[] parts = spec.split(";");
-        String soundName = parts[0].trim();
-        float volume = parts.length >= 2 ? parseFloat(parts[1], 0.8f) : 0.8f;
-        float pitch = parts.length >= 3 ? parseFloat(parts[2], 1.0f) : 1.0f;
-        player.playSound(player.getLocation(), soundName.toLowerCase().replace('_', '.'), volume, pitch);
-    }
-
-    private static float parseFloat(String raw, float fallback) {
-        try {
-            return Float.parseFloat(raw.trim());
-        } catch (NumberFormatException ignored) {
-            return fallback;
-        }
+        GuiItems.playClickSound(player, sounds.get(key));
     }
 
     private static Map<String, String> createDefaultMap() {

@@ -1,8 +1,9 @@
-# 工偶商店菜单：浏览并购买不同职业类型的工偶
-title: <gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>工偶雇佣商店
+# 工偶商店菜单
+title: '<lang:ui-menus.shop.title>'
 title-update: 0
 options:
   min-click-delay: 100
+  shared-pane: false
 events:
   open:
   - 'sound: minecraft:block.chest.open'
@@ -18,23 +19,21 @@ icons:
     display:
       material: BLACK_STAINED_GLASS_PANE
       name: ' '
-  .:
+      hide-tooltip: true
+  '.':
+    source: 'minions:shop'
     display:
-      material: head:mirror
-      name: <gradient:#38bdf8:#34d399>{job_name} <gray>[<aqua>{model_type}<gray>]
+      name: '<lang:ui-menus.shop.entry-name>'
       lore:
-      - '<gray>最高等级: <gold>Lv.{max_level}'
-      - '<gray>雇佣价格: <gold>{price} 金币'
-      - ''
-      - <green>点击立即购买部署物品
+      - '<lang:ui-menus.shop.entry-lore>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
       - 'call: buy-minion'
-  <:
+  '<':
     display:
       material: ARROW
-      name: <yellow>上一页 <gray>({page}/{total_pages})
+      name: '<lang:ui-menus.common.prev-page>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
@@ -42,7 +41,7 @@ icons:
   '>':
     display:
       material: ARROW
-      name: <yellow>下一页 <gray>({page}/{total_pages})
+      name: '<lang:ui-menus.common.next-page>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
@@ -50,7 +49,7 @@ icons:
   B:
     display:
       material: DARK_OAK_DOOR
-      name: <aqua>返回主菜单
+      name: '<lang:ui-menus.common.back-main>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'

@@ -1,8 +1,9 @@
-# 工偶升级槽位菜单：安装或卸载自动熔炼、自动售卖、范围扩展与燃料模块
-title: <gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>插件槽管理 <gray>- <white>{name}
+# 工偶升级槽位菜单
+title: '<lang:ui-menus.upgrades.title>'
 title-update: 0
 options:
   min-click-delay: 100
+  shared-pane: false
 events:
   open:
   - 'sound: minecraft:block.chest.open'
@@ -21,49 +22,46 @@ icons:
   '1':
     display:
       material: LIME_STAINED_GLASS_PANE
-      name: '<green>插件槽 #1 <gray>(Lv.1 解锁)'
+      name: '<lang:ui-menus.upgrades.slot-1-name>'
       lore:
-      - <gray>左键 <white>» 安装/替换主手持有的插件模块或燃料
-      - <gray>右键 <white>» 卸下该槽位的常驻插件模块
+      - '<lang:ui-menus.upgrades.slot-1-lore>'
     actions:
       left:
       - 'sound: minecraft:ui.button.click'
-      - 'call: install-upgrade-0'
+      - 'call: install-upgrade 0'
       right:
       - 'sound: minecraft:ui.button.click'
-      - 'call: remove-upgrade-0'
+      - 'call: remove-upgrade 0'
   '2':
     display:
       material: LIME_STAINED_GLASS_PANE
-      name: '<green>插件槽 #2 <gray>(Lv.2 解锁)'
+      name: '<lang:ui-menus.upgrades.slot-2-name>'
       lore:
-      - <gray>左键 <white>» 安装/替换主手持有的插件模块或燃料
-      - <gray>右键 <white>» 卸下该槽位的常驻插件模块
+      - '<lang:ui-menus.upgrades.slot-2-lore>'
     actions:
       left:
       - 'sound: minecraft:ui.button.click'
-      - 'call: install-upgrade-1'
+      - 'call: install-upgrade 1'
       right:
       - 'sound: minecraft:ui.button.click'
-      - 'call: remove-upgrade-1'
+      - 'call: remove-upgrade 1'
   '3':
     display:
       material: LIME_STAINED_GLASS_PANE
-      name: '<green>插件槽 #3 <gray>(Lv.3 解锁)'
+      name: '<lang:ui-menus.upgrades.slot-3-name>'
       lore:
-      - <gray>左键 <white>» 安装/替换主手持有的插件模块或燃料
-      - <gray>右键 <white>» 卸下该槽位的常驻插件模块
+      - '<lang:ui-menus.upgrades.slot-3-lore>'
     actions:
       left:
       - 'sound: minecraft:ui.button.click'
-      - 'call: install-upgrade-2'
+      - 'call: install-upgrade 2'
       right:
       - 'sound: minecraft:ui.button.click'
-      - 'call: remove-upgrade-2'
+      - 'call: remove-upgrade 2'
   B:
     display:
       material: DARK_OAK_DOOR
-      name: <aqua>返回
+      name: '<lang:ui-menus.common.back>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
@@ -71,7 +69,7 @@ icons:
   Q:
     display:
       material: BARRIER
-      name: <red>关闭
+      name: '<lang:ui-menus.common.close>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'

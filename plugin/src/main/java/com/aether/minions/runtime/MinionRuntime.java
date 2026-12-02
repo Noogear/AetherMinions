@@ -1,46 +1,48 @@
 package com.aether.minions.runtime;
 
-import com.aether.runtime.spatial.RegionWorkDispatcher;
-
-import com.aether.runtime.spatial.LoadedChunkRegistry;
-
-import com.aether.runtime.spatial.ChunkKey;
-
+import com.aether.database.WriteBehindBatcher;
+import com.aether.hook.economy.VaultEconomyBridge;
+import com.aether.hook.permission.LuckPermsBridge;
+import com.aether.hook.skin.SkinService;
+import com.aether.hook.skin.SkinsRestorerBridge;
+import com.aether.hook.stacker.RoseStackerBridge;
+import com.aether.packet.EntityIdAllocator;
+import com.aether.packet.MetadataSchemaRegistry;
+import com.aether.packet.PacketDispatcher;
+import com.aether.packet.PacketInteractionRouter;
+import com.aether.packet.PacketItemFactory;
+import com.aether.packet.ParticleEmitter;
+import com.aether.protection.CraftEngineAntiGriefProvider;
+import com.aether.protection.ProtectionService;
+import com.aether.runtime.OnlineOwnerRegistry;
 import com.aether.runtime.executor.BackgroundIoExecutor;
+import com.aether.runtime.loop.ShardedEventLoop;
+import com.aether.runtime.loop.ShardedEventLoopGroup;
+import com.aether.runtime.scheduler.AetherScheduler;
+import com.aether.runtime.spatial.BlockPos;
+import com.aether.runtime.spatial.ChunkKey;
+import com.aether.runtime.spatial.LoadedChunkRegistry;
+import com.aether.runtime.spatial.RegionWorkDispatcher;
 
 import com.aether.minions.actor.MinionActor;
 import com.aether.minions.api.event.MinionPlaceEvent;
-import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.MinionFacing;
 import com.aether.minions.api.model.MinionLogEntry;
 import com.aether.minions.api.model.MinionLogType;
 import com.aether.minions.api.model.MinionSettings;
 import com.aether.minions.api.model.MinionSnapshot;
-import com.aether.minions.api.model.MinionStorageEntry;
-import com.aether.packet.PacketItemFactory;
-import com.aether.hook.skin.SkinService;
-import com.aether.hook.skin.SkinsRestorerBridge;
 import com.aether.minions.config.JobSpec;
 import com.aether.minions.config.MainConfig;
 import com.aether.config.paper.MessageBundle;
 import com.aether.minions.config.PluginConfig;
 import com.aether.minions.hook.AetherChestsBridge;
 import com.aether.minions.hook.AetherChestsProtectionProvider;
-import com.aether.minions.hook.CraftEngineProtectionProvider;
 import com.aether.minions.hook.LimitService;
-import com.aether.hook.permission.LuckPermsBridge;
-import com.aether.protection.ProtectionService;
-import com.aether.hook.economy.VaultEconomyBridge;
 import com.aether.minions.hook.WorthService;
 import com.aether.minions.job.JobRegistry;
 import com.aether.minions.job.JobServices;
 import com.aether.minions.job.JobStrategy;
-import com.aether.packet.EntityIdAllocator;
-import com.aether.packet.MetadataSchemaRegistry;
 import com.aether.minions.packet.MinionSceneNode;
-import com.aether.packet.PacketDispatcher;
-import com.aether.packet.PacketInteractionRouter;
-import com.aether.minions.packet.ParticleEmitter;
 import com.aether.minions.packet.StaticMinionSpatialIndex;
 import com.aether.minions.service.MinionServiceImpl;
 import com.aether.minions.storage.MinionStorage;
@@ -81,6 +83,7 @@ public final class MinionRuntime implements JobServices {
     public static final String BYPASS_PROTECTION_PERMISSION = "aetherminions.bypass.protection";
 
     private final Plugin plugin;
+    private final AetherScheduler scheduler;
     private final PluginConfig config;
     private final BackgroundIoExecutor ioExecutor;
     private final MinionStorage storage;
@@ -99,12 +102,13 @@ public final class MinionRuntime implements JobServices {
     private final SkinService skinService;
     private final PacketItemFactory itemFactory;
     private final VaultEconomyBridge economyBridge;
+    private volatile @Nullable AutoCloseable economyListenerHandle;
     private final WorthService worthService;
     private final ProtectionService protectionService;
     private final LuckPermsBridge luckPermsBridge;
     private final LimitService limitService;
     private final JobRegistry jobRegistry;
-    private final WorkerShardGroup shardGroup;
+    private final ShardedEventLoopGroup shardGroup;
 
     private final ConcurrentHashMap<UUID, MinionActor> actorsById = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<UUID, Set<UUID>> actorIdsByOwner = new ConcurrentHashMap<>();
@@ -113,7 +117,7 @@ public final class MinionRuntime implements JobServices {
     private final SellNotifierService sellNotifier;
     private final com.aether.minions.hook.RegionQuotaBridge regionQuotaBridge = new com.aether.minions.hook.RegionQuotaBridge();
     private final ConcurrentHashMap<BlockPos, UUID> actorIdByPos = new ConcurrentHashMap<>();
-    private final Set<UUID> dirtyActorIds = ConcurrentHashMap.newKeySet();
+    private final WriteBehindBatcher<UUID, UUID> dirtyActors = new WriteBehindBatcher<>();
     private final ConcurrentLinkedQueue<MinionLogEntry> pendingLogs = new ConcurrentLinkedQueue<>();
     private final ConcurrentHashMap<UUID, PendingChestLink> pendingChestLinks = new ConcurrentHashMap<>();
 
@@ -128,6 +132,7 @@ public final class MinionRuntime implements JobServices {
 
     public MinionRuntime(Plugin plugin) {
         this.plugin = plugin;
+        this.scheduler = new AetherScheduler(plugin);
         this.config = new PluginConfig(plugin);
         MainConfig main = config.main();
 
@@ -158,7 +163,7 @@ public final class MinionRuntime implements JobServices {
         this.protectionService = new ProtectionService(plugin, plugin.getSLF4JLogger(), BYPASS_PROTECTION_PERMISSION);
         this.protectionService.excludePlugin("CraftEngine");
         this.protectionService.excludePlugin(AetherChestsBridge.PLUGIN_NAME);
-        this.protectionService.addProvider(new CraftEngineProtectionProvider());
+        this.protectionService.addProvider(new CraftEngineAntiGriefProvider());
         this.protectionService.addProvider(new AetherChestsProtectionProvider());
         this.limitService = new LimitService(config, null);
         this.luckPermsBridge = new LuckPermsBridge(plugin, plugin.getSLF4JLogger(), this.limitService::invalidate);
@@ -166,7 +171,8 @@ public final class MinionRuntime implements JobServices {
         this.jobRegistry = new JobRegistry();
         this.sellNotifier = new SellNotifierService(plugin, config);
 
-        this.shardGroup = new WorkerShardGroup(
+        this.shardGroup = new ShardedEventLoopGroup(
+            "AetherMinions",
             main.performance().workerThreads(),
             packetDispatcher,
             err -> plugin.getSLF4JLogger().error("WorkerShard tick failure", err)
@@ -183,7 +189,7 @@ public final class MinionRuntime implements JobServices {
         }
         loadedChunks.seedFromLoadedWorlds();
         onlineOwners.seedOnlinePlayers();
-        economyBridge.init(plugin.getSLF4JLogger());
+        this.economyListenerHandle = economyBridge.bindDynamic(plugin, plugin.getSLF4JLogger());
         skinsRestorer.init(plugin, plugin.getSLF4JLogger(), this::handleOwnerSkinUpdate);
         if (PacketEvents.getAPI() != null) {
             this.interactionListenerHandle = PacketEvents.getAPI().getEventManager().registerListener(interactionRouter);
@@ -191,7 +197,7 @@ public final class MinionRuntime implements JobServices {
         shardGroup.startAll();
         sellNotifier.start();
 
-        WorkerShard primary = shardGroup.primaryShard();
+        ShardedEventLoop primary = shardGroup.primaryShard();
         schedulePeriodicFlush(primary);
 
         return storage.init()
@@ -204,7 +210,7 @@ public final class MinionRuntime implements JobServices {
                     skinService.cachePlayerTextures(p);
                     spatialIndex.trackPlayerJoinOrTeleport(p, p.getLocation(), primary);
                 }
-                plugin.getSLF4JLogger().info("已加载 " + loaded.size() + " 个工偶实例，分片工作线程数: " + shardGroup.workerCount());
+                plugin.getSLF4JLogger().info("已加载 " + loaded.size() + " 个工偶实例，分片工作线程数: " + shardGroup.shardCount());
             })
             .exceptionally(ex -> {
                 plugin.getSLF4JLogger().error("AetherMinions 启动加载数据库失败", ex);
@@ -212,12 +218,12 @@ public final class MinionRuntime implements JobServices {
             });
     }
 
-    private void schedulePeriodicFlush(WorkerShard primary) {
+    private void schedulePeriodicFlush(ShardedEventLoop primary) {
         if (!running.get()) {
             return;
         }
         long intervalMs = Math.max(1000L, config.main().database().autoSaveIntervalTicks() * 50L);
-        primary.scheduleDelayed(() -> {
+        primary.scheduleDelayedMillis(() -> {
             if (!running.get()) {
                 return;
             }
@@ -273,7 +279,15 @@ public final class MinionRuntime implements JobServices {
         }
 
         shardGroup.shutdownAll(2000L);
+        scheduler.cancelAll();
         regionDispatcher.shutdown();
+        if (economyListenerHandle != null) {
+            try {
+                economyListenerHandle.close();
+            } catch (Exception ignored) {
+            }
+            economyListenerHandle = null;
+        }
         if (interactionListenerHandle != null && PacketEvents.getAPI() != null) {
             PacketEvents.getAPI().getEventManager().unregisterListener(interactionListenerHandle);
             interactionListenerHandle = null;
@@ -284,7 +298,7 @@ public final class MinionRuntime implements JobServices {
         actorIdsByOwner.clear();
         actorIdsByWorld.clear();
         actorIdByPos.clear();
-        dirtyActorIds.clear();
+        dirtyActors.clear();
         luckPermsBridge.close();
         storage.close();
         ioExecutor.shutdownAndAwait(3000L);
@@ -376,7 +390,7 @@ public final class MinionRuntime implements JobServices {
         );
 
         materializeStoredMinion(stored);
-        dirtyActorIds.add(id);
+        dirtyActors.markDirty(id, id);
         appendLog(new MinionLogEntry(id, owner.getUniqueId(), owner.getUniqueId(), owner.getName(), MinionLogType.PLACE, job.id(), System.currentTimeMillis()));
         return true;
     }
@@ -400,7 +414,6 @@ public final class MinionRuntime implements JobServices {
         if (chunkSet != null) {
             chunkSet.remove(minionId);
         }
-        dirtyActorIds.remove(minionId);
 
         actor.shard().unregisterTickable(minionId, actor.shard()::decrementAssignedLoad);
         MinionSceneNode node = actor.sceneNode();
@@ -421,9 +434,9 @@ public final class MinionRuntime implements JobServices {
 
     public void reloadAll() {
         config.reload();
-        com.aether.minions.hook.CraftEngineAntiGriefBridge.invalidateCache();
+        CraftEngineAntiGriefProvider.invalidateCache();
         com.aether.minions.hook.AetherChestsBridge.invalidateCache();
-        com.aether.minions.hook.RoseStackerBridge.invalidateCache();
+        RoseStackerBridge.invalidateCache();
         MainConfig main = config.main();
         protectionService.configure(main.protection().toProtectionConfig());
         regionDispatcher.setMaxActionsPerChunkDrain(main.performance().regionBudgetPerChunk());
@@ -509,7 +522,7 @@ public final class MinionRuntime implements JobServices {
     private void materializeStoredMinion(MinionStorage.StoredMinion stored) {
         JobSpec job = config.job(stored.jobId());
         JobStrategy strategy = jobRegistry.findOrDefault(job != null ? job.strategy() : stored.jobId());
-        WorkerShard shard = shardGroup.assignLeastLoaded();
+        ShardedEventLoop shard = shardGroup.assignLeastLoaded();
 
         com.aether.minions.api.model.EntityModelType initialModel = job != null
             ? job.modelType()
@@ -563,16 +576,14 @@ public final class MinionRuntime implements JobServices {
 
     private List<MinionStorage.StoredMinion> drainDirtySnapshots() {
         List<MinionStorage.StoredMinion> out = new ArrayList<>();
-        int cap = Math.max(10, 200);
-        var it = dirtyActorIds.iterator();
-        while (it.hasNext() && out.size() < cap) {
-            UUID id = it.next();
-            it.remove();
-            MinionActor actor = actorsById.get(id);
-            if (actor != null) {
-                out.add(actor.toStoredMinion());
+        dirtyActors.flush(200, batch -> {
+            for (UUID id : batch.keySet()) {
+                MinionActor actor = actorsById.get(id);
+                if (actor != null) {
+                    out.add(actor.toStoredMinion());
+                }
             }
-        }
+        });
         return out;
     }
 
@@ -646,8 +657,12 @@ public final class MinionRuntime implements JobServices {
         return luckPermsBridge;
     }
 
-    public WorkerShardGroup shardGroup() {
+    public ShardedEventLoopGroup shardGroup() {
         return shardGroup;
+    }
+
+    public AetherScheduler scheduler() {
+        return scheduler;
     }
 
     public BackgroundIoExecutor ioExecutor() {
@@ -764,7 +779,7 @@ public final class MinionRuntime implements JobServices {
                 }
                 if (pending.decrementAndGet() == 0 && totalItems.get() > 0
                     && config.main().gameplay().offlineCatchup().notifyOwner()) {
-                    player.getScheduler().run(plugin, t -> {
+                    scheduler.runForEntity(player, () -> {
                         if (player.isOnline()) {
                             config.messages().send(
                                 player,
@@ -856,7 +871,7 @@ public final class MinionRuntime implements JobServices {
     }
 
     @Override
-    public void syncModelReplacement(MinionSceneNode node, int oldPrimaryId, @Nullable WorkerShard shard) {
+    public void syncModelReplacement(MinionSceneNode node, int oldPrimaryId, @Nullable ShardedEventLoop shard) {
         spatialIndex.syncNodeModelReplacement(node, oldPrimaryId, shard);
     }
 
@@ -897,7 +912,7 @@ public final class MinionRuntime implements JobServices {
 
     @Override
     public void markDirty(UUID minionId) {
-        dirtyActorIds.add(minionId);
+        dirtyActors.markDirty(minionId, minionId);
     }
 
     @Override

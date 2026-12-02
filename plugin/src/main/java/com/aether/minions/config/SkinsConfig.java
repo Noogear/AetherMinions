@@ -3,7 +3,7 @@ package com.aether.minions.config;
 import com.aether.config.annotation.Comment;
 import com.aether.config.annotation.Header;
 import com.aether.config.annotation.Version;
-import com.aether.gui.item.GuiItemSpec;
+import com.aether.item.GuiItemSpec;
 import com.aether.minions.api.appearance.MinionSkinSpec;
 import com.aether.hook.skin.SkinSource;
 import com.aether.minions.api.model.EntityModelType;

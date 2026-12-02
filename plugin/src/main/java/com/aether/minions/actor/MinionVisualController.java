@@ -1,5 +1,5 @@
 package com.aether.minions.actor;
-import com.aether.gui.item.GuiItemSpec;
+import com.aether.item.GuiItemSpec;
 import com.aether.minions.api.appearance.MinionSkinSpec;
 import com.aether.hook.skin.SkinSource;
 import com.aether.minions.api.event.MinionFeedEvent;
@@ -34,7 +34,6 @@ import com.aether.minions.packet.AnimationStyle;
 import com.aether.packet.EntityIdAllocator;
 import com.aether.minions.packet.MinionSceneNode;
 import com.aether.packet.PacketInteractionRouter;
-import com.aether.minions.runtime.WorkerShard;
 import com.aether.minions.storage.MinionStorage;
 import com.github.retrooper.packetevents.protocol.player.EquipmentSlot;
 import com.github.retrooper.packetevents.protocol.player.UserProfile;
@@ -100,7 +99,7 @@ final class MinionVisualController {
         SkinSource skinSource = resolveDesiredSkinSource();
         EnumMap<EquipmentSlot, com.github.retrooper.packetevents.protocol.item.ItemStack> eq = buildEquipmentPacketMap();
         UserProfile profile = nextType == EntityModelType.PLAYER && actor.services.skinService() != null
-            ? actor.services.skinService().buildUserProfile(
+            ? com.aether.packet.PacketSkinBridge.buildUserProfile(
                 actor.sceneNode.primary().uuid(),
                 actor.services.skinService().resolveInstant(skinSource, actor.ownerId, actor.ownerName)
             )
@@ -191,7 +190,7 @@ final class MinionVisualController {
         }
         SkinService.ResolvedSkin instant = actor.services.skinService().resolveInstant(source, actor.ownerId, actor.ownerName);
         if (instant != null) {
-            actor.sceneNode.primary().setPlayerProfile(actor.services.skinService().buildUserProfile(actor.sceneNode.primary().uuid(), instant));
+            actor.sceneNode.primary().setPlayerProfile(com.aether.packet.PacketSkinBridge.buildUserProfile(actor.sceneNode.primary().uuid(), instant));
             return;
         }
         actor.services.skinService().resolveAsync(source, actor.ownerId, actor.ownerName).thenAccept(opt -> {
@@ -203,7 +202,7 @@ final class MinionVisualController {
                     return;
                 }
                 int oldId = actor.sceneNode.primary().entityId();
-                UserProfile resolvedProfile = actor.services.skinService().buildUserProfile(actor.sceneNode.primary().uuid(), opt.get());
+                UserProfile resolvedProfile = com.aether.packet.PacketSkinBridge.buildUserProfile(actor.sceneNode.primary().uuid(), opt.get());
                 actor.sceneNode.primary().setPlayerProfile(resolvedProfile);
                 actor.services.syncModelReplacement(actor.sceneNode, oldId, actor.shard);
             });

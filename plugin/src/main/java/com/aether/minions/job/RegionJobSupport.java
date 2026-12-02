@@ -127,7 +127,7 @@ public final class RegionJobSupport {
         var itemFactory = services.itemFactory();
         return itemFactory != null
             ? itemFactory.toBukkit(level.handTool(), snapshot.ownerId(), snapshot.ownerName())
-            : new ItemStack(Material.AIR);
+            : ItemStack.empty();
     }
 
     public static boolean isSupportedChestBlock(@Nullable Block block) {

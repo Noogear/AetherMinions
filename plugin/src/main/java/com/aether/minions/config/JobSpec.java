@@ -1,7 +1,7 @@
 package com.aether.minions.config;
 
 import com.aether.config.view.ConfigSection;
-import com.aether.gui.item.GuiItemSpec;
+import com.aether.item.GuiItemSpec;
 import com.aether.gui.menu.MenuParser;
 import com.aether.hook.skin.SkinSource;
 import com.aether.minions.api.job.JobDefinition;

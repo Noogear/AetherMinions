@@ -1,8 +1,9 @@
-# 工偶信任成员管理菜单：添加或移除可协助操作该工偶的玩家
-title: <gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>信任成员管理
+# 工偶信任成员管理菜单
+title: '<lang:ui-menus.manage-users.title>'
 title-update: 0
 options:
   min-click-delay: 100
+  shared-pane: false
 events:
   open:
   - 'sound: minecraft:block.chest.open'
@@ -19,33 +20,31 @@ icons:
       material: GRAY_STAINED_GLASS_PANE
       name: ' '
       hide-tooltip: true
-  .:
+  '.':
+    source: 'minions:trusted'
     display:
       material: head:mirror
-      name: <aqua>{target}
+      name: '<lang:ui-menus.manage-users.entry-name>'
       lore:
-      - '<gray>状态: <green>受信任协作者'
-      - '<gray>UUID: <dark_gray>{uuid}'
-      - <red>点击从信任名单移除
+      - '<lang:ui-menus.manage-users.entry-lore>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
       - 'call: remove-trusted-user'
-  +:
+  '+':
     display:
       material: EMERALD
-      name: <green>添加信任成员
+      name: '<lang:ui-menus.manage-users.add-name>'
       lore:
-      - <gray>点击输入目标在线玩家名字
-      - <yellow>将共享该工偶的操作面板使用权限
+      - '<lang:ui-menus.manage-users.add-lore>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
       - 'call: add-user'
-  <:
+  '<':
     display:
       material: ARROW
-      name: <yellow>上一页 <gray>({page}/{total_pages})
+      name: '<lang:ui-menus.common.prev-page>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
@@ -53,7 +52,7 @@ icons:
   '>':
     display:
       material: ARROW
-      name: <yellow>下一页 <gray>({page}/{total_pages})
+      name: '<lang:ui-menus.common.next-page>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
@@ -61,7 +60,7 @@ icons:
   B:
     display:
       material: DARK_OAK_DOOR
-      name: <aqua>返回工偶面板
+      name: '<lang:ui-menus.common.back-minion>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'

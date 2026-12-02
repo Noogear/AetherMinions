@@ -1,5 +1,5 @@
 package com.aether.minions.actor;
-import com.aether.gui.item.GuiItemSpec;
+import com.aether.item.GuiItemSpec;
 import com.aether.minions.api.appearance.MinionSkinSpec;
 import com.aether.hook.skin.SkinSource;
 import com.aether.minions.api.event.MinionFeedEvent;
@@ -34,7 +34,7 @@ import com.aether.minions.packet.AnimationStyle;
 import com.aether.packet.EntityIdAllocator;
 import com.aether.minions.packet.MinionSceneNode;
 import com.aether.packet.PacketInteractionRouter;
-import com.aether.minions.runtime.WorkerShard;
+import com.aether.runtime.inventory.InventoryDrops;
 import com.aether.minions.storage.MinionStorage;
 import com.github.retrooper.packetevents.protocol.player.EquipmentSlot;
 import com.github.retrooper.packetevents.protocol.player.UserProfile;
@@ -430,17 +430,7 @@ final class MinionStorageAndEconomyOps {
     }
 
     static List<ItemStack> splitToVanillaStacks(ItemStack proto, int total) {
-        int maxStack = Math.max(1, proto.getMaxStackSize());
-        List<ItemStack> stacks = new ArrayList<>((total / maxStack) + 1);
-        int rem = total;
-        while (rem > 0) {
-            int chunk = Math.min(rem, maxStack);
-            ItemStack copy = proto.clone();
-            copy.setAmount(chunk);
-            stacks.add(copy);
-            rem -= chunk;
-        }
-        return stacks;
+        return InventoryDrops.splitToStacks(proto, total);
     }
 
     static List<ItemStack> applySmeltMapping(List<ItemStack> raw, Map<Material, Material> map) {

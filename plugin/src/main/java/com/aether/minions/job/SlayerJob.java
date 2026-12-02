@@ -207,7 +207,7 @@ public final class SlayerJob implements JobStrategy {
         if (!extras.slayerScaleWithTool() || level.handTool() == null) {
             return base;
         }
-        double toolBonus = switch (com.aether.gui.item.GuiItems.resolveMaterial(level.handTool().material(), org.bukkit.Material.AIR)) {
+        double toolBonus = switch (com.aether.item.GuiItems.resolveMaterial(level.handTool().material(), org.bukkit.Material.AIR)) {
             case WOODEN_SWORD, GOLDEN_SWORD -> 4.0;
             case STONE_SWORD -> 5.0;
             case IRON_SWORD -> 6.0;

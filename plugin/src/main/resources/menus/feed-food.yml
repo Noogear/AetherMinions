@@ -1,8 +1,9 @@
-# 工偶食物喂食菜单：放入食物并确认补充工偶饱食度
-title: <gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>投喂工偶
+# 工偶食物喂食菜单
+title: '<lang:ui-menus.feed-food.title>'
 title-update: 0
 options:
   min-click-delay: 100
+  shared-pane: false
 events:
   open:
   - 'sound: minecraft:block.chest.open'
@@ -18,22 +19,15 @@ icons:
       material: GRAY_STAINED_GLASS_PANE
       name: ' '
       hide-tooltip: true
-  .:
-    display:
-      material: '{food_material}'
-      lore:
-      - <gray>放入可喂食的食物以恢复工偶饱食度
-    actions:
-      all:
-      - 'sound: minecraft:ui.button.click'
-      - 'call: feed-item'
+  '.':
+    slot-type: virtual-inventory
+    inventory: feed-tray
   C:
     display:
       material: GOLDEN_APPLE
-      name: <green>确认喂食
+      name: '<lang:ui-menus.feed-food.confirm-name>'
       lore:
-      - <gray>消耗上方槽位中的有效食物
-      - <yellow>未消耗或关闭时剩余食物会安全返还
+      - '<lang:ui-menus.feed-food.confirm-lore>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
@@ -41,7 +35,7 @@ icons:
   B:
     display:
       material: DARK_OAK_DOOR
-      name: <aqua>返回（返还物品）
+      name: '<lang:ui-menus.feed-food.back-name>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'

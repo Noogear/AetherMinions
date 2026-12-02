@@ -149,6 +149,7 @@ public final class PluginConfig {
         ReloadResult<SoundsConfig> s = soundsHandle.reload();
         ReloadResult<WorthConfig> w = worthHandle.reload();
         ReloadResult<SkinsConfig> sk = skinsHandle.reload();
+        ReloadResult<UpgradesConfig> up = upgradesHandle.reload();
         var msg = messageService.reload();
         ReloadResult<Map<String, JobSpec>> jobs = jobsDirectory.reload();
         ReloadResult<Map<String, MenuSpec>> menus = menusDirectory.reload();
@@ -157,6 +158,7 @@ public final class PluginConfig {
         combined.addAll(s.diagnostics());
         combined.addAll(w.diagnostics());
         combined.addAll(sk.diagnostics());
+        combined.addAll(up.diagnostics());
         combined.addAll(msg.diagnostics());
         combined.addAll(jobs.diagnostics());
         combined.addAll(menus.diagnostics());

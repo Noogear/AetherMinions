@@ -1,5 +1,8 @@
 package com.aether.minions.runtime;
 
+import com.aether.runtime.OnlineOwnerRegistry;
+import com.aether.runtime.loop.ShardedEventLoop;
+import com.aether.runtime.loop.ShardedEventLoopGroup;
 import com.aether.runtime.loop.TickWheel;
 
 import com.aether.runtime.spatial.LoadedChunkRegistry;
@@ -50,23 +53,23 @@ class RuntimeAndSpatialTest {
     @Test
     void workerShardGroupExecutesTasksAndBalancedLoad() throws InterruptedException {
         PacketDispatcher dispatcher = new PacketDispatcher();
-        WorkerShardGroup group = new WorkerShardGroup(2, dispatcher, err -> fail(err));
+        ShardedEventLoopGroup group = new ShardedEventLoopGroup("TestMinions", 2, dispatcher, err -> fail(err));
         group.startAll();
         try {
-            assertEquals(WorkerShardGroup.resolveWorkerCount(2), group.workerCount());
-            WorkerShard s1 = group.assignLeastLoaded();
-            WorkerShard s2 = group.assignLeastLoaded();
-            if (group.workerCount() > 1) {
+            assertEquals(ShardedEventLoopGroup.resolveWorkerCount(2), group.shardCount());
+            ShardedEventLoop s1 = group.assignLeastLoaded();
+            ShardedEventLoop s2 = group.assignLeastLoaded();
+            if (group.shardCount() > 1) {
                 assertNotSame(s1, s2, "Least-loaded assignment should balance across shards");
             }
 
             CountDownLatch latch = new CountDownLatch(2);
             s1.execute(() -> {
-                assertTrue(s1.isLoopThread());
+                assertTrue(s1.inEventLoop());
                 latch.countDown();
             });
             s2.execute(() -> {
-                assertTrue(s2.isLoopThread());
+                assertTrue(s2.inEventLoop());
                 latch.countDown();
             });
             assertTrue(latch.await(3, TimeUnit.SECONDS));

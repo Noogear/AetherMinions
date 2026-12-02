@@ -1,5 +1,7 @@
 package com.aether.minions;
 
+import com.aether.command.AetherCommandRegistrar;
+import com.aether.hook.DeferredPluginHook;
 import com.aether.minions.api.AetherMinionsAPI;
 import com.aether.minions.api.port.MinionService;
 import com.aether.minions.command.MinionCommands;
@@ -20,7 +22,7 @@ import org.jetbrains.annotations.Nullable;
 public final class AetherMinionsPlugin extends JavaPlugin {
 
     private @Nullable MinionRuntime runtime;
-    private @Nullable Runnable papiUnregister;
+    private volatile @Nullable Runnable papiUnregister;
 
     @Override
     public void onEnable() {
@@ -41,16 +43,21 @@ public final class AetherMinionsPlugin extends JavaPlugin {
         Bukkit.getServicesManager().register(MinionService.class, service, this, ServicePriority.Normal);
         Bukkit.getPluginManager().registerEvents(new WorldAndPlayerBridge(runtime), this);
 
-        new MinionCommands(this, runtime, service, menuEngine).register();
+        AetherCommandRegistrar commandRegistrar = new AetherCommandRegistrar();
+        new MinionCommands(this, runtime, service, menuEngine).register(commandRegistrar);
+        commandRegistrar.attachToLifecycle(this);
         runtime.start();
 
-        if (Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) {
-            this.papiUnregister = PapiBootstrap.register(runtime);
-        }
+        DeferredPluginHook.whenEnabled(this, "PlaceholderAPI", () -> {
+            if (runtime != null) {
+                this.papiUnregister = PapiBootstrap.register(runtime);
+            }
+        });
     }
 
     @Override
     public void onDisable() {
+        DeferredPluginHook.detachAll(this);
         if (papiUnregister != null) {
             try {
                 papiUnregister.run();

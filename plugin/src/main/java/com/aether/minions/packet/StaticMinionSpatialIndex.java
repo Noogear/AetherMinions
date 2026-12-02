@@ -1,9 +1,8 @@
 package com.aether.minions.packet;
 
 import com.aether.packet.PacketDispatcher;
-
+import com.aether.runtime.loop.ShardedEventLoop;
 import com.aether.runtime.spatial.BlockPos;
-import com.aether.minions.runtime.WorkerShard;
 import com.github.retrooper.packetevents.PacketEvents;
 import com.github.retrooper.packetevents.protocol.player.User;
 import com.github.retrooper.packetevents.wrapper.PacketWrapper;
@@ -53,7 +52,7 @@ public final class StaticMinionSpatialIndex {
         hologramViewDistanceSq.set(h * h);
     }
 
-    public void registerNode(MinionSceneNode node, @Nullable WorkerShard scheduleShard) {
+    public void registerNode(MinionSceneNode node, @Nullable ShardedEventLoop scheduleShard) {
         UUID id = node.minionId();
         nodesById.put(id, node);
         nodeViewers.putIfAbsent(id, ConcurrentHashMap.newKeySet());
@@ -108,7 +107,7 @@ public final class StaticMinionSpatialIndex {
     public void syncNodeModelReplacement(
         MinionSceneNode node,
         int oldPrimaryId,
-        @Nullable WorkerShard scheduleShard
+        @Nullable ShardedEventLoop scheduleShard
     ) {
         Set<User> viewers = nodeViewers.get(node.minionId());
         if (viewers == null || viewers.isEmpty()) {
@@ -121,7 +120,7 @@ public final class StaticMinionSpatialIndex {
             dispatcher.writeAtomicBundle(viewer, spawnNew);
             PacketWrapper<?> removeInfo = node.primary().buildDelayedPlayerInfoRemove();
             if (removeInfo != null && scheduleShard != null) {
-                scheduleShard.scheduleDelayed(() -> dispatcher.writeOrSend(viewer, removeInfo), 1000L);
+                scheduleShard.scheduleDelayedMillis(() -> dispatcher.writeOrSend(viewer, removeInfo), 1000L);
             }
         }
     }
@@ -187,7 +186,7 @@ public final class StaticMinionSpatialIndex {
         }
     }
 
-    public void trackPlayerJoinOrTeleport(Player player, Location loc, @Nullable WorkerShard scheduleShard) {
+    public void trackPlayerJoinOrTeleport(Player player, Location loc, @Nullable ShardedEventLoop scheduleShard) {
         if (player == null || loc == null || loc.getWorld() == null) {
             return;
         }
@@ -209,7 +208,7 @@ public final class StaticMinionSpatialIndex {
         reconcileSession(session, scheduleShard);
     }
 
-    public void trackPlayerMove(Player player, Location from, Location to, @Nullable WorkerShard scheduleShard) {
+    public void trackPlayerMove(Player player, Location from, Location to, @Nullable ShardedEventLoop scheduleShard) {
         if (player == null || to == null || to.getWorld() == null) {
             return;
         }
@@ -273,7 +272,7 @@ public final class StaticMinionSpatialIndex {
         nodeHologramViewers.clear();
     }
 
-    private void reconcileSession(PlayerViewSession session, @Nullable WorkerShard scheduleShard) {
+    private void reconcileSession(PlayerViewSession session, @Nullable ShardedEventLoop scheduleShard) {
         int maxEntitySq = entityViewDistanceSq.get();
         int maxHoloSq = hologramViewDistanceSq.get();
         int chunkRadius = Math.max(1, (int) Math.ceil(Math.sqrt(maxEntitySq) / 16.0) + 1);
@@ -365,7 +364,7 @@ public final class StaticMinionSpatialIndex {
         PlayerViewSession session,
         MinionSceneNode node,
         boolean withHologram,
-        @Nullable WorkerShard scheduleShard
+        @Nullable ShardedEventLoop scheduleShard
     ) {
         UUID id = node.minionId();
         if (!session.spawnedNodes.add(id)) {
@@ -385,7 +384,7 @@ public final class StaticMinionSpatialIndex {
 
         PacketWrapper<?> removeInfo = node.primary().buildDelayedPlayerInfoRemove();
         if (removeInfo != null && scheduleShard != null) {
-            scheduleShard.scheduleDelayed(() -> dispatcher.writeOrSend(session.user, removeInfo), 1000L);
+            scheduleShard.scheduleDelayedMillis(() -> dispatcher.writeOrSend(session.user, removeInfo), 1000L);
         }
     }
 

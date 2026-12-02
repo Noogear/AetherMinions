@@ -1,8 +1,9 @@
-# 单个工偶核心控制面板：集成仓库、升级、工具、喂食、链接箱与外观入口
-title: <gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>{name}
+# 单个工偶核心控制面板
+title: '<lang:ui-menus.minion.title>'
 title-update: 0
 options:
   min-click-delay: 100
+  shared-pane: false
 events:
   open:
   - 'sound: minecraft:block.chest.open'
@@ -23,15 +24,9 @@ icons:
   I:
     display:
       material: head:mirror
-      name: <gradient:#38bdf8:#34d399>{name} <gray>[<gold>Lv.{level}/{max_level}<gray>]
+      name: '<lang:ui-menus.minion.info-name>'
       lore:
-      - '<gray>主人: <white>{owner} <gray>| 工种: <aqua>{job_name}'
-      - '<gray>运行状态: {status}'
-      - '<gray>饱食度: <green>{hunger}<gray>/<dark_green>{max_hunger} <gray>| 经验: <yellow>{exp}'
-      - '<gray>当前存储: <yellow>{items}<gray>/<gold>{max_items} <gray>| 累计统计: <aqua>{stat}'
-      - '<gray>作业间隔: <white>{interval} ticks <gray>| 范围: <white>{range}'
-      - '<gray>绑定容器: {chest}'
-      - '<gray>朝向: <yellow>{facing} <gray>| 位置: <white>{world} ({x},{y},{z})'
+      - '<lang:ui-menus.minion.info-lore>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
@@ -39,23 +34,19 @@ icons:
   S:
     display:
       material: CHEST
-      name: <gold>打开存储仓库
+      name: '<lang:ui-menus.minion.storage-name>'
       lore:
-      - '<gray>当前库存: <yellow>{items}<gray>/<gold>{max_items}'
-      - <gray>支持取出、一键熔炼与一键出售
-      - <green>点击进入仓库
+      - '<lang:ui-menus.minion.storage-lore>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
       - 'open: storage'
-  +:
+  '+':
     display:
       material: EXPERIENCE_BOTTLE
-      name: <green>升级工偶
+      name: '<lang:ui-menus.minion.upgrade-name>'
       lore:
-      - '<gray>当前等级: <gold>Lv.{level} <gray>/ {max_level}'
-      - '<gray>下一级费用: <gold>{upgrade_price}'
-      - <yellow>点击消耗金币提升作业效率与存储上限
+      - '<lang:ui-menus.minion.upgrade-lore>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
@@ -63,10 +54,9 @@ icons:
   R:
     display:
       material: COMPASS
-      name: <aqua>顺时针旋转朝向
+      name: '<lang:ui-menus.minion.rotate-name>'
       lore:
-      - '<gray>当前朝向: <yellow>{facing}'
-      - <green>点击旋转 90°
+      - '<lang:ui-menus.minion.rotate-lore>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
@@ -74,10 +64,9 @@ icons:
   E:
     display:
       material: ENCHANTING_TABLE
-      name: <light_purple>提取累计经验
+      name: '<lang:ui-menus.minion.exp-name>'
       lore:
-      - '<gray>可提取经验: <yellow>{exp}'
-      - <green>点击提取到自身经验条
+      - '<lang:ui-menus.minion.exp-lore>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
@@ -85,11 +74,9 @@ icons:
   F:
     display:
       material: GOLD_INGOT
-      name: <gold>金币快速喂食
+      name: '<lang:ui-menus.minion.feed-money-name>'
       lore:
-      - '<gray>当前饱食度: <green>{hunger}<gray>/<dark_green>{max_hunger}'
-      - '<gray>补满费用: <gold>{feed_price}'
-      - <yellow>点击直接付钱补满饱食度
+      - '<lang:ui-menus.minion.feed-money-lore>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
@@ -97,10 +84,9 @@ icons:
   M:
     display:
       material: COOKED_BEEF
-      name: <green>食物投喂槽
+      name: '<lang:ui-menus.minion.feed-food-name>'
       lore:
-      - <gray>打开虚拟投喂槽放入食物喂食
-      - <gray>支持苹果、面包、能量金苹果等食物
+      - '<lang:ui-menus.minion.feed-food-lore>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
@@ -108,22 +94,25 @@ icons:
   C:
     display:
       material: TRAPPED_CHEST
-      name: <yellow>绑定 / 解绑箱子
+      name: '<lang:ui-menus.minion.chest-name>'
       lore:
-      - '<gray>当前绑定: {chest}'
-      - <green>左键 <gray>» 进入箱子点选模式
-      - <red>Shift+点击 <gray>» 解除当前绑定
+      - '<lang:ui-menus.minion.chest-lore>'
     actions:
-      all:
+      left:
       - 'sound: minecraft:ui.button.click'
       - 'call: link-chest'
+      shift-left:
+      - 'sound: minecraft:ui.button.click'
+      - 'call: unlink-chest'
+      shift-right:
+      - 'sound: minecraft:ui.button.click'
+      - 'call: unlink-chest'
   T:
     display:
       material: ENDER_PEARL
-      name: <aqua>传送到此工偶
+      name: '<lang:ui-menus.minion.teleport-name>'
       lore:
-      - '<gray>坐标: <white>{world} ({x}, {y}, {z})'
-      - '<gray>传送费用: <gold>{teleport_price}'
+      - '<lang:ui-menus.minion.teleport-lore>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
@@ -131,11 +120,9 @@ icons:
   G:
     display:
       material: COMPARATOR
-      name: <white>功能开关与改名
+      name: '<lang:ui-menus.minion.settings-name>'
       lore:
-      - '<gray>全息: <white>{hologram} <gray>| 粒子: <white>{particle}'
-      - '<gray>内部存储: <white>{storage_state}'
-      - <yellow>点击进入详细设置
+      - '<lang:ui-menus.minion.settings-lore>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
@@ -143,10 +130,9 @@ icons:
   U:
     display:
       material: WRITABLE_BOOK
-      name: <aqua>信任成员管理
+      name: '<lang:ui-menus.minion.trust-name>'
       lore:
-      - '<gray>当前信任人数: <yellow>{trusted_count}'
-      - <green>管理可协助开启控制面板的好友
+      - '<lang:ui-menus.minion.trust-lore>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
@@ -154,10 +140,9 @@ icons:
   K:
     display:
       material: LEATHER_CHESTPLATE
-      name: <light_purple>皮肤外观切换
+      name: '<lang:ui-menus.minion.skins-name>'
       lore:
-      - '<gray>当前皮肤: <aqua>{skin}'
-      - <yellow>支持盔甲架搭配与纯发包 PLAYER 玩家分身
+      - '<lang:ui-menus.minion.skins-lore>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
@@ -165,10 +150,9 @@ icons:
   P:
     display:
       material: BLAZE_POWDER
-      name: <gold>工作粒子特效
+      name: '<lang:ui-menus.minion.particles-name>'
       lore:
-      - '<gray>当前粒子: <aqua>{particle_type}'
-      - <green>选择发包粒子特效样式
+      - '<lang:ui-menus.minion.particles-lore>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
@@ -176,10 +160,9 @@ icons:
   X:
     display:
       material: NETHERITE_PICKAXE
-      name: <red>回收工偶
+      name: '<lang:ui-menus.minion.pickup-name>'
       lore:
-      - <gray>收回工偶为随身携带的放置物品
-      - <yellow>内部剩余存储物品将安全掉落在脚下
+      - '<lang:ui-menus.minion.pickup-lore>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
@@ -187,40 +170,36 @@ icons:
   B:
     display:
       material: DARK_OAK_DOOR
-      name: <aqua>返回
+      name: '<lang:ui-menus.common.back>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
       - back
   W:
-    visible-jobs:
-    - miner
-    - generator
-    - lumberjack
-    - farmer
-    - slayer
-    - fisher
+    icons:
+    - condition: '{job} in miner,generator,lumberjack,farmer,slayer,fisher || {strategy} in miner,generator,lumberjack,farmer,slayer,fisher'
+      display:
+        material: DIAMOND_PICKAXE
+        name: '<lang:ui-menus.minion.tool-name>'
+        lore:
+        - '<lang:ui-menus.minion.tool-lore>'
+      actions:
+        left:
+        - 'sound: minecraft:ui.button.click'
+        - 'call: equip-tool'
+        right:
+        - 'sound: minecraft:ui.button.click'
+        - 'call: unequip-tool'
     display:
-      material: DIAMOND_PICKAXE
-      name: <aqua>自定义附魔工具槽
-      lore:
-      - <gray>装备玩家自带附魔工具（支持时运/精准采集/抢夺/效率等）
-      - <green>左键 <gray>» 装备/替换主手所持工具
-      - <yellow>右键 <gray>» 取回当前装备的工具
-    actions:
-      left:
-      - 'sound: minecraft:ui.button.click'
-      - 'call: equip-tool'
-      right:
-      - 'sound: minecraft:ui.button.click'
-      - 'call: unequip-tool'
+      material: GRAY_STAINED_GLASS_PANE
+      name: ' '
+      hide-tooltip: true
   O:
     display:
       material: NETHER_STAR
-      name: <gold>插件槽与加速燃料
+      name: '<lang:ui-menus.minion.upgrades-name>'
       lore:
-      - <gray>管理压缩机、自动熔炼、自动出售、范围扩张与燃料
-      - <green>点击打开插件槽面板
+      - '<lang:ui-menus.minion.upgrades-lore>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
@@ -228,7 +207,7 @@ icons:
   Q:
     display:
       material: BARRIER
-      name: <red>关闭
+      name: '<lang:ui-menus.common.close>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'

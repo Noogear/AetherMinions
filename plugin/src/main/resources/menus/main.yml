@@ -1,8 +1,9 @@
-# 工偶系统主导航菜单：提供我的工偶、商店、日志与管理员入口
-title: <gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>主菜单
+# 工偶系统主导航菜单
+title: '<lang:ui-menus.main.title>'
 title-update: 0
 options:
   min-click-delay: 100
+  shared-pane: true
 events:
   open:
   - 'sound: minecraft:block.chest.open'
@@ -21,10 +22,9 @@ icons:
   M:
     display:
       material: head:mirror
-      name: <gradient:#38bdf8:#34d399>我的工偶
+      name: '<lang:ui-menus.main.my-minions-name>'
       lore:
-      - <gray>查看并管理你已部署的所有工偶
-      - <yellow>左键打开管理列表
+      - '<lang:ui-menus.main.my-minions-lore>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
@@ -32,10 +32,9 @@ icons:
   S:
     display:
       material: EMERALD
-      name: <gold>工偶商店
+      name: '<lang:ui-menus.main.shop-name>'
       lore:
-      - <gray>购买各种工种的高效率工偶
-      - <yellow>点击进入购买商店
+      - '<lang:ui-menus.main.shop-lore>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
@@ -43,10 +42,9 @@ icons:
   L:
     display:
       material: WRITABLE_BOOK
-      name: <aqua>审计日志
+      name: '<lang:ui-menus.main.logs-name>'
       lore:
-      - <gray>查看所有放置、升级、售卖与权限记录
-      - <yellow>点击查看异步日志分页
+      - '<lang:ui-menus.main.logs-lore>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
@@ -54,10 +52,9 @@ icons:
   A:
     display:
       material: COMMAND_BLOCK
-      name: <red>管理员总览
+      name: '<lang:ui-menus.main.admin-name>'
       lore:
-      - <gray>查看并管理全服所有在线与离线工偶
-      - '<dark_gray>需权限: aetherminions.admin'
+      - '<lang:ui-menus.main.admin-lore>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
@@ -65,9 +62,9 @@ icons:
   Q:
     display:
       material: BARRIER
-      name: <red>关闭菜单
+      name: '<lang:ui-menus.common.close-menu>'
       lore:
-      - <gray>点击退出
+      - '<lang:ui-menus.common.close-lore>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'

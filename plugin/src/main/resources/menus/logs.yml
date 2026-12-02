@@ -1,8 +1,9 @@
-# 工偶操作与收益日志菜单：分页审计历史产出售卖与管理记录
-title: <gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>操作审计日志
+# 工偶操作与收益日志菜单
+title: '<lang:ui-menus.logs.title>'
 title-update: 0
 options:
   min-click-delay: 100
+  shared-pane: false
 events:
   open:
   - 'sound: minecraft:block.chest.open'
@@ -20,20 +21,20 @@ icons:
       material: GRAY_STAINED_GLASS_PANE
       name: ' '
       hide-tooltip: true
-  .:
+  '.':
+    source: 'minions:logs'
     display:
       material: PAPER
-      name: <gradient:#38bdf8:#34d399>[{type}] <white>{actor}
+      name: '<lang:ui-menus.logs.entry-name>'
       lore:
-      - '<gray>变更详情: <yellow>{detail}'
-      - '<gray>记录时间: <dark_gray>{time}'
+      - '<lang:ui-menus.logs.entry-lore>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
-  <:
+  '<':
     display:
       material: ARROW
-      name: <yellow>上一页 <gray>({page}/{total_pages})
+      name: '<lang:ui-menus.common.prev-page>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
@@ -41,7 +42,7 @@ icons:
   '>':
     display:
       material: ARROW
-      name: <yellow>下一页 <gray>({page}/{total_pages})
+      name: '<lang:ui-menus.common.next-page>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
@@ -49,7 +50,7 @@ icons:
   B:
     display:
       material: DARK_OAK_DOOR
-      name: <aqua>返回
+      name: '<lang:ui-menus.common.back>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'

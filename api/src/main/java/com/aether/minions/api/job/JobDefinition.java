@@ -1,6 +1,6 @@
 package com.aether.minions.api.job;
 
-import com.aether.gui.item.GuiItemSpec;
+import com.aether.item.GuiItemSpec;
 import com.aether.minions.api.model.EntityModelType;
 
 /**

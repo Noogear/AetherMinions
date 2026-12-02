@@ -1,6 +1,6 @@
 package com.aether.minions.actor;
 
-import com.aether.gui.item.GuiItemSpec;
+import com.aether.item.GuiItemSpec;
 import com.aether.minions.api.appearance.MinionSkinSpec;
 import com.aether.hook.skin.SkinSource;
 import com.aether.minions.api.event.MinionFeedEvent;
@@ -35,7 +35,7 @@ import com.aether.minions.packet.AnimationStyle;
 import com.aether.packet.EntityIdAllocator;
 import com.aether.minions.packet.MinionSceneNode;
 import com.aether.packet.PacketInteractionRouter;
-import com.aether.minions.runtime.WorkerShard;
+import com.aether.runtime.loop.ShardedEventLoop;
 import com.aether.minions.storage.MinionStorage;
 import com.github.retrooper.packetevents.protocol.player.EquipmentSlot;
 import com.github.retrooper.packetevents.protocol.player.UserProfile;
@@ -83,7 +83,7 @@ public final class MinionActor {
 
     final UUID id;
     final UUID ownerId;
-    final WorkerShard shard;
+    final ShardedEventLoop shard;
     final JobServices services;
     final @Nullable EntityIdAllocator entityIdAllocator;
     final @Nullable MinionSceneNode sceneNode;
@@ -145,7 +145,7 @@ public final class MinionActor {
     public MinionActor(
         MinionStorage.StoredMinion stored,
         JobStrategy strategy,
-        WorkerShard shard,
+        ShardedEventLoop shard,
         JobServices services,
         @Nullable EntityIdAllocator entityIdAllocator,
         @Nullable MinionSceneNode sceneNode
@@ -195,7 +195,7 @@ public final class MinionActor {
         return ownerId;
     }
 
-    public WorkerShard shard() {
+    public ShardedEventLoop shard() {
         return shard;
     }
 

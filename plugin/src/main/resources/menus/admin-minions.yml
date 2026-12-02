@@ -1,8 +1,9 @@
-# 管理员全局工偶列表菜单：跨玩家检索、传送与远程管理全服工偶
-title: <gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>全服工偶管理 <gray>(<yellow>{count}<gray>)
+# 管理员全局工偶列表菜单
+title: '{admin_title}'
 title-update: 0
 options:
   min-click-delay: 100
+  shared-pane: false
 events:
   open:
   - 'sound: minecraft:block.chest.open'
@@ -19,18 +20,14 @@ icons:
     display:
       material: BLACK_STAINED_GLASS_PANE
       name: ' '
-  .:
+      hide-tooltip: true
+  '.':
+    source: 'minions:admin'
     display:
       material: head:mirror
-      name: <gold>{name} <gray>[<aqua>{owner}<gray>]
+      name: '<lang:ui-menus.admin-minions.entry-name>'
       lore:
-      - '<gray>工种: <white>{job_name} <gray>| 等级: <gold>Lv.{level}'
-      - '<gray>状态: {status} <gray>| 饱食度: <green>{hunger}<gray>/<dark_green>{max_hunger}'
-      - '<gray>存储: <yellow>{items}<gray>/<gold>{max_items} <gray>| 累计: <aqua>{stat}'
-      - '<gray>位置: <white>{world} ({x}, {y}, {z})'
-      - ''
-      - <green>左键 <gray>» 立即传送查看
-      - <aqua>右键 <gray>» 强制打开该工偶管理面板
+      - '<lang:ui-menus.admin-minions.entry-lore>'
     actions:
       left:
       - 'sound: minecraft:ui.button.click'
@@ -38,10 +35,10 @@ icons:
       right:
       - 'sound: minecraft:ui.button.click'
       - 'open: minion'
-  <:
+  '<':
     display:
       material: ARROW
-      name: <yellow>上一页 <gray>({page}/{total_pages})
+      name: '<lang:ui-menus.common.prev-page>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
@@ -49,7 +46,7 @@ icons:
   '>':
     display:
       material: ARROW
-      name: <yellow>下一页 <gray>({page}/{total_pages})
+      name: '<lang:ui-menus.common.next-page>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
@@ -57,7 +54,7 @@ icons:
   B:
     display:
       material: DARK_OAK_DOOR
-      name: <aqua>返回
+      name: '<lang:ui-menus.common.back>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'

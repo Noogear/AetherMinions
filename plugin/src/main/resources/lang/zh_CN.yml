@@ -127,3 +127,255 @@ ui-labels:
   anvil-trust-initial-text: "输入在线玩家名"
   unknown-player: "未知玩家"
   infinity-text: "无限制"
+  state-enabled: "开启"
+  state-disabled: "关闭"
+  state-default: "默认"
+  skin-unlocked: "已解锁"
+  skin-locked: "未解锁"
+  slot-locked: "<red>未解锁"
+  slot-empty: "<gray>空槽位"
+  slot-timed: "<aqua>{module} <gray>(剩余 {remain})"
+  slot-installed: "<green>{module}"
+  time-min-sec: "{min}分{sec}秒"
+  time-sec: "{sec}秒"
+  prompt-submit: "<green><bold>确认提交"
+  prompt-cancel: "<red>取消"
+  prompt-anvil-lore: "<gray>点击上方输出栏确认输入内容"
+
+ui-menus:
+  common:
+    prev-page: "<yellow>上一页 <gray>({page.current}/{page.total})"
+    next-page: "<yellow>下一页 <gray>({page.current}/{page.total})"
+    back: "<aqua>返回"
+    back-prev: "<aqua>返回上一页"
+    back-main: "<aqua>返回主菜单"
+    back-minion: "<aqua>返回工偶面板"
+    close: "<red>关闭"
+    close-menu: "<red>关闭菜单"
+    close-lore:
+      - "<gray>点击退出"
+  main:
+    title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>主菜单"
+    my-minions-name: "<gradient:#38bdf8:#34d399>我的工偶"
+    my-minions-lore:
+      - "<gray>查看并管理你已部署的所有工偶"
+      - "<yellow>左键打开管理列表"
+    shop-name: "<gold>工偶商店"
+    shop-lore:
+      - "<gray>购买各种工种的高效率工偶"
+      - "<yellow>点击进入购买商店"
+    logs-name: "<aqua>审计日志"
+    logs-lore:
+      - "<gray>查看所有放置、升级、售卖与权限记录"
+      - "<yellow>点击查看异步日志分页"
+    admin-name: "<red>管理员总览"
+    admin-lore:
+      - "<gray>查看并管理全服所有在线与离线工偶"
+      - "<dark_gray>需权限: aetherminions.admin"
+  my-minions:
+    title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>我的工偶 <gray>(<yellow>{count}<gray>)"
+    entry-name: "<gradient:#38bdf8:#34d399>{name} <gray>[<gold>Lv.{level}<gray>]"
+    entry-lore:
+      - "<gray>工种: <aqua>{job_name}"
+      - "<gray>状态: {status} <gray>| 饱食度: <green>{hunger}<gray>/<dark_green>{max_hunger}"
+      - "<gray>库存: <yellow>{items}<gray>/<gold>{max_items} <gray>| 累计: <aqua>{stat}"
+      - "<gray>坐标: <white>{world} ({x}, {y}, {z})"
+      - ""
+      - "<green>左键 <gray>» 打开工偶控制面板"
+      - "<yellow>右键 <gray>» 传送至工偶所在地 (<gold>{teleport_price}<gray>)"
+  admin-minions:
+    title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>全服工偶管理 <gray>(<yellow>{count}<gray>)"
+    title-filtered: "<red>管理员 - {target_name} 的工偶 <gray>(<yellow>{count}<gray>)"
+    entry-name: "<gold>{name} <gray>[<aqua>{owner}<gray>]"
+    entry-lore:
+      - "<gray>工种: <white>{job_name} <gray>| 等级: <gold>Lv.{level}"
+      - "<gray>状态: {status} <gray>| 饱食度: <green>{hunger}<gray>/<dark_green>{max_hunger}"
+      - "<gray>存储: <yellow>{items}<gray>/<gold>{max_items} <gray>| 累计: <aqua>{stat}"
+      - "<gray>位置: <white>{world} ({x}, {y}, {z})"
+      - ""
+      - "<green>左键 <gray>» 立即传送查看"
+      - "<aqua>右键 <gray>» 强制打开该工偶管理面板"
+  shop:
+    title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>工偶雇佣商店"
+    entry-name: "<gradient:#38bdf8:#34d399>{job_name} <gray>[<aqua>{model_type}<gray>]"
+    entry-lore:
+      - "<gray>最高等级: <gold>Lv.{max_level}"
+      - "<gray>雇佣价格: <gold>{price} 金币"
+      - ""
+      - "<green>点击立即购买部署物品"
+  minion:
+    title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>{name}"
+    info-name: "<gradient:#38bdf8:#34d399>{name} <gray>[<gold>Lv.{level}/{max_level}<gray>]"
+    info-lore:
+      - "<gray>主人: <white>{owner} <gray>| 工种: <aqua>{job_name}"
+      - "<gray>运行状态: {status}"
+      - "<gray>饱食度: <green>{hunger}<gray>/<dark_green>{max_hunger} <gray>| 经验: <yellow>{exp}"
+      - "<gray>当前存储: <yellow>{items}<gray>/<gold>{max_items} <gray>| 累计统计: <aqua>{stat}"
+      - "<gray>作业间隔: <white>{interval} ticks <gray>| 范围: <white>{range}"
+      - "<gray>绑定容器: {chest}"
+      - "<gray>朝向: <yellow>{facing} <gray>| 位置: <white>{world} ({x},{y},{z})"
+    storage-name: "<gold>打开存储仓库"
+    storage-lore:
+      - "<gray>当前库存: <yellow>{items}<gray>/<gold>{max_items}"
+      - "<gray>支持取出、一键熔炼与一键出售"
+      - "<green>点击进入仓库"
+    upgrade-name: "<green>升级工偶"
+    upgrade-lore:
+      - "<gray>当前等级: <gold>Lv.{level} <gray>/ {max_level}"
+      - "<gray>下一级费用: <gold>{upgrade_price}"
+      - "<yellow>点击消耗金币提升作业效率与存储上限"
+    rotate-name: "<aqua>顺时针旋转朝向"
+    rotate-lore:
+      - "<gray>当前朝向: <yellow>{facing}"
+      - "<green>点击旋转 90°"
+    exp-name: "<light_purple>提取累计经验"
+    exp-lore:
+      - "<gray>可提取经验: <yellow>{exp}"
+      - "<green>点击提取到自身经验条"
+    feed-money-name: "<gold>金币快速喂食"
+    feed-money-lore:
+      - "<gray>当前饱食度: <green>{hunger}<gray>/<dark_green>{max_hunger}"
+      - "<gray>补满费用: <gold>{feed_price}"
+      - "<yellow>点击直接付钱补满饱食度"
+    feed-food-name: "<green>食物投喂槽"
+    feed-food-lore:
+      - "<gray>打开虚拟投喂槽放入食物喂食"
+      - "<gray>支持苹果、面包、能量金苹果等食物"
+    chest-name: "<yellow>绑定 / 解绑箱子"
+    chest-lore:
+      - "<gray>当前绑定: {chest}"
+      - "<green>左键 <gray>» 进入箱子点选模式"
+      - "<red>Shift+点击 <gray>» 解除当前绑定"
+    teleport-name: "<aqua>传送到此工偶"
+    teleport-lore:
+      - "<gray>坐标: <white>{world} ({x}, {y}, {z})"
+      - "<gray>传送费用: <gold>{teleport_price}"
+    settings-name: "<white>功能开关与改名"
+    settings-lore:
+      - "<gray>全息: <white>{hologram} <gray>| 粒子: <white>{particle}"
+      - "<gray>内部存储: <white>{storage_state}"
+      - "<yellow>点击进入详细设置"
+    trust-name: "<aqua>信任成员管理"
+    trust-lore:
+      - "<gray>当前信任人数: <yellow>{trusted_count}"
+      - "<green>管理可协助开启控制面板的好友"
+    skins-name: "<light_purple>皮肤外观切换"
+    skins-lore:
+      - "<gray>当前皮肤: <aqua>{skin}"
+      - "<yellow>支持盔甲架搭配与纯发包 PLAYER 玩家分身"
+    particles-name: "<gold>工作粒子特效"
+    particles-lore:
+      - "<gray>当前粒子: <aqua>{particle_type}"
+      - "<green>选择发包粒子特效样式"
+    pickup-name: "<red>回收工偶"
+    pickup-lore:
+      - "<gray>收回工偶为随身携带的放置物品"
+      - "<yellow>内部剩余存储物品将安全掉落在脚下"
+    tool-name: "<aqua>自定义附魔工具槽"
+    tool-lore:
+      - "<gray>装备玩家自带附魔工具（支持时运/精准采集/抢夺/效率等）"
+      - "<green>左键 <gray>» 装备/替换主手所持工具"
+      - "<yellow>右键 <gray>» 取回当前装备的工具"
+    upgrades-name: "<gold>插件槽与加速燃料"
+    upgrades-lore:
+      - "<gray>管理压缩机、自动熔炼、自动出售、范围扩张与燃料"
+      - "<green>点击打开插件槽面板"
+  upgrades:
+    title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>插件槽管理 <gray>- <white>{name}"
+    slot-1-name: "<green>插件槽 #1 <gray>(Lv.1 解锁)"
+    slot-1-lore:
+      - "<gray>当前模块: {slot_0}"
+      - "<gray>左键 <white>» 安装/替换主手持有的插件模块或燃料"
+      - "<gray>右键 <white>» 卸下该槽位的常驻插件模块"
+    slot-2-name: "<green>插件槽 #2 <gray>(Lv.2 解锁)"
+    slot-2-lore:
+      - "<gray>当前模块: {slot_1}"
+      - "<gray>左键 <white>» 安装/替换主手持有的插件模块或燃料"
+      - "<gray>右键 <white>» 卸下该槽位的常驻插件模块"
+    slot-3-name: "<green>插件槽 #3 <gray>(Lv.3 解锁)"
+    slot-3-lore:
+      - "<gray>当前模块: {slot_2}"
+      - "<gray>左键 <white>» 安装/替换主手持有的插件模块或燃料"
+      - "<gray>右键 <white>» 卸下该槽位的常驻插件模块"
+  storage:
+    title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>工偶存储 <gray>({items}/{max_items})"
+    entry-lore:
+      - ""
+      - "<gray>库存总数量: <yellow>{amount}"
+      - "<green>左键 <gray>» 取出 1 个 <gray>| <yellow>右键 <gray>» 取出 1 组"
+      - "<aqua>Shift+右键 <gray>» 全部取出 <gray>| <gold>Shift+左键 <gray>» 快速出售"
+    drop-name: "<yellow>一键扔出全部"
+    drop-lore:
+      - "<gray>将当前工偶内部存储的物品全部掉落在脚下"
+      - "<red>请确保附近安全或不被路人拾取"
+    smelt-name: "<gold>一键熔炼"
+    smelt-lore:
+      - "<gray>将存储内矿石、原木、粘土等直接熔炼"
+      - "<yellow>部分工种需先升级解锁此能力"
+    take-all-name: "<green>全部取出"
+    take-all-lore:
+      - "<gray>尽可能将库存物品放入你的背包"
+    sell-all-name: "<aqua>一键出售"
+    sell-all-lore:
+      - "<gray>按价格表与当前等级税率自动出售库存物品"
+      - "<yellow>收益将直接汇入主人金币账户"
+  settings:
+    title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>工偶功能设置"
+    working-name: "<aqua>工作总开关 <gray>[{status}<gray>]"
+    working-lore:
+      - "<gray>控制该工偶是否执行周期性劳作"
+      - "<yellow>点击切换工作 / 暂停"
+    hologram-name: "<green>头顶全息开关 <gray>[<white>{hologram}<gray>]"
+    hologram-lore:
+      - "<gray>切换 TextDisplay 纯发包全息显示"
+    particle-name: "<gold>粒子特效开关 <gray>[<white>{particle}<gray>]"
+    particle-lore:
+      - "<gray>控制作业时是否发送粒子特效包"
+    storage-name: "<yellow>内部存储收集 <gray>[<white>{storage_state}<gray>]"
+    storage-lore:
+      - "<gray>关闭后仅向绑定的关联箱子输出"
+    rename-name: "<light_purple>工偶重命名"
+    rename-lore:
+      - "<gray>当前名称: <white>{name}"
+      - "<green>左键 <gray>» 修改工偶昵称"
+      - "<gold>右键 <gray>» 恢复工种默认名称"
+  manage-users:
+    title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>信任成员管理"
+    entry-name: "<aqua>{target}"
+    entry-lore:
+      - "<gray>状态: <green>受信任协作者"
+      - "<gray>UUID: <dark_gray>{uuid}"
+      - "<red>点击从信任名单移除"
+    add-name: "<green>添加信任成员"
+    add-lore:
+      - "<gray>点击输入目标在线玩家名字"
+      - "<yellow>将共享该工偶的操作面板使用权限"
+  skins:
+    title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>工偶皮肤库"
+    entry-name: "<gradient:#38bdf8:#34d399>{skin_name}</gradient>"
+    entry-lore:
+      - "<gray>外观编号: <aqua>{skin_id} <gray>| 模型: <white>{model}"
+      - "<gray>解锁状态: <yellow>{status}"
+      - "<green>点击应用该工偶皮肤"
+    reset-name: "<yellow>恢复默认皮肤"
+    reset-lore:
+      - "<gray>清除自定义皮肤，还原工种原始造型"
+  particles:
+    title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>工作粒子特效"
+    entry-name: "<gradient:#38bdf8:#34d399>{particle}"
+    entry-lore:
+      - "<gray>纯发包零端耗粒子效果"
+      - "<green>点击设为当前工偶粒子"
+  feed-food:
+    title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>投喂工偶"
+    confirm-name: "<green>确认喂食"
+    confirm-lore:
+      - "<gray>消耗上方槽位中的有效食物"
+      - "<yellow>未消耗或关闭时剩余食物会安全返还"
+    back-name: "<aqua>返回（返还物品）"
+  logs:
+    title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>操作审计日志"
+    entry-name: "<gradient:#38bdf8:#34d399>[{type}] <white>{actor}"
+    entry-lore:
+      - "<gray>变更详情: <yellow>{detail}"
+      - "<gray>记录时间: <dark_gray>{time}"

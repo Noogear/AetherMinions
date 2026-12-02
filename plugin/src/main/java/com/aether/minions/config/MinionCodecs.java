@@ -5,73 +5,62 @@ import com.aether.config.codec.ConfigCodec;
 import com.aether.config.diagnostic.ConfigDecodeException;
 import com.aether.config.node.ConfigNode;
 import com.aether.config.paper.PaperCodecs;
-import com.aether.config.view.ConfigSection;
-import com.aether.config.view.ConfigValue;
-import com.aether.gui.item.GuiItemSpec;
-import com.aether.gui.menu.MenuParser;
 import com.aether.hook.skin.SkinSource;
+import com.aether.item.GuiItemSpec;
+import com.aether.item.ItemCodecs;
 import com.aether.minions.api.model.EntityModelType;
 import com.aether.minions.api.model.FilterMode;
 import com.aether.minions.api.model.MinionFacing;
-import io.papermc.paper.registry.RegistryAccess;
-import io.papermc.paper.registry.RegistryKey;
-import org.bukkit.Bukkit;
 import org.bukkit.Material;
-import org.bukkit.NamespacedKey;
-import org.bukkit.Registry;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 
 /**
- * Registers Paper/Adventure codecs and AetherMinions domain codecs into {@link CodecRegistry}.
+ * Registers Paper/Adventure and AetherMinions domain codecs into {@link CodecRegistry}.
  */
 public final class MinionCodecs {
 
     private MinionCodecs() {
     }
 
-    public static final ConfigCodec<EntityModelType> MODEL_TYPE = enumCodec(
+    public static final ConfigCodec<EntityModelType> MODEL_TYPE = PaperCodecs.lenientEnumCodec(
         EntityModelType.class,
         EntityModelType.ARMOR_STAND,
         "实体模型类型"
     );
 
-    public static final ConfigCodec<FilterMode> FILTER_MODE = enumCodec(
+    public static final ConfigCodec<FilterMode> FILTER_MODE = PaperCodecs.lenientEnumCodec(
         FilterMode.class,
         FilterMode.BLACK_LIST,
         "过滤模式"
     );
 
-    public static final ConfigCodec<MinionFacing> MINION_FACING = enumCodec(
+    public static final ConfigCodec<MinionFacing> MINION_FACING = PaperCodecs.lenientEnumCodec(
         MinionFacing.class,
         MinionFacing.SOUTH,
         "朝向"
     );
 
-
-    public static final ConfigCodec<MainConfig.OverflowPolicy> OVERFLOW_POLICY = enumCodec(
+    public static final ConfigCodec<MainConfig.OverflowPolicy> OVERFLOW_POLICY = PaperCodecs.lenientEnumCodec(
         MainConfig.OverflowPolicy.class,
         MainConfig.OverflowPolicy.PAUSE,
         "满仓溢出策略"
     );
 
-    public static final ConfigCodec<MainConfig.ClickAction> CLICK_ACTION = enumCodec(
+    public static final ConfigCodec<MainConfig.ClickAction> CLICK_ACTION = PaperCodecs.lenientEnumCodec(
         MainConfig.ClickAction.class,
         MainConfig.ClickAction.OPEN_MENU,
         "点击动作"
     );
 
-    public static final ConfigCodec<MainConfig.BillboardMode> BILLBOARD_MODE = enumCodec(
+    public static final ConfigCodec<MainConfig.BillboardMode> BILLBOARD_MODE = PaperCodecs.lenientEnumCodec(
         MainConfig.BillboardMode.class,
         MainConfig.BillboardMode.CENTER,
         "全息朝向模式"
     );
 
-    public static final ConfigCodec<MainConfig.TextAlignment> TEXT_ALIGNMENT = enumCodec(
+    public static final ConfigCodec<MainConfig.TextAlignment> TEXT_ALIGNMENT = PaperCodecs.lenientEnumCodec(
         MainConfig.TextAlignment.class,
         MainConfig.TextAlignment.CENTER,
         "全息对齐方式"
@@ -115,60 +104,10 @@ public final class MinionCodecs {
             }
             return parsed;
         },
-        (src, ctx) -> ConfigNode.ScalarNode.of(encodeSkinSource(src))
+        (src, ctx) -> ConfigNode.ScalarNode.of(SkinSource.encode(src))
     );
 
-    public static final ConfigCodec<GuiItemSpec> GUI_ITEM = ConfigCodec.of(
-        val -> {
-            if (val.node() instanceof ConfigNode.ScalarNode) {
-                return GuiItemSpec.simple(val.asString("STONE"));
-            }
-            ConfigSection sec = val.asSection();
-            GuiItemSpec parsed = MenuParser.parseDisplay(sec);
-            if (parsed.head() == null && sec.has("skin")) {
-                String skin = sec.getString("skin", null);
-                if (skin != null && !skin.isBlank()) {
-                    return new GuiItemSpec(
-                        parsed.material() != null ? parsed.material() : "PLAYER_HEAD",
-                        parsed.amount(), parsed.name(), parsed.lore(), parsed.glow(), parsed.hideTooltip(),
-                        parsed.itemModel(), parsed.customModelData(), skin.trim(), parsed.color(),
-                        parsed.itemFlags(), parsed.clickSound(), parsed.enchantments(), parsed.trimMaterial(), parsed.trimPattern()
-                    );
-                }
-            }
-            return parsed;
-        },
-        (spec, ctx) -> {
-            List<ConfigNode.MapEntry> entries = new java.util.ArrayList<>();
-            entries.add(ConfigNode.MapEntry.of("material", ConfigNode.ScalarNode.of(spec.material() != null ? spec.material() : "STONE")));
-            if (spec.customModelData() != null && spec.customModelData() > 0) {
-                entries.add(ConfigNode.MapEntry.of("custom-model-data", ConfigNode.ScalarNode.of(spec.customModelData())));
-            }
-            if (spec.color() != null) {
-                entries.add(ConfigNode.MapEntry.of("color", ConfigNode.ScalarNode.of(spec.color())));
-            }
-            if (spec.name() != null) {
-                entries.add(ConfigNode.MapEntry.of("name", ConfigNode.ScalarNode.of(spec.name())));
-            }
-            if (!spec.lore().isEmpty()) {
-                List<ConfigNode> loreNodes = spec.lore().stream()
-                    .<ConfigNode>map(ConfigNode.ScalarNode::of)
-                    .toList();
-                entries.add(ConfigNode.MapEntry.of("lore", ConfigNode.ListNode.of(loreNodes)));
-            }
-            if (spec.head() != null) {
-                entries.add(ConfigNode.MapEntry.of("head", ConfigNode.ScalarNode.of(spec.head())));
-            }
-            if (!spec.enchantments().isEmpty()) {
-                List<ConfigNode.MapEntry> enchEntries = new java.util.ArrayList<>();
-                spec.enchantments().forEach((k, lvl) ->
-                    enchEntries.add(ConfigNode.MapEntry.of(k, ConfigNode.ScalarNode.of(lvl)))
-                );
-                entries.add(ConfigNode.MapEntry.of("enchantments", ConfigNode.MapNode.ofEntries(enchEntries)));
-            }
-            return ConfigNode.MapNode.ofEntries(entries);
-        }
-    );
+    public static final ConfigCodec<GuiItemSpec> GUI_ITEM = ItemCodecs.GUI_ITEM_SPEC;
 
     public static CodecRegistry registerDefaults(CodecRegistry registry) {
         PaperCodecs.registerDefaults(registry);
@@ -191,59 +130,5 @@ public final class MinionCodecs {
         }
         Material mat = Material.matchMaterial(raw.trim());
         return mat != null ? mat : fallback;
-    }
-
-    public static int parseArgb(@Nullable String raw, int fallback) {
-        if (raw == null || raw.isBlank()) {
-            return fallback;
-        }
-        String trimmed = raw.trim();
-        if ("transparent".equalsIgnoreCase(trimmed) || "none".equalsIgnoreCase(trimmed)) {
-            return 0;
-        }
-        String hex = trimmed.startsWith("#") ? trimmed.substring(1) : trimmed;
-        if (hex.startsWith("0x") || hex.startsWith("0X")) {
-            hex = hex.substring(2);
-        }
-        try {
-            long parsed = Long.parseLong(hex, 16);
-            if (hex.length() <= 6) {
-                parsed |= 0xFF000000L;
-            }
-            return (int) parsed;
-        } catch (NumberFormatException ignored) {
-            return fallback;
-        }
-    }
-
-    public static String encodeSkinSource(SkinSource source) {
-        return switch (source) {
-            case SkinSource.Mirror ignored -> "mirror";
-            case SkinSource.Named named -> named.identifier();
-            case SkinSource.Texture tex -> tex.signature() != null
-                ? "base64:" + tex.value() + "|" + tex.signature()
-                : "base64:" + tex.value();
-        };
-    }
-
-    private static int clampByte(int value) {
-        return Math.max(0, Math.min(255, value));
-    }
-
-    private static <E extends Enum<E>> ConfigCodec<E> enumCodec(Class<E> enumClass, E defaultValue, String label) {
-        return ConfigCodec.of(
-            val -> {
-                String raw = val.asNonBlankString();
-                if (raw == null) {
-                    return defaultValue;
-                }
-                try {
-                    return Enum.valueOf(enumClass, raw.trim().toUpperCase(Locale.ROOT).replace('-', '_'));
-                } catch (IllegalArgumentException ex) {
-                    throw new ConfigDecodeException("无效的" + label + ": '" + raw + "'");
-                }
-            },
-            (e, ctx) -> ConfigNode.ScalarNode.of(e.name())
-        );
     }
 }

@@ -1,7 +1,7 @@
 package com.aether.minions.service;
 
 import com.aether.minions.actor.MinionActor;
-import com.aether.gui.item.GuiItemSpec;
+import com.aether.item.GuiItemSpec;
 import com.aether.minions.api.job.JobDefinition;
 import com.aether.minions.api.model.MinionSnapshot;
 import com.aether.minions.api.port.MinionService;

@@ -1,5 +1,6 @@
 package com.aether.minions.job;
 
+import com.aether.common.cooldown.CooldownManager;
 import com.aether.minions.actor.MinionActor;
 import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.MinionSnapshot;
@@ -9,8 +10,6 @@ import org.bukkit.plugin.Plugin;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.logging.Level;
 
@@ -24,7 +23,7 @@ import java.util.logging.Level;
 public final class FeederJob implements JobStrategy {
 
     private static final long DIAGNOSTIC_THROTTLE_MS = 60_000L;
-    private final ConcurrentHashMap<UUID, Long> lastDiagnosticLogMs = new ConcurrentHashMap<>();
+    private final CooldownManager diagnosticCooldowns = new CooldownManager();
 
     public record FeedDiagnostics(
         int candidatesScanned,
@@ -58,7 +57,7 @@ public final class FeederJob implements JobStrategy {
     ) {
         FeedDiagnostics diag = executeAndDiagnose(actor, job, level, snapshot, services);
         if (diag.fedTargets() > 0) {
-            lastDiagnosticLogMs.remove(snapshot.id());
+            diagnosticCooldowns.clear(snapshot.id(), "diag");
         } else {
             logThrottledDiagnostic(snapshot, diag, services);
         }
@@ -151,15 +150,9 @@ public final class FeederJob implements JobStrategy {
         if (plugin == null) {
             return;
         }
-        long now = System.currentTimeMillis();
-        Long last = lastDiagnosticLogMs.get(snapshot.id());
-        if (last != null && (now - last) < DIAGNOSTIC_THROTTLE_MS) {
+        if (!diagnosticCooldowns.tryAcquire(snapshot.id(), "diag", DIAGNOSTIC_THROTTLE_MS)) {
             return;
         }
-        if (lastDiagnosticLogMs.size() > 2048) {
-            lastDiagnosticLogMs.clear();
-        }
-        lastDiagnosticLogMs.put(snapshot.id(), now);
 
         if (diag.hungerDisabled()) {
             plugin.getLogger().log(Level.FINE,

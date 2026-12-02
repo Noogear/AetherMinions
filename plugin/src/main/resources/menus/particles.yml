@@ -1,8 +1,9 @@
-# 工偶粒子特效菜单：选择工偶工作时展示的粒子效果
-title: <gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>工作粒子特效
+# 工偶粒子特效菜单
+title: '<lang:ui-menus.particles.title>'
 title-update: 0
 options:
   min-click-delay: 100
+  shared-pane: false
 events:
   open:
   - 'sound: minecraft:block.chest.open'
@@ -19,21 +20,21 @@ icons:
       material: GRAY_STAINED_GLASS_PANE
       name: ' '
       hide-tooltip: true
-  .:
+  '.':
+    source: 'minions:particles'
     display:
       material: BLAZE_POWDER
-      name: <gradient:#38bdf8:#34d399>{particle}
+      name: '<lang:ui-menus.particles.entry-name>'
       lore:
-      - <gray>纯发包零端耗粒子效果
-      - <green>点击设为当前工偶粒子
+      - '<lang:ui-menus.particles.entry-lore>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
       - 'call: select-particle'
-  <:
+  '<':
     display:
       material: ARROW
-      name: <yellow>上一页 <gray>({page}/{total_pages})
+      name: '<lang:ui-menus.common.prev-page>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
@@ -41,7 +42,7 @@ icons:
   '>':
     display:
       material: ARROW
-      name: <yellow>下一页 <gray>({page}/{total_pages})
+      name: '<lang:ui-menus.common.next-page>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
@@ -49,7 +50,7 @@ icons:
   B:
     display:
       material: DARK_OAK_DOOR
-      name: <aqua>返回工偶面板
+      name: '<lang:ui-menus.common.back-minion>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'

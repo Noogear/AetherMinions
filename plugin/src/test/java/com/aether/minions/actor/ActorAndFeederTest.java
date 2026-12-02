@@ -19,11 +19,11 @@ import com.aether.minions.packet.MinionSceneNode;
 import com.aether.packet.PacketDispatcher;
 import com.aether.packet.PacketInteractionRouter;
 import com.aether.minions.packet.StaticMinionSpatialIndex;
+import com.aether.runtime.OnlineOwnerRegistry;
+import com.aether.runtime.loop.ShardedEventLoop;
+import com.aether.runtime.loop.ShardedEventLoopGroup;
 import com.aether.runtime.spatial.LoadedChunkRegistry;
-import com.aether.minions.runtime.OnlineOwnerRegistry;
 import com.aether.runtime.spatial.RegionWorkDispatcher;
-import com.aether.minions.runtime.WorkerShard;
-import com.aether.minions.runtime.WorkerShardGroup;
 import com.aether.minions.storage.MinionStorage;
 import com.github.retrooper.packetevents.wrapper.PacketWrapper;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
@@ -54,9 +54,9 @@ class ActorAndFeederTest {
             return ActorAndFeederTest.class.getClassLoader().getResourceAsStream(normalized);
         };
         PluginConfig cfg = new PluginConfig(PluginConfig.createConfigManager(), tempDir, classpathProvider, d -> {});
-        WorkerShardGroup shards = new WorkerShardGroup(1, null, err -> fail(err));
+        ShardedEventLoopGroup shards = new ShardedEventLoopGroup("TestMinions", 1, null, err -> fail(err));
         shards.startAll();
-        WorkerShard shard = shards.primaryShard();
+        ShardedEventLoop shard = shards.primaryShard();
 
         try {
             FakeServices services = new FakeServices(cfg);
@@ -206,7 +206,7 @@ class ActorAndFeederTest {
         @Override public LoadedChunkRegistry loadedChunks() { return chunks; }
         @Override public void emitParticles(UUID minionId, @Nullable String particleName, List<BlockPos> points, int count) {}
         @Override public void refreshHologramViewers(MinionSceneNode node) {}
-        @Override public void syncModelReplacement(MinionSceneNode node, int oldPrimaryId, @Nullable WorkerShard shard) {}
+        @Override public void syncModelReplacement(MinionSceneNode node, int oldPrimaryId, @Nullable ShardedEventLoop shard) {}
         @Override public void syncHologramToggle(MinionSceneNode node) {}
         @Override public void sendNodeUpdatePackets(UUID minionId, List<PacketWrapper<?>> packets) {}
         @Override public void dispatchEvent(Event event) {}

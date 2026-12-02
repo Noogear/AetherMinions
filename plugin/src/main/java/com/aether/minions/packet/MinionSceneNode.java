@@ -1,5 +1,7 @@
 package com.aether.minions.packet;
 
+import com.aether.common.math.FastTrig;
+import com.aether.config.paper.PaperCodecs;
 import com.aether.packet.VirtualEntity;
 
 import com.aether.packet.MetadataSchemaRegistry;
@@ -222,7 +224,7 @@ public final class MinionSceneNode {
             hologram.metadata().setDisplayBrightness(-1);
         }
 
-        int bgArgb = MinionCodecs.parseArgb(holoCfg.backgroundColor(), 0x40000000);
+        int bgArgb = PaperCodecs.decodeArgbColor(holoCfg.backgroundColor(), PaperCodecs.DEFAULT_BACKGROUND_COLOR);
         hologram.metadata().setTextDisplayStyle(
             holoCfg.lineWidth(),
             bgArgb,
@@ -294,7 +296,7 @@ public final class MinionSceneNode {
             if (!Objects.equals(this.alertIconMaterial, targetMat)) {
                 this.alertIconMaterial = targetMat;
                 ItemStack peItem = itemFactory.toPacket(
-                    com.aether.gui.item.GuiItemSpec.simple(targetMat.name()),
+                    com.aether.item.GuiItemSpec.simple(targetMat.name()),
                     null,
                     null
                 );
@@ -468,8 +470,8 @@ public final class MinionSceneNode {
         }
 
         float phase = (float) stepIndex / (float) ANIMATION_TOTAL_STEPS;
-        float wave = (float) Math.sin(phase * Math.PI);
-        float doubleWave = (float) Math.sin(phase * Math.PI * 2.0);
+        float wave = (float) FastTrig.sin(phase * Math.PI);
+        float doubleWave = (float) FastTrig.sin(phase * Math.PI * 2.0);
 
         if (modelType == EntityModelType.PLAYER) {
             if (animationStyle == AnimationStyle.HARVEST && (stepIndex == 3 || stepIndex == 4)) {

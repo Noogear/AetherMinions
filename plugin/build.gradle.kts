@@ -15,14 +15,15 @@ dependencies {
     implementation(libs.aether.database)
     implementation(libs.aether.packet)
     implementation(libs.aether.hook)
-    implementation(libs.aether.command)
+    implementation(libs.aether.item)
     implementation(libs.aether.gui)
+    implementation(libs.aether.command)
 
-    compileOnly("io.papermc.paper:paper-api:1.21.4-R0.1-SNAPSHOT")
+    compileOnly(libs.paper.api)
     compileOnly(libs.packetevents.spigot)
     compileOnly("me.clip:placeholderapi:2.11.6")
 
-    testImplementation("io.papermc.paper:paper-api:1.21.4-R0.1-SNAPSHOT")
+    testImplementation(libs.paper.api)
     testImplementation(libs.packetevents.spigot)
     testImplementation("me.clip:placeholderapi:2.11.6")
     testImplementation("io.netty:netty-buffer:4.1.115.Final")
@@ -43,7 +44,7 @@ extra["aetherRelocatePrefix"] = "com.aether.minions"
 extra["aetherMainClass"] = "com.aether.minions.AetherMinionsPlugin"
 extra["aetherLoaderClass"] = "com.aether.minions.loader.AetherMinionsLoader"
 extra["aetherLoaderExclude"] = "com/aether/minions/loader/**"
-extra["aetherRelocatePackages"] = listOf("protection", "config", "common", "runtime", "database", "packet", "hook", "command", "gui")
+extra["aetherRelocatePackages"] = listOf("protection", "config", "common", "runtime", "database", "packet", "hook", "item", "gui", "command")
 extra["aetherIncludeSparrow"] = true
 extra["aetherSlimProjects"] = listOf(":api")
 

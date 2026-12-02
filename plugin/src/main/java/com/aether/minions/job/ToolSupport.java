@@ -1,5 +1,6 @@
 package com.aether.minions.job;
 
+import com.aether.common.item.InventorySerializer;
 import com.aether.minions.config.MainConfig;
 import org.bukkit.Material;
 import org.bukkit.enchantments.Enchantment;
@@ -69,25 +70,22 @@ public final class ToolSupport {
 
     /** Safely deserializes stored tool bytes without throwing on corrupt or offline data. */
     public static @Nullable ItemStack deserializeTool(@Nullable byte[] bytes) {
-        if (bytes == null || bytes.length == 0) {
-            return null;
-        }
         try {
-            ItemStack stack = ItemStack.deserializeBytes(bytes);
-            return stack.getType() == Material.AIR ? null : stack;
+            ItemStack stack = InventorySerializer.deserializeItem(bytes);
+            return (stack == null || stack.isEmpty()) ? null : stack;
         } catch (Throwable ignored) {
             return null;
         }
     }
 
     public static @Nullable byte[] serializeTool(@Nullable ItemStack stack) {
-        if (stack == null || stack.getType() == Material.AIR) {
+        if (stack == null || stack.isEmpty()) {
             return null;
         }
         try {
             ItemStack single = stack.clone();
             single.setAmount(1);
-            return single.serializeAsBytes();
+            return InventorySerializer.serializeItem(single);
         } catch (Throwable ignored) {
             return null;
         }

@@ -1,8 +1,9 @@
-# 工偶外观皮肤菜单：切换或重置工偶穿戴的皮肤预设
-title: <gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>工偶皮肤库
+# 工偶外观皮肤菜单
+title: '<lang:ui-menus.skins.title>'
 title-update: 0
 options:
   min-click-delay: 100
+  shared-pane: false
 events:
   open:
   - 'sound: minecraft:block.chest.open'
@@ -19,13 +20,12 @@ icons:
       material: GRAY_STAINED_GLASS_PANE
       name: ' '
       hide-tooltip: true
-  .:
+  '.':
+    source: 'minions:skins'
     display:
-      material: PLAYER_HEAD
-      name: <gradient:#38bdf8:#34d399>{skin_name}</gradient>
+      name: '<lang:ui-menus.skins.entry-name>'
       lore:
-      - '<gray>外观编号: <aqua>{skin_id}'
-      - <green>点击应用该工偶皮肤
+      - '<lang:ui-menus.skins.entry-lore>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
@@ -33,17 +33,17 @@ icons:
   R:
     display:
       material: MILK_BUCKET
-      name: <yellow>恢复默认皮肤
+      name: '<lang:ui-menus.skins.reset-name>'
       lore:
-      - <gray>清除自定义皮肤，还原工种原始造型
+      - '<lang:ui-menus.skins.reset-lore>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
       - 'call: reset-skin'
-  <:
+  '<':
     display:
       material: ARROW
-      name: <yellow>上一页 <gray>({page}/{total_pages})
+      name: '<lang:ui-menus.common.prev-page>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
@@ -51,7 +51,7 @@ icons:
   '>':
     display:
       material: ARROW
-      name: <yellow>下一页 <gray>({page}/{total_pages})
+      name: '<lang:ui-menus.common.next-page>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
@@ -59,7 +59,7 @@ icons:
   B:
     display:
       material: DARK_OAK_DOOR
-      name: <aqua>返回工偶面板
+      name: '<lang:ui-menus.common.back-minion>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'

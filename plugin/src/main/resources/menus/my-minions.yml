@@ -1,8 +1,9 @@
-# 我的工偶列表菜单：查看、传送并管理玩家已放置的全部工偶
-title: <gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>我的工偶 <gray>(<yellow>{count}<gray>)
+# 我的工偶列表菜单
+title: '<lang:ui-menus.my-minions.title>'
 title-update: 0
 options:
   min-click-delay: 100
+  shared-pane: false
 events:
   open:
   - 'sound: minecraft:block.chest.open'
@@ -20,18 +21,13 @@ icons:
       material: GRAY_STAINED_GLASS_PANE
       name: ' '
       hide-tooltip: true
-  .:
+  '.':
+    source: 'minions:mine'
     display:
       material: head:mirror
-      name: <gradient:#38bdf8:#34d399>{name} <gray>[<gold>Lv.{level}<gray>]
+      name: '<lang:ui-menus.my-minions.entry-name>'
       lore:
-      - '<gray>工种: <aqua>{job_name}'
-      - '<gray>状态: {status} <gray>| 饱食度: <green>{hunger}<gray>/<dark_green>{max_hunger}'
-      - '<gray>库存: <yellow>{items}<gray>/<gold>{max_items} <gray>| 累计: <aqua>{stat}'
-      - '<gray>坐标: <white>{world} ({x}, {y}, {z})'
-      - ''
-      - <green>左键 <gray>» 打开工偶控制面板
-      - <yellow>右键 <gray>» 传送至工偶所在地 (<gold>{teleport_price}<gray>)
+      - '<lang:ui-menus.my-minions.entry-lore>'
     actions:
       left:
       - 'sound: minecraft:ui.button.click'
@@ -39,10 +35,10 @@ icons:
       right:
       - 'sound: minecraft:ui.button.click'
       - 'call: teleport-minion'
-  <:
+  '<':
     display:
       material: ARROW
-      name: <yellow>上一页 <gray>({page}/{total_pages})
+      name: '<lang:ui-menus.common.prev-page>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
@@ -50,7 +46,7 @@ icons:
   '>':
     display:
       material: ARROW
-      name: <yellow>下一页 <gray>({page}/{total_pages})
+      name: '<lang:ui-menus.common.next-page>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'
@@ -58,7 +54,7 @@ icons:
   B:
     display:
       material: DARK_OAK_DOOR
-      name: <aqua>返回上一页
+      name: '<lang:ui-menus.common.back-prev>'
     actions:
       all:
       - 'sound: minecraft:ui.button.click'

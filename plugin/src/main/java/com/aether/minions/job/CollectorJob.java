@@ -1,6 +1,8 @@
 package com.aether.minions.job;
 
+import com.aether.hook.stacker.RoseStackerBridge;
 import com.aether.minions.actor.MinionActor;
+import com.aether.runtime.inventory.InventoryDrops;
 import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.MinionSnapshot;
 import com.aether.minions.config.JobSpec;
@@ -90,7 +92,7 @@ public final class CollectorJob implements JobStrategy {
                 continue;
             }
             ItemStack stack = item.getItemStack();
-            if (stack.getType() == Material.AIR || com.aether.minions.hook.RoseStackerBridge.getItemAmount(item) <= 0) {
+            if (stack.getType() == Material.AIR || RoseStackerBridge.getItemAmount(item) <= 0) {
                 continue;
             }
             if (!job.isTargetAllowed(stack.getType().name())) {
@@ -116,21 +118,21 @@ public final class CollectorJob implements JobStrategy {
                 continue;
             }
             ItemStack baseStack = item.getItemStack();
-            int amt = com.aether.minions.hook.RoseStackerBridge.getItemAmount(item);
+            int amt = RoseStackerBridge.getItemAmount(item);
             if (amt <= 0) {
                 continue;
             }
             BlockPos itemPos = BlockPos.of(item.getLocation());
 
             int take = Math.min(amt, remainingBudget);
-            appendSplitStacks(collected, baseStack, take);
+            collected.addAll(InventoryDrops.splitToStacks(baseStack, take));
             totalCollected += take;
             remainingBudget -= take;
 
             if (take >= amt) {
-                com.aether.minions.hook.RoseStackerBridge.removeItem(item);
+                RoseStackerBridge.removeItem(item);
             } else {
-                com.aether.minions.hook.RoseStackerBridge.setItemAmount(item, amt - take);
+                RoseStackerBridge.setItemAmount(item, amt - take);
                 RegionJobSupport.markNotCollectibleTemporarily(item, cooldownMs);
             }
 
@@ -151,17 +153,5 @@ public final class CollectorJob implements JobStrategy {
             services, world, snapshot, job, level, owner, collected
         );
         actor.submitWorkOutcome(WorkOutcome.processed(totalCollected, processed, exp, points, true));
-    }
-
-    private static void appendSplitStacks(List<ItemStack> out, ItemStack proto, int total) {
-        int maxStack = Math.max(1, proto.getMaxStackSize());
-        int rem = total;
-        while (rem > 0) {
-            int chunk = Math.min(rem, maxStack);
-            ItemStack copy = proto.clone();
-            copy.setAmount(chunk);
-            out.add(copy);
-            rem -= chunk;
-        }
     }
 }

@@ -75,6 +75,14 @@ public interface MinionStorage {
 
     CompletableFuture<Void> appendLogs(Collection<MinionLogEntry> logs);
 
+    default CompletableFuture<Integer> pruneLogsOlderThan(long cutoffTimestampMs) {
+        return CompletableFuture.completedFuture(0);
+    }
+
+    default CompletableFuture<Integer> pruneLogsExceedingRows(int maxRows) {
+        return CompletableFuture.completedFuture(0);
+    }
+
     CompletableFuture<List<MinionLogEntry>> queryLogsByOwner(UUID ownerId, int page, int pageSize);
 
     CompletableFuture<Integer> countLogsByOwner(UUID ownerId);

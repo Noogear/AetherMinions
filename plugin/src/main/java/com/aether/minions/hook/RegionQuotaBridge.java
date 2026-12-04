@@ -8,7 +8,10 @@ import org.jetbrains.annotations.Nullable;
 
 import java.lang.reflect.Method;
 import java.util.Collection;
+import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /**
  * Zero-hard-dependency reflection bridge resolving stable island/claim identities across
@@ -16,39 +19,45 @@ import java.util.Optional;
  */
 public final class RegionQuotaBridge implements RegionQuotaProvider {
 
+    private final Supplier<List<String>> prioritySupplier;
+
+    public RegionQuotaBridge() {
+        this(() -> com.aether.minions.config.MainConfig.HooksSettings.DEFAULT_REGION_PRIORITY);
+    }
+
+    public RegionQuotaBridge(Supplier<List<String>> prioritySupplier) {
+        this.prioritySupplier = prioritySupplier != null
+            ? prioritySupplier
+            : () -> com.aether.minions.config.MainConfig.HooksSettings.DEFAULT_REGION_PRIORITY;
+    }
+
     @Override
     public @Nullable RegionIdentity resolveRegion(@Nullable Location loc) {
         if (loc == null || loc.getWorld() == null || Bukkit.getServer() == null) {
             return null;
         }
         PluginManager pm = Bukkit.getPluginManager();
-
-        if (pm.isPluginEnabled("SuperiorSkyblock2")) {
-            RegionIdentity id = trySuperiorSkyblock(loc);
-            if (id != null) return id;
+        List<String> priority = prioritySupplier.get();
+        if (priority == null || priority.isEmpty()) {
+            return null;
         }
-        if (pm.isPluginEnabled("BentoBox")) {
-            RegionIdentity id = tryBentoBox(loc);
-            if (id != null) return id;
-        }
-        if (pm.isPluginEnabled("Dominion")) {
-            RegionIdentity id = tryDominion(loc);
-            if (id != null) return id;
-        }
-        if (pm.isPluginEnabled("Residence")) {
-            RegionIdentity id = tryResidence(loc);
-            if (id != null) return id;
-        }
-        if (pm.isPluginEnabled("Lands")) {
-            RegionIdentity id = tryLands(loc);
-            if (id != null) return id;
-        }
-        if (pm.isPluginEnabled("PlotSquared")) {
-            RegionIdentity id = tryPlotSquared(loc);
-            if (id != null) return id;
-        }
-        if (pm.isPluginEnabled("WorldGuard")) {
-            return tryWorldGuard(loc);
+        for (String provider : priority) {
+            if (provider == null || provider.isBlank()) {
+                continue;
+            }
+            RegionIdentity id = switch (provider.trim().toLowerCase(Locale.ROOT)) {
+                case "superiorskyblock2" -> pm.isPluginEnabled("SuperiorSkyblock2") ? trySuperiorSkyblock(loc) : null;
+                case "bentobox" -> pm.isPluginEnabled("BentoBox") ? tryBentoBox(loc) : null;
+                case "dominion" -> pm.isPluginEnabled("Dominion") ? tryDominion(loc) : null;
+                case "residence" -> pm.isPluginEnabled("Residence") ? tryResidence(loc) : null;
+                case "lands" -> pm.isPluginEnabled("Lands") ? tryLands(loc) : null;
+                case "plotsquared" -> pm.isPluginEnabled("PlotSquared") ? tryPlotSquared(loc) : null;
+                case "worldguard" -> pm.isPluginEnabled("WorldGuard") ? tryWorldGuard(loc) : null;
+                default -> null;
+            };
+            if (id != null) {
+                return id;
+            }
         }
         return null;
     }

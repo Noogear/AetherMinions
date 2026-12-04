@@ -44,6 +44,7 @@ class DeclarativeMinionMenusTest {
             List<String> texts = new ArrayList<>(spec.titles());
             spec.icons().values().forEach(icon -> collectTexts(icon, texts));
             for (String text : texts) {
+                assertFalse(text.contains("sound: minecraft:"), () -> "Menu " + spec.id() + " still uses hardcoded sound: " + text);
                 Matcher m = LANG_TOKEN.matcher(text);
                 while (m.find()) {
                     String key = m.group(1).trim();
@@ -52,8 +53,20 @@ class DeclarativeMinionMenusTest {
                     langCount++;
                 }
             }
+            for (String line : spec.openActions()) {
+                assertFalse(line.contains("sound: minecraft:"), () -> "Open action in " + spec.id() + " still uses hardcoded sound: " + line);
+            }
+            for (String line : spec.closeActions()) {
+                assertFalse(line.contains("sound: minecraft:"), () -> "Close action in " + spec.id() + " still uses hardcoded sound: " + line);
+            }
         }
         assertTrue(langCount >= 60, "Expected at least 60 <lang:...> refs across all 13 menus, got " + langCount);
+        assertNotNull(cfg.sounds().sounds().get("menu-open"));
+        assertNotNull(cfg.sounds().sounds().get("menu-close"));
+        for (String navKey : List.of("gui.back", "gui.close", "gui.prev-page", "gui.next-page")) {
+            assertTrue(bundle.hasKey(Locale.SIMPLIFIED_CHINESE, navKey), "Missing zh_CN nav key: " + navKey);
+            assertTrue(bundle.hasKey(Locale.US, navKey), "Missing en_US nav key: " + navKey);
+        }
     }
 
     private static void collectTexts(MenuIconSpec icon, List<String> out) {

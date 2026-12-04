@@ -1,4 +1,8 @@
-# 工偶外观皮肤菜单
+# 工偶外观皮肤
+# 数据源: minions:skins (条目自动使用 skins.yml 中配置的图标)
+# 条目占位符: {skin}, {skin_name}, {skin_id}, {model}, {status}, {unlocked}
+# 分页占位符: {page.current}, {page.total}, {page.has_prev}, {page.has_next}
+# 动作: call: select-skin / call: reset-skin / page: prev / page: next / back
 title: '<lang:ui-menus.skins.title>'
 title-update: 0
 options:
@@ -6,14 +10,14 @@ options:
   shared-pane: false
 events:
   open:
-  - 'sound: minecraft:block.chest.open'
+  - 'sound: preset:menu-open'
   close:
-  - 'sound: minecraft:block.chest.close'
+  - 'sound: preset:menu-close'
 layout:
-- '`#########`'
-- '`#.......#`'
-- '`#.......#`'
-- '`##R<#>#B#`'
+- 'R########'
+- '#.......#'
+- '#.......#'
+- '<###B###>'
 icons:
   '#':
     display:
@@ -22,14 +26,21 @@ icons:
       hide-tooltip: true
   '.':
     source: 'minions:skins'
+    empty-icon: 'X'
     display:
       name: '<lang:ui-menus.skins.entry-name>'
       lore:
       - '<lang:ui-menus.skins.entry-lore>'
     actions:
       all:
-      - 'sound: minecraft:ui.button.click'
+      - 'sound: preset:ui-click'
       - 'call: select-skin'
+  X:
+    display:
+      material: BARRIER
+      name: '<lang:ui-menus.skins.empty-name>'
+      lore:
+      - '<lang:ui-menus.skins.empty-lore>'
   R:
     display:
       material: MILK_BUCKET
@@ -38,23 +49,35 @@ icons:
       - '<lang:ui-menus.skins.reset-lore>'
     actions:
       all:
-      - 'sound: minecraft:ui.button.click'
+      - 'sound: preset:ui-click'
       - 'call: reset-skin'
   '<':
+    icons:
+    - condition: '{page.has_prev} == false'
+      display:
+        material: GRAY_STAINED_GLASS_PANE
+        name: ' '
+        hide-tooltip: true
     display:
       material: ARROW
       name: '<lang:ui-menus.common.prev-page>'
     actions:
       all:
-      - 'sound: minecraft:ui.button.click'
+      - 'sound: preset:ui-click'
       - 'page: prev'
   '>':
+    icons:
+    - condition: '{page.has_next} == false'
+      display:
+        material: GRAY_STAINED_GLASS_PANE
+        name: ' '
+        hide-tooltip: true
     display:
       material: ARROW
       name: '<lang:ui-menus.common.next-page>'
     actions:
       all:
-      - 'sound: minecraft:ui.button.click'
+      - 'sound: preset:ui-click'
       - 'page: next'
   B:
     display:
@@ -62,5 +85,5 @@ icons:
       name: '<lang:ui-menus.common.back-minion>'
     actions:
       all:
-      - 'sound: minecraft:ui.button.click'
+      - 'sound: preset:ui-click'
       - back

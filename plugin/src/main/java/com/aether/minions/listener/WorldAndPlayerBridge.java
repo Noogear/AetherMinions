@@ -244,7 +244,7 @@ public final class WorldAndPlayerBridge implements Listener {
         actor.shard().execute(() -> actor.linkChest(player.getUniqueId(), player.getName(), chestPos));
         runtime.config().messages().send(
             player,
-            "chest-linked",
+            "chest.linked",
             MessageBundle.unparsed("x", String.valueOf(chestPos.x())),
             MessageBundle.unparsed("y", String.valueOf(chestPos.y())),
             MessageBundle.unparsed("z", String.valueOf(chestPos.z()))
@@ -273,6 +273,14 @@ public final class WorldAndPlayerBridge implements Listener {
         BlockPos targetPos = BlockPos.of(targetBlock.getLocation());
         if (runtime.actorIdAt(targetPos) != null) {
             runtime.config().messages().send(player, "minion.nearby-exists");
+            runtime.config().sounds().play(player, "error");
+            return;
+        }
+        double minDist = runtime.config().main().gameplay().minPlacementDistance();
+        if (minDist > 0.0 && !player.hasPermission("aetherminions.bypass.limit")
+            && runtime.hasMinionWithinDistance(targetPos, minDist)) {
+            runtime.config().messages().send(player, "minion.too-close",
+                MessageBundle.unparsed("min", String.valueOf(minDist)));
             runtime.config().sounds().play(player, "error");
             return;
         }
@@ -338,7 +346,7 @@ public final class WorldAndPlayerBridge implements Listener {
             : String.valueOf(maxAllowed);
         runtime.config().messages().send(
             player,
-            "minion-placed",
+            "minion.placed",
             MessageBundle.unparsed("job", job.translatedName()),
             MessageBundle.unparsed("placed", String.valueOf(currentCount + 1)),
             MessageBundle.unparsed("max", maxText)

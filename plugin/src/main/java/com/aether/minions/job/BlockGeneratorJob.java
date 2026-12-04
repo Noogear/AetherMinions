@@ -22,14 +22,6 @@ import java.util.concurrent.ThreadLocalRandom;
  */
 public final class BlockGeneratorJob implements JobStrategy {
 
-    private static final List<Material> DEFAULT_RESOURCES = List.of(
-        Material.COBBLESTONE,
-        Material.COAL_ORE,
-        Material.IRON_ORE,
-        Material.COPPER_ORE,
-        Material.GOLD_ORE
-    );
-
     @Override
     public String id() {
         return "generator";
@@ -74,8 +66,8 @@ public final class BlockGeneratorJob implements JobStrategy {
             return;
         }
         Player owner = Bukkit.getPlayer(snapshot.ownerId());
-        int range = Math.max(1, Math.min(4, level.range() + UpgradeModuleService.extraRange(snapshot)));
-        int targetY = origin.y() - 1;
+        int range = Math.max(1, Math.min(job.extras().generatorMaxRange(), level.range() + UpgradeModuleService.extraRange(snapshot)));
+        int targetY = origin.y() + job.extras().generatorYOffset();
 
         List<Block> airSlots = new ArrayList<>();
         List<Block> mineableSlots = new ArrayList<>();
@@ -137,14 +129,43 @@ public final class BlockGeneratorJob implements JobStrategy {
     }
 
     private static Material pickResourceMaterial(JobSpec job) {
+        List<JobSpec.GeneratorLoot> loot = job.extras().generatorLoot();
+        if (!loot.isEmpty()) {
+            double totalWeight = 0.0;
+            for (JobSpec.GeneratorLoot entry : loot) {
+                Material mat = entry.material();
+                if (mat != null && mat.isBlock() && !mat.isAir()) {
+                    totalWeight += Math.max(0.0, entry.weight());
+                }
+            }
+            if (totalWeight > 0.0) {
+                double r = ThreadLocalRandom.current().nextDouble(totalWeight);
+                double acc = 0.0;
+                Material lastValid = null;
+                for (JobSpec.GeneratorLoot entry : loot) {
+                    Material mat = entry.material();
+                    if (mat != null && mat.isBlock() && !mat.isAir()) {
+                        lastValid = mat;
+                        acc += Math.max(0.0, entry.weight());
+                        if (r <= acc) {
+                            return mat;
+                        }
+                    }
+                }
+                if (lastValid != null) {
+                    return lastValid;
+                }
+            }
+        }
         List<String> list = new ArrayList<>(job.filterTargets());
-        if (list != null && !list.isEmpty()) {
+        if (!list.isEmpty()) {
             String pick = list.get(ThreadLocalRandom.current().nextInt(list.size()));
             Material mat = Material.matchMaterial(pick);
             if (mat != null && mat.isBlock() && !mat.isAir()) {
                 return mat;
             }
         }
-        return DEFAULT_RESOURCES.get(ThreadLocalRandom.current().nextInt(DEFAULT_RESOURCES.size()));
+        List<Material> resources = JobSpec.JobExtras.DEFAULT_GENERATOR_RESOURCES;
+        return resources.get(ThreadLocalRandom.current().nextInt(resources.size()));
     }
 }

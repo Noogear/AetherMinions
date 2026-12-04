@@ -1,4 +1,15 @@
-# 单个工偶核心控制面板
+# 单个工偶控制面板
+# 占位符: {id}, {name}, {owner}, {job}, {job_name}, {strategy}, {level}, {max_level},
+#         {status}, {stat}, {exp}, {hunger}, {max_hunger}, {items}, {max_items}, {facing},
+#         {world}, {x}, {y}, {z}, {chest}, {upgrade_price}, {feed_price}, {teleport_price},
+#         {interval}, {interval_sec}, {range}, {hologram}, {particle}, {particle_type},
+#         {storage_state}, {skin}, {trusted_count}, {supports_tool},
+#         {working_enabled}, {hologram_enabled}, {particle_enabled}, {storage_enabled}
+# 动作: open: storage / open: feed-food / open: settings / open: manage-users /
+#       open: skins / open: particles / open: upgrades /
+#       call: info / call: upgrade / call: rotate / call: collect-exp / call: feed-money /
+#       call: link-chest / call: unlink-chest / call: teleport / call: pickup /
+#       call: equip-tool / call: unequip-tool / back / close
 title: '<lang:ui-menus.minion.title>'
 title-update: 0
 options:
@@ -6,15 +17,15 @@ options:
   shared-pane: false
 events:
   open:
-  - 'sound: minecraft:block.chest.open'
+  - 'sound: preset:menu-open'
   close:
-  - 'sound: minecraft:block.chest.close'
+  - 'sound: preset:menu-close'
 layout:
-- '`##W#I#O##`'
-- '`#S#+#R#E#`'
-- '`#F#M#C#T#`'
-- '`#G#U#K#P#`'
-- '`##X#B#Q##`'
+- '##W#I#O##'
+- '#S#+#R#E#'
+- '#F#M#C#T#'
+- '#G#U#K#P#'
+- '##X#B#Q##'
 icons:
   '#':
     display:
@@ -29,7 +40,7 @@ icons:
       - '<lang:ui-menus.minion.info-lore>'
     actions:
       all:
-      - 'sound: minecraft:ui.button.click'
+      - 'sound: preset:ui-click'
       - 'call: info'
   S:
     display:
@@ -39,7 +50,7 @@ icons:
       - '<lang:ui-menus.minion.storage-lore>'
     actions:
       all:
-      - 'sound: minecraft:ui.button.click'
+      - 'sound: preset:ui-click'
       - 'open: storage'
   '+':
     display:
@@ -49,7 +60,7 @@ icons:
       - '<lang:ui-menus.minion.upgrade-lore>'
     actions:
       all:
-      - 'sound: minecraft:ui.button.click'
+      - 'sound: preset:ui-click'
       - 'call: upgrade'
   R:
     display:
@@ -59,7 +70,7 @@ icons:
       - '<lang:ui-menus.minion.rotate-lore>'
     actions:
       all:
-      - 'sound: minecraft:ui.button.click'
+      - 'sound: preset:ui-click'
       - 'call: rotate'
   E:
     display:
@@ -69,7 +80,7 @@ icons:
       - '<lang:ui-menus.minion.exp-lore>'
     actions:
       all:
-      - 'sound: minecraft:ui.button.click'
+      - 'sound: preset:ui-click'
       - 'call: collect-exp'
   F:
     display:
@@ -79,7 +90,7 @@ icons:
       - '<lang:ui-menus.minion.feed-money-lore>'
     actions:
       all:
-      - 'sound: minecraft:ui.button.click'
+      - 'sound: preset:ui-click'
       - 'call: feed-money'
   M:
     display:
@@ -89,7 +100,7 @@ icons:
       - '<lang:ui-menus.minion.feed-food-lore>'
     actions:
       all:
-      - 'sound: minecraft:ui.button.click'
+      - 'sound: preset:ui-click'
       - 'open: feed-food'
   C:
     display:
@@ -99,13 +110,13 @@ icons:
       - '<lang:ui-menus.minion.chest-lore>'
     actions:
       left:
-      - 'sound: minecraft:ui.button.click'
+      - 'sound: preset:ui-click'
       - 'call: link-chest'
       shift-left:
-      - 'sound: minecraft:ui.button.click'
+      - 'sound: preset:ui-click'
       - 'call: unlink-chest'
       shift-right:
-      - 'sound: minecraft:ui.button.click'
+      - 'sound: preset:ui-click'
       - 'call: unlink-chest'
   T:
     display:
@@ -115,7 +126,7 @@ icons:
       - '<lang:ui-menus.minion.teleport-lore>'
     actions:
       all:
-      - 'sound: minecraft:ui.button.click'
+      - 'sound: preset:ui-click'
       - 'call: teleport'
   G:
     display:
@@ -125,7 +136,7 @@ icons:
       - '<lang:ui-menus.minion.settings-lore>'
     actions:
       all:
-      - 'sound: minecraft:ui.button.click'
+      - 'sound: preset:ui-click'
       - 'open: settings'
   U:
     display:
@@ -135,7 +146,7 @@ icons:
       - '<lang:ui-menus.minion.trust-lore>'
     actions:
       all:
-      - 'sound: minecraft:ui.button.click'
+      - 'sound: preset:ui-click'
       - 'open: manage-users'
   K:
     display:
@@ -145,7 +156,7 @@ icons:
       - '<lang:ui-menus.minion.skins-lore>'
     actions:
       all:
-      - 'sound: minecraft:ui.button.click'
+      - 'sound: preset:ui-click'
       - 'open: skins'
   P:
     display:
@@ -155,7 +166,7 @@ icons:
       - '<lang:ui-menus.minion.particles-lore>'
     actions:
       all:
-      - 'sound: minecraft:ui.button.click'
+      - 'sound: preset:ui-click'
       - 'open: particles'
   X:
     display:
@@ -165,7 +176,7 @@ icons:
       - '<lang:ui-menus.minion.pickup-lore>'
     actions:
       all:
-      - 'sound: minecraft:ui.button.click'
+      - 'sound: preset:ui-click'
       - 'call: pickup'
   B:
     display:
@@ -173,11 +184,11 @@ icons:
       name: '<lang:ui-menus.common.back>'
     actions:
       all:
-      - 'sound: minecraft:ui.button.click'
+      - 'sound: preset:ui-click'
       - back
   W:
     icons:
-    - condition: '{job} in miner,generator,lumberjack,farmer,slayer,fisher || {strategy} in miner,generator,lumberjack,farmer,slayer,fisher'
+    - condition: '{supports_tool} == true'
       display:
         material: DIAMOND_PICKAXE
         name: '<lang:ui-menus.minion.tool-name>'
@@ -185,10 +196,10 @@ icons:
         - '<lang:ui-menus.minion.tool-lore>'
       actions:
         left:
-        - 'sound: minecraft:ui.button.click'
+        - 'sound: preset:ui-click'
         - 'call: equip-tool'
         right:
-        - 'sound: minecraft:ui.button.click'
+        - 'sound: preset:ui-click'
         - 'call: unequip-tool'
     display:
       material: GRAY_STAINED_GLASS_PANE
@@ -202,7 +213,7 @@ icons:
       - '<lang:ui-menus.minion.upgrades-lore>'
     actions:
       all:
-      - 'sound: minecraft:ui.button.click'
+      - 'sound: preset:ui-click'
       - 'open: upgrades'
   Q:
     display:
@@ -210,5 +221,5 @@ icons:
       name: '<lang:ui-menus.common.close>'
     actions:
       all:
-      - 'sound: minecraft:ui.button.click'
+      - 'sound: preset:ui-click'
       - close

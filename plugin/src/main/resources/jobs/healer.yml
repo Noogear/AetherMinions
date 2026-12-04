@@ -18,9 +18,6 @@ place-item:
 
 armor:
   color: "#FF69B4"
-  helmet:
-    material: "PLAYER_HEAD"
-    skin: "mirror"
   chestplate:
     material: "LEATHER_CHESTPLATE"
   leggings:
@@ -85,3 +82,10 @@ levels:
     auto-sell: false
     sell-multiplier: 1.0
     tax-percent: 5.0
+
+extras:
+  healer-effects:
+    - effect: "REGENERATION"
+      min-level: 3
+      duration-ticks: 100
+      amplifier: 0

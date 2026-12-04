@@ -72,7 +72,7 @@ public final class LumberjackJob implements JobStrategy {
 
         JobSpec.JobExtras extras = job.extras();
         Player owner = Bukkit.getPlayer(snapshot.ownerId());
-        int range = level.range();
+        int range = level.range() + UpgradeModuleService.extraRange(snapshot);
         int leafRange = range + extras.leafExtraRange();
         int maxH = Math.min(world.getMaxHeight() - origin.y() - 1, extras.maxTreeHeight());
 
@@ -151,7 +151,7 @@ public final class LumberjackJob implements JobStrategy {
                 Block base = logBasesToReplant.get(i);
                 Block soil = base.getRelative(BlockFace.DOWN);
                 if (isSoilAllowed(soil.getType(), extras) && RegionJobSupport.canPlaceBlock(services, snapshot, owner, base)) {
-                    Material sapling = mapSapling(baseLogMaterials.get(i));
+                    Material sapling = mapSapling(baseLogMaterials.get(i), extras);
                     if (sapling != null) {
                         base.setType(sapling, true);
                     }
@@ -199,7 +199,11 @@ public final class LumberjackJob implements JobStrategy {
         return extras.soilFilterMode().allows(matched);
     }
 
-    private static @Nullable Material mapSapling(Material log) {
+    private static @Nullable Material mapSapling(Material log, JobSpec.JobExtras extras) {
+        Material custom = extras.extraSaplings().get(log);
+        if (custom != null) {
+            return custom;
+        }
         return switch (log) {
             case OAK_LOG, OAK_WOOD -> Material.OAK_SAPLING;
             case SPRUCE_LOG, SPRUCE_WOOD -> Material.SPRUCE_SAPLING;

@@ -36,7 +36,7 @@ class PluginConfigTest {
         assertFalse(diagnostics.hasWarnings(), () -> "Unexpected config warnings:\n" + diagnostics.formatAll());
 
         assertEquals(11, config.jobs().size(), "Should load all 11 built-in jobs");
-        assertEquals(13, config.menus().size(), "Should load all 13 SparrowUI menu layouts");
+        assertEquals(14, config.menus().size(), "Should load all 14 menu layouts");
 
         JobSpec miner = config.job("miner");
         assertNotNull(miner);
@@ -104,7 +104,7 @@ class PluginConfigTest {
     @Test
     void compiledDefaultsRemainValid() {
         ConfigDiagnostics diag = new ConfigDiagnostics();
-        new MainConfig(null, null, null, null, null, null, null, null, null, null, null, null).validate(diag);
+        new MainConfig(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null).validate(diag);
         assertFalse(diag.hasErrors());
         assertFalse(diag.hasWarnings());
 
@@ -112,5 +112,79 @@ class PluginConfigTest {
         assertNotNull(MainConfig.GameplaySettings.DEFAULT.clickActions());
         assertNotNull(MainConfig.GameplaySettings.DEFAULT.visuals());
         assertTrue(MainConfig.HologramSettings.DEFAULT.style().fullBright());
+    }
+
+    @Test
+    void particlesSoundsUpgradesAndExtendedJobFieldsParseCleanly(@TempDir Path tempDir) {
+        ResourceProvider cp = path -> getClass().getClassLoader().getResourceAsStream(path.startsWith("/") ? path.substring(1) : path);
+        ConfigDiagnostics diag = new ConfigDiagnostics();
+        PluginConfig config = new PluginConfig(PluginConfig.createConfigManager(), tempDir, cp, diag::addAll);
+        assertFalse(diag.hasErrors(), () -> diag.formatAll());
+        assertFalse(diag.hasWarnings(), () -> diag.formatAll());
+
+        assertEquals(12, config.particles().orderedEntries().size());
+        assertNotNull(config.sounds().sounds().get("particle-changed"));
+        assertNotNull(config.sounds().sounds().get("tool-equipped"));
+        assertEquals("FIXED", config.main().hologram().style().alertIconTransform());
+        assertFalse(config.job("miner").allowsIdleHeadLook());
+        assertTrue(config.job("farmer").allowsIdleHeadLook());
+        assertEquals(3, config.job("farmer").extras().farmerTallCropMaxHeight());
+        assertEquals(12, config.job("spawner").extras().spawnerMaxNearbyMobs());
+        assertEquals(1, config.job("healer").extras().healerEffects().size());
+        assertEquals("REGENERATION", config.job("healer").extras().healerEffects().getFirst().potionEffect());
+
+        var cm = PluginConfig.createConfigManager();
+        var jobDiag = new ConfigDiagnostics();
+        var sec = cm.parseSection("custom-job.yml", new java.io.StringReader("""
+            strategy: healer
+            translated-name: "治疗者"
+            allows-idle-head-look: false
+            hunger-cost: 2
+            extras:
+              offline-sample-material: DIAMOND
+              generator-loot:
+                - material: "EMERALD_ORE"
+                  weight: 50.0
+                - material: "DIAMOND_ORE"
+                  weight: 50.0
+              generator-max-range: 6
+              healer-min-range: 4.0
+              healer-base-amount: 4.0
+              healer-level-step: 2.0
+              healer-food-restore: 4
+              healer-effects:
+                - effect: "REGENERATION"
+                  min-level: 2
+                  duration-ticks: 160
+                  amplifier: 1
+              spawner-max-nearby-mobs: 20
+              spawner-max-range: 8
+              spawner-mobs:
+                - type: "SKELETON"
+                  weight: 100.0
+                  count: 2
+              farmer-tall-crop-max-height: 5
+              fisher-treasure-luck-factor: 0.08
+            levels:
+              "1":
+                action-ticks: 40
+            """), jobDiag);
+        JobSpec parsed = JobSpec.parse("custom_healer", sec);
+        assertNotNull(parsed);
+        assertFalse(jobDiag.hasWarnings(), () -> jobDiag.formatAll());
+        assertFalse(parsed.allowsIdleHeadLook());
+        assertEquals(2, parsed.resolveHungerCost(1));
+        assertEquals("DIAMOND", parsed.extras().offlineSampleMaterial());
+        assertEquals(List.of(Material.EMERALD_ORE, Material.DIAMOND_ORE),
+            parsed.extras().generatorLoot().stream().map(JobSpec.GeneratorLoot::material).toList());
+        assertEquals(6, parsed.extras().generatorMaxRange());
+        assertEquals(4.0, parsed.extras().healerMinRange());
+        assertEquals(4, parsed.extras().healerFoodRestore());
+        assertEquals(1, parsed.extras().healerEffects().size());
+        assertEquals(20, parsed.extras().spawnerMaxNearbyMobs());
+        assertEquals(List.of("SKELETON"),
+            parsed.extras().spawnerMobs().stream().map(JobSpec.SpawnerMobSpec::entityType).toList());
+        assertEquals(5, parsed.extras().farmerTallCropMaxHeight());
+        assertEquals(0.08, parsed.extras().fisherTreasureLuckFactor());
     }
 }

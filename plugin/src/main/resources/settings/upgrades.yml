@@ -1,6 +1,10 @@
 # AetherMinions 插件槽模块与压缩配方配置
 # 可自由新增/调整燃料档位、模块图标/描述/加速倍率、以及压缩机 9合1 / 4合1 配方
 max-slots: 3
+slot-unlock-formula: "min(max_slots, level)"
+min-fuel-multiplier: 0.25
+max-fuel-multiplier: 2.0
+max-extra-range: 2
 
 modules:
   compactor:

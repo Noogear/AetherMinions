@@ -4,6 +4,8 @@ import com.aether.config.annotation.Comment;
 import com.aether.config.annotation.Default;
 import com.aether.config.annotation.Header;
 import com.aether.config.annotation.Range;
+import com.aether.config.annotation.Version;
+import com.aether.math.FormulaSpec;
 import com.aether.minions.job.UpgradeModuleService;
 import org.bukkit.Material;
 
@@ -12,15 +14,27 @@ import java.util.Map;
 
 /**
  * Declarative schema for {@code upgrades.yml}, allowing server owners to freely customize
- * plugin-slot upgrade modules, timed fuel tiers, and compactor recipes without code changes.
+ * plugin-slot upgrade modules, timed fuel tiers, slot unlock formula, and compactor recipes.
  */
 @Header({
     "AetherMinions 插件槽模块与压缩配方配置",
-    "可自由新增/调整燃料档位、模块图标/描述/加速倍率、以及压缩机 9合1 / 4合1 配方"
+    "可自由新增/调整燃料档位、模块图标/描述/加速倍率/解锁公式、以及压缩机 9合1 / 4合1 配方"
 })
 public record UpgradesConfig(
-    @Comment("最大插件槽数量（按工偶等级依次解锁 1 ~ max-slots）")
+    @Comment("最大插件槽数量（支持 1 ~ 6）")
     @Default("3") @Range(min = 1, max = 6) int maxSlots,
+
+    @Comment("按等级解锁槽位公式（可用变量 level, max_slots）")
+    FormulaSpec slotUnlockFormula,
+
+    @Comment("燃料最小动作间隔倍率（越小越快，下限保护）")
+    @Default("0.25") @Range(min = 0.05, max = 1.0) double minFuelMultiplier,
+
+    @Comment("燃料最大动作间隔倍率（上限保护）")
+    @Default("2.0") @Range(min = 1.0, max = 5.0) double maxFuelMultiplier,
+
+    @Comment("范围扩张模块累计额外半径上限")
+    @Default("2") @Range(min = 1, max = 32) int maxExtraRange,
 
     @Comment("模块定义表（key 为模块 ID，支持 /aminion giveupgrade <玩家> <key>）")
     Map<String, ModuleEntry> modules,
@@ -28,6 +42,8 @@ public record UpgradesConfig(
     @Comment("压缩机配方表（输入原版材质 -> 输出材质与所需数量）")
     Map<String, CompactionEntry> compactorRecipes
 ) {
+
+    public static final FormulaSpec DEFAULT_SLOT_FORMULA = FormulaSpec.compile("min(max_slots, level)", "max_slots", "level");
 
     public record ModuleEntry(
         String type,
@@ -65,12 +81,24 @@ public record UpgradesConfig(
 
     public UpgradesConfig {
         if (maxSlots <= 0) maxSlots = 3;
+        if (slotUnlockFormula == null) slotUnlockFormula = DEFAULT_SLOT_FORMULA;
+        if (!Double.isFinite(minFuelMultiplier) || minFuelMultiplier <= 0.0) minFuelMultiplier = 0.25;
+        if (!Double.isFinite(maxFuelMultiplier) || maxFuelMultiplier < minFuelMultiplier) maxFuelMultiplier = Math.max(2.0, minFuelMultiplier);
+        if (maxExtraRange <= 0) maxExtraRange = 2;
         modules = modules == null ? defaultModules() : Map.copyOf(modules);
         compactorRecipes = compactorRecipes == null ? defaultCompactorRecipes() : Map.copyOf(compactorRecipes);
     }
 
+    public UpgradesConfig(
+        int maxSlots,
+        Map<String, ModuleEntry> modules,
+        Map<String, CompactionEntry> compactorRecipes
+    ) {
+        this(maxSlots, DEFAULT_SLOT_FORMULA, 0.25, 2.0, 2, modules, compactorRecipes);
+    }
+
     public static UpgradesConfig defaults() {
-        return new UpgradesConfig(3, defaultModules(), defaultCompactorRecipes());
+        return new UpgradesConfig(3, DEFAULT_SLOT_FORMULA, 0.25, 2.0, 2, defaultModules(), defaultCompactorRecipes());
     }
 
     private static Map<String, ModuleEntry> defaultModules() {

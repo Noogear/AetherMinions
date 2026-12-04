@@ -5,6 +5,8 @@ import com.aether.config.codec.ConfigCodec;
 import com.aether.config.diagnostic.ConfigDecodeException;
 import com.aether.config.node.ConfigNode;
 import com.aether.config.paper.PaperCodecs;
+import com.aether.math.FormulaCodecs;
+import com.aether.config.paper.PaperCodecs;
 import com.aether.hook.skin.SkinSource;
 import com.aether.item.GuiItemSpec;
 import com.aether.item.ItemCodecs;
@@ -111,6 +113,7 @@ public final class MinionCodecs {
 
     public static CodecRegistry registerDefaults(CodecRegistry registry) {
         PaperCodecs.registerDefaults(registry);
+        FormulaCodecs.registerDefaults(registry);
         return registry
             .register(EntityModelType.class, MODEL_TYPE)
             .register(FilterMode.class, FILTER_MODE)

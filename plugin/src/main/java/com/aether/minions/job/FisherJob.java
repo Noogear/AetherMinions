@@ -63,17 +63,18 @@ public final class FisherJob implements JobStrategy {
             }
         } else if (extras.fisherScaleWithTool() && level.handTool() != null) {
             var enchants = level.handTool().enchantments();
-            luckLevel = enchants.getOrDefault(org.bukkit.NamespacedKey.minecraft("luck_of_the_sea"), 0);
-            lureLevel = enchants.getOrDefault(org.bukkit.NamespacedKey.minecraft("lure"), 0);
+            luckLevel = enchantLevel(enchants, "luck_of_the_sea");
+            lureLevel = enchantLevel(enchants, "lure");
         }
         double effectiveLuck = luckLevel + Math.max(0.0, (level.level() - 1) * extras.fisherLuckBonusPerLevel());
-        int rolls = 1 + (lureLevel > 0 && ThreadLocalRandom.current().nextInt(100) < lureLevel * 12 ? 1 : 0);
+        int lureBonusChance = services.config().main().gameplay().tools().lureBonusChancePerLevel();
+        int rolls = 1 + (lureLevel > 0 && lureBonusChance > 0 && ThreadLocalRandom.current().nextInt(100) < lureLevel * lureBonusChance ? 1 : 0);
 
         List<ItemStack> catches = new ArrayList<>(rolls);
         int exp = 0;
         List<JobSpec.FishLoot> table = extras.fishLoot();
         for (int i = 0; i < rolls; i++) {
-            JobSpec.FishLoot rolled = pickWeighted(table, effectiveLuck);
+            JobSpec.FishLoot rolled = pickWeighted(table, effectiveLuck, extras.fisherTreasureLuckFactor());
             if (rolled == null || !job.isTargetAllowed(rolled.material().name())) {
                 continue;
             }
@@ -82,7 +83,9 @@ public final class FisherJob implements JobStrategy {
             int amount = min == max ? min : ThreadLocalRandom.current().nextInt(min, max + 1);
             catches.add(new ItemStack(rolled.material(), amount));
             if (ThreadLocalRandom.current().nextDouble(100.0) < level.dropExpChance()) {
-                exp += job.expFor(rolled.material().name());
+                exp += rolled.treasure()
+                    ? job.expFor(rolled.material().name(), "TREASURE")
+                    : job.expFor(rolled.material().name());
             }
         }
         if (catches.isEmpty()) {
@@ -167,7 +170,7 @@ public final class FisherJob implements JobStrategy {
                 }
                 for (int dy = -sy; dy <= sy; dy++) {
                     Material mat = world.getBlockAt(tx, pos.y() + dy, tz).getType();
-                    if (mat == Material.WATER) {
+                    if (extras.fisherLiquids().contains(mat)) {
                         return new BlockPos(pos.world(), tx, pos.y() + dy, tz);
                     }
                 }
@@ -176,12 +179,33 @@ public final class FisherJob implements JobStrategy {
         return null;
     }
 
-    private static JobSpec.FishLoot pickWeighted(List<JobSpec.FishLoot> list, double luckBonus) {
+    private static int enchantLevel(java.util.Map<String, Integer> enchants, String key) {
+        if (enchants == null || enchants.isEmpty()) {
+            return 0;
+        }
+        Integer v = enchants.get("minecraft:" + key);
+        if (v != null) {
+            return v;
+        }
+        v = enchants.get(key);
+        if (v != null) {
+            return v;
+        }
+        for (var e : enchants.entrySet()) {
+            String k = e.getKey();
+            if (k != null && (k.equalsIgnoreCase(key) || k.equalsIgnoreCase("minecraft:" + key))) {
+                return e.getValue() != null ? e.getValue() : 0;
+            }
+        }
+        return 0;
+    }
+
+    private static JobSpec.FishLoot pickWeighted(List<JobSpec.FishLoot> list, double luckBonus, double luckFactor) {
         if (list.isEmpty()) {
             return null;
         }
         // Higher luck subtly compresses very high common weights so rare treasure weights gain relative share.
-        double dampFactor = Math.max(0.4, 1.0 - (luckBonus * 0.04));
+        double dampFactor = Math.max(0.4, 1.0 - (luckBonus * luckFactor));
         double totalWeight = 0.0;
         for (JobSpec.FishLoot loot : list) {
             double w = Math.max(0.0, loot.weight());

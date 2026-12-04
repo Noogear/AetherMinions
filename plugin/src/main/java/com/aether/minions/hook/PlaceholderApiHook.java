@@ -108,7 +108,7 @@ public final class PlaceholderApiHook extends PlaceholderExpansion {
                         sorted.sort(INDEXED_ORDER);
                         return resolveSnapshotField(sorted.get(index - 1), field);
                     }
-                    return "-";
+                    return emptySentinel();
                 } catch (NumberFormatException ignored) {
                 }
             }
@@ -117,7 +117,7 @@ public final class PlaceholderApiHook extends PlaceholderExpansion {
         if (key.startsWith("nearest_") && offlinePlayer instanceof Player online) {
             MinionSnapshot nearest = findNearest(owned, BlockPos.of(online.getLocation()));
             if (nearest == null) {
-                return "-";
+                return emptySentinel();
             }
             return resolveSnapshotField(nearest, key.substring("nearest_".length()));
         }
@@ -137,7 +137,7 @@ public final class PlaceholderApiHook extends PlaceholderExpansion {
             case "stats" -> String.valueOf(snap.stats());
             case "recent_sales" -> {
                 var a = runtime.actor(snap.id());
-                yield a != null ? com.aether.common.format.NumberFormatUtil.formatCompact(a.recentSalesRevenue()) : "0";
+                yield a != null ? runtime.config().main().gameplay().formatMoney(a.recentSalesRevenue()) : "0";
             }
             case "recent_items" -> {
                 var a = runtime.actor(snap.id());
@@ -146,16 +146,25 @@ public final class PlaceholderApiHook extends PlaceholderExpansion {
             case "exp" -> String.valueOf(snap.exp());
             case "items" -> String.valueOf(snap.totalStoredItems());
             case "max_items" -> String.valueOf(snap.maxStorageItems());
-            case "working" -> String.valueOf(snap.settings().working());
+            case "working" -> {
+                String k = snap.settings().working() ? "ui-labels.papi-true" : "ui-labels.papi-false";
+                String v = runtime.config().messages().raw(k);
+                yield v.isEmpty() ? String.valueOf(snap.settings().working()) : v;
+            }
             case "world" -> snap.position().world();
             case "x" -> String.valueOf(snap.position().x());
             case "y" -> String.valueOf(snap.position().y());
             case "z" -> String.valueOf(snap.position().z());
             case "chest" -> snap.linkedChest() != null
                 ? snap.linkedChest().x() + "," + snap.linkedChest().y() + "," + snap.linkedChest().z()
-                : "-";
+                : emptySentinel();
             default -> null;
         };
+    }
+
+    private String emptySentinel() {
+        String s = runtime.config().messages().raw("ui-labels.papi-empty");
+        return s.isEmpty() ? "-" : s;
     }
 
     private String formatLimit(int max) {

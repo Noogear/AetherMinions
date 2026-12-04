@@ -15,9 +15,9 @@ import com.aether.packet.ParticleEmitter;
 import com.aether.protection.CraftEngineAntiGriefProvider;
 import com.aether.protection.ProtectionService;
 import com.aether.runtime.OnlineOwnerRegistry;
-import com.aether.runtime.executor.BackgroundIoExecutor;
-import com.aether.runtime.loop.ShardedEventLoop;
-import com.aether.runtime.loop.ShardedEventLoopGroup;
+import com.aether.loop.BackgroundIoExecutor;
+import com.aether.loop.ShardedEventLoop;
+import com.aether.loop.ShardedEventLoopGroup;
 import com.aether.runtime.scheduler.AetherScheduler;
 import com.aether.runtime.spatial.BlockPos;
 import com.aether.runtime.spatial.ChunkKey;
@@ -115,7 +115,7 @@ public final class MinionRuntime implements JobServices {
     private final ConcurrentHashMap<String, Set<UUID>> actorIdsByWorld = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<ChunkKey, Set<UUID>> actorIdsByChunk = new ConcurrentHashMap<>();
     private final SellNotifierService sellNotifier;
-    private final com.aether.minions.hook.RegionQuotaBridge regionQuotaBridge = new com.aether.minions.hook.RegionQuotaBridge();
+    private final com.aether.minions.hook.RegionQuotaBridge regionQuotaBridge;
     private final ConcurrentHashMap<BlockPos, UUID> actorIdByPos = new ConcurrentHashMap<>();
     private final WriteBehindBatcher<UUID, UUID> dirtyActors = new WriteBehindBatcher<>();
     private final ConcurrentLinkedQueue<MinionLogEntry> pendingLogs = new ConcurrentLinkedQueue<>();
@@ -161,6 +161,7 @@ public final class MinionRuntime implements JobServices {
         this.economyBridge = new VaultEconomyBridge();
         this.worthService = new WorthService(config);
         this.protectionService = new ProtectionService(plugin, plugin.getSLF4JLogger(), BYPASS_PROTECTION_PERMISSION);
+        this.protectionService.configure(main.protection().toProtectionConfig());
         this.protectionService.excludePlugin("CraftEngine");
         this.protectionService.excludePlugin(AetherChestsBridge.PLUGIN_NAME);
         this.protectionService.addProvider(new CraftEngineAntiGriefProvider());
@@ -170,6 +171,7 @@ public final class MinionRuntime implements JobServices {
         this.limitService.attachLuckPerms(this.luckPermsBridge);
         this.jobRegistry = new JobRegistry();
         this.sellNotifier = new SellNotifierService(plugin, config);
+        this.regionQuotaBridge = new com.aether.minions.hook.RegionQuotaBridge(() -> config.main().hooks().regionQuotaPriority());
 
         this.shardGroup = new ShardedEventLoopGroup(
             "AetherMinions",
@@ -189,8 +191,13 @@ public final class MinionRuntime implements JobServices {
         }
         loadedChunks.seedFromLoadedWorlds();
         onlineOwners.seedOnlinePlayers();
-        this.economyListenerHandle = economyBridge.bindDynamic(plugin, plugin.getSLF4JLogger());
-        skinsRestorer.init(plugin, plugin.getSLF4JLogger(), this::handleOwnerSkinUpdate);
+        MainConfig.HooksSettings hooks = config.main().hooks();
+        if (hooks.vaultEnabled()) {
+            this.economyListenerHandle = economyBridge.bindDynamic(plugin, plugin.getSLF4JLogger());
+        }
+        if (hooks.skinsRestorerEnabled()) {
+            skinsRestorer.init(plugin, plugin.getSLF4JLogger(), this::handleOwnerSkinUpdate);
+        }
         if (PacketEvents.getAPI() != null) {
             this.interactionListenerHandle = PacketEvents.getAPI().getEventManager().registerListener(interactionRouter);
         }
@@ -201,7 +208,26 @@ public final class MinionRuntime implements JobServices {
         schedulePeriodicFlush(primary);
 
         return storage.init()
-            .thenCompose(v -> storage.loadAll())
+            .thenCompose(v -> {
+                int retentionDays = config.main().gameplay().auditLogRetentionDays();
+                if (retentionDays > 0) {
+                    long cutoff = System.currentTimeMillis() - (retentionDays * 86_400_000L);
+                    storage.pruneLogsOlderThan(cutoff).thenAccept(pruned -> {
+                        if (pruned != null && pruned > 0) {
+                            plugin.getSLF4JLogger().info("Pruned " + pruned + " expired audit log entries (retention=" + retentionDays + "d).");
+                        }
+                    });
+                }
+                int maxAuditRows = config.main().gameplay().auditLogMaxRows();
+                if (maxAuditRows > 0) {
+                    storage.pruneLogsExceedingRows(maxAuditRows).thenAccept(pruned -> {
+                        if (pruned != null && pruned > 0) {
+                            plugin.getSLF4JLogger().info("Pruned " + pruned + " excess audit log entries (max-rows=" + maxAuditRows + ").");
+                        }
+                    });
+                }
+                return storage.loadAll();
+            })
             .thenAccept(loaded -> {
                 for (MinionStorage.StoredMinion stored : loaded) {
                     materializeStoredMinion(stored);
@@ -499,12 +525,13 @@ public final class MinionRuntime implements JobServices {
             return;
         }
         double cost = config.main().gameplay().teleportPrice();
+        String formattedCost = config.main().gameplay().formatMoney(cost);
         if (cost > 0.0 && !player.hasPermission("aetherminions.bypass.teleportcost")) {
             if (!economyBridge.isAvailable() || !economyBridge.withdraw(player, cost)) {
                 config.messages().send(
                     player,
-                    "teleport-no-money",
-                    MessageBundle.unparsed("price", String.valueOf(cost))
+                    "teleport.no-money",
+                    MessageBundle.unparsed("price", formattedCost)
                 );
                 return;
             }
@@ -512,9 +539,9 @@ public final class MinionRuntime implements JobServices {
         player.teleportAsync(loc);
         config.messages().send(
             player,
-            "teleport-success",
+            "teleport.success",
             MessageBundle.unparsed("name", snap.displayName()),
-            MessageBundle.unparsed("price", String.valueOf(cost))
+            MessageBundle.unparsed("price", formattedCost)
         );
         config.sounds().play(player, "minion-rotated");
     }
@@ -602,6 +629,19 @@ public final class MinionRuntime implements JobServices {
 
     public @Nullable UUID actorIdAt(BlockPos pos) {
         return actorIdByPos.get(pos);
+    }
+
+    public boolean hasMinionWithinDistance(BlockPos target, double minDistance) {
+        if (target == null || minDistance <= 0.0) {
+            return false;
+        }
+        double minDistSq = minDistance * minDistance;
+        for (MinionActor actor : worldMinions(target.world())) {
+            if (actor.snapshot().position().distanceSquared(target) < minDistSq) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public int countOwnerMinions(UUID ownerId, @Nullable String jobIdFilter) {
@@ -783,7 +823,7 @@ public final class MinionRuntime implements JobServices {
                         if (player.isOnline()) {
                             config.messages().send(
                                 player,
-                                "offline-catchup-summary",
+                                "minion.offline-catchup-summary",
                                 MessageBundle.unparsed("minions", String.valueOf(activeCount.get())),
                                 MessageBundle.unparsed("items", String.valueOf(totalItems.get()))
                             );

@@ -2,7 +2,7 @@ package com.aether.minions.job;
 
 import com.aether.hook.stacker.RoseStackerBridge;
 import com.aether.minions.actor.MinionActor;
-import com.aether.runtime.inventory.InventoryDrops;
+import com.aether.item.InventoryDrops;
 import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.MinionSnapshot;
 import com.aether.minions.config.JobSpec;
@@ -70,6 +70,7 @@ public final class CollectorJob implements JobStrategy {
         double range = level.range() + UpgradeModuleService.extraRange(snapshot);
         boolean unlimitedOrDrop = snapshot.linkedChest() != null
             || level.autoSell()
+            || UpgradeModuleService.hasActiveModule(snapshot, UpgradeModuleService.ModuleType.AUTO_SELLER)
             || !snapshot.settings().storageEnabled()
             || services.config().main().gameplay().overflowPolicy() == com.aether.minions.config.MainConfig.OverflowPolicy.DROP;
         int capacity = unlimitedOrDrop
@@ -79,6 +80,7 @@ public final class CollectorJob implements JobStrategy {
             return;
         }
 
+        boolean useRoseStacker = services.config().main().hooks().roseStackerEnabled();
         List<Item> candidates = new ArrayList<>();
         for (Entity entity : world.getNearbyEntities(origin.toCenterLocation(), range, range, range)) {
             if (!(entity instanceof Item item) || !item.isValid() || item.isDead()) {
@@ -92,7 +94,8 @@ public final class CollectorJob implements JobStrategy {
                 continue;
             }
             ItemStack stack = item.getItemStack();
-            if (stack.getType() == Material.AIR || RoseStackerBridge.getItemAmount(item) <= 0) {
+            int itemAmt = useRoseStacker ? RoseStackerBridge.getItemAmount(item) : stack.getAmount();
+            if (stack.getType() == Material.AIR || itemAmt <= 0) {
                 continue;
             }
             if (!job.isTargetAllowed(stack.getType().name())) {
@@ -118,7 +121,7 @@ public final class CollectorJob implements JobStrategy {
                 continue;
             }
             ItemStack baseStack = item.getItemStack();
-            int amt = RoseStackerBridge.getItemAmount(item);
+            int amt = useRoseStacker ? RoseStackerBridge.getItemAmount(item) : baseStack.getAmount();
             if (amt <= 0) {
                 continue;
             }
@@ -130,9 +133,19 @@ public final class CollectorJob implements JobStrategy {
             remainingBudget -= take;
 
             if (take >= amt) {
-                RoseStackerBridge.removeItem(item);
+                if (useRoseStacker) {
+                    RoseStackerBridge.removeItem(item);
+                } else {
+                    item.remove();
+                }
             } else {
-                RoseStackerBridge.setItemAmount(item, amt - take);
+                if (useRoseStacker) {
+                    RoseStackerBridge.setItemAmount(item, amt - take);
+                } else {
+                    ItemStack rem = baseStack.clone();
+                    rem.setAmount(amt - take);
+                    item.setItemStack(rem);
+                }
                 RegionJobSupport.markNotCollectibleTemporarily(item, cooldownMs);
             }
 

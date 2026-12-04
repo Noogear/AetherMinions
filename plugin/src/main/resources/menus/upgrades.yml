@@ -1,4 +1,8 @@
-# 工偶升级槽位菜单
+# 工偶模块与燃料槽
+# 占位符: {name}, {level}, {slot_0}, {slot_1}, {slot_2},
+#         {slot_0_state}, {slot_1_state}, {slot_2_state} (状态值: locked / empty / installed)
+#         (完整工偶变量见 minion.yml)
+# 动作: call: install-upgrade <0|1|2> / call: remove-upgrade <0|1|2> / back / close
 title: '<lang:ui-menus.upgrades.title>'
 title-update: 0
 options:
@@ -6,13 +10,14 @@ options:
   shared-pane: false
 events:
   open:
-  - 'sound: minecraft:block.chest.open'
+  - 'sound: preset:menu-open'
   close:
-  - 'sound: minecraft:block.chest.close'
+  - 'sound: preset:menu-close'
 layout:
-- '`#########`'
-- '`##1#2#3##`'
-- '`###B#Q###`'
+- '#########'
+- '##1#2#3##'
+- '##4#5#6##'
+- '###B#Q###'
 icons:
   '#':
     display:
@@ -20,51 +25,153 @@ icons:
       name: ' '
       hide-tooltip: true
   '1':
+    icons:
+    - condition: '{slot_0_state} == locked'
+      display:
+        material: RED_STAINED_GLASS_PANE
+    - condition: '{slot_0_state} == installed'
+      display:
+        material: LIME_STAINED_GLASS_PANE
+        glow: true
     display:
-      material: LIME_STAINED_GLASS_PANE
+      material: GRAY_STAINED_GLASS_PANE
       name: '<lang:ui-menus.upgrades.slot-1-name>'
       lore:
       - '<lang:ui-menus.upgrades.slot-1-lore>'
     actions:
       left:
-      - 'sound: minecraft:ui.button.click'
+      - 'sound: preset:ui-click'
       - 'call: install-upgrade 0'
       right:
-      - 'sound: minecraft:ui.button.click'
+      - 'sound: preset:ui-click'
       - 'call: remove-upgrade 0'
   '2':
+    icons:
+    - condition: '{slot_1_state} == locked'
+      display:
+        material: RED_STAINED_GLASS_PANE
+    - condition: '{slot_1_state} == installed'
+      display:
+        material: LIME_STAINED_GLASS_PANE
+        glow: true
     display:
-      material: LIME_STAINED_GLASS_PANE
+      material: GRAY_STAINED_GLASS_PANE
       name: '<lang:ui-menus.upgrades.slot-2-name>'
       lore:
       - '<lang:ui-menus.upgrades.slot-2-lore>'
     actions:
       left:
-      - 'sound: minecraft:ui.button.click'
+      - 'sound: preset:ui-click'
       - 'call: install-upgrade 1'
       right:
-      - 'sound: minecraft:ui.button.click'
+      - 'sound: preset:ui-click'
       - 'call: remove-upgrade 1'
   '3':
+    icons:
+    - condition: '{slot_2_state} == locked'
+      display:
+        material: RED_STAINED_GLASS_PANE
+    - condition: '{slot_2_state} == installed'
+      display:
+        material: LIME_STAINED_GLASS_PANE
+        glow: true
     display:
-      material: LIME_STAINED_GLASS_PANE
+      material: GRAY_STAINED_GLASS_PANE
       name: '<lang:ui-menus.upgrades.slot-3-name>'
       lore:
       - '<lang:ui-menus.upgrades.slot-3-lore>'
     actions:
       left:
-      - 'sound: minecraft:ui.button.click'
+      - 'sound: preset:ui-click'
       - 'call: install-upgrade 2'
       right:
-      - 'sound: minecraft:ui.button.click'
+      - 'sound: preset:ui-click'
       - 'call: remove-upgrade 2'
+  '4':
+    icons:
+    - condition: '{slot_3_state} == disabled'
+      display:
+        material: GRAY_STAINED_GLASS_PANE
+        name: ' '
+        hide-tooltip: true
+    - condition: '{slot_3_state} == locked'
+      display:
+        material: RED_STAINED_GLASS_PANE
+    - condition: '{slot_3_state} == installed'
+      display:
+        material: LIME_STAINED_GLASS_PANE
+        glow: true
+    display:
+      material: GRAY_STAINED_GLASS_PANE
+      name: '<lang:ui-menus.upgrades.slot-4-name>'
+      lore:
+      - '<lang:ui-menus.upgrades.slot-4-lore>'
+    actions:
+      left:
+      - 'sound: preset:ui-click'
+      - 'call: install-upgrade 3'
+      right:
+      - 'sound: preset:ui-click'
+      - 'call: remove-upgrade 3'
+  '5':
+    icons:
+    - condition: '{slot_4_state} == disabled'
+      display:
+        material: GRAY_STAINED_GLASS_PANE
+        name: ' '
+        hide-tooltip: true
+    - condition: '{slot_4_state} == locked'
+      display:
+        material: RED_STAINED_GLASS_PANE
+    - condition: '{slot_4_state} == installed'
+      display:
+        material: LIME_STAINED_GLASS_PANE
+        glow: true
+    display:
+      material: GRAY_STAINED_GLASS_PANE
+      name: '<lang:ui-menus.upgrades.slot-5-name>'
+      lore:
+      - '<lang:ui-menus.upgrades.slot-5-lore>'
+    actions:
+      left:
+      - 'sound: preset:ui-click'
+      - 'call: install-upgrade 4'
+      right:
+      - 'sound: preset:ui-click'
+      - 'call: remove-upgrade 4'
+  '6':
+    icons:
+    - condition: '{slot_5_state} == disabled'
+      display:
+        material: GRAY_STAINED_GLASS_PANE
+        name: ' '
+        hide-tooltip: true
+    - condition: '{slot_5_state} == locked'
+      display:
+        material: RED_STAINED_GLASS_PANE
+    - condition: '{slot_5_state} == installed'
+      display:
+        material: LIME_STAINED_GLASS_PANE
+        glow: true
+    display:
+      material: GRAY_STAINED_GLASS_PANE
+      name: '<lang:ui-menus.upgrades.slot-6-name>'
+      lore:
+      - '<lang:ui-menus.upgrades.slot-6-lore>'
+    actions:
+      left:
+      - 'sound: preset:ui-click'
+      - 'call: install-upgrade 5'
+      right:
+      - 'sound: preset:ui-click'
+      - 'call: remove-upgrade 5'
   B:
     display:
       material: DARK_OAK_DOOR
       name: '<lang:ui-menus.common.back>'
     actions:
       all:
-      - 'sound: minecraft:ui.button.click'
+      - 'sound: preset:ui-click'
       - back
   Q:
     display:
@@ -72,5 +179,5 @@ icons:
       name: '<lang:ui-menus.common.close>'
     actions:
       all:
-      - 'sound: minecraft:ui.button.click'
+      - 'sound: preset:ui-click'
       - close

@@ -1,7 +1,7 @@
 package com.aether.minions.packet;
 
 import com.aether.packet.PacketDispatcher;
-import com.aether.runtime.loop.ShardedEventLoop;
+import com.aether.loop.ShardedEventLoop;
 import com.aether.runtime.spatial.BlockPos;
 import com.github.retrooper.packetevents.PacketEvents;
 import com.github.retrooper.packetevents.protocol.player.User;

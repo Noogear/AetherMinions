@@ -1,6 +1,7 @@
 package com.aether.minions.job;
 
-import com.aether.common.item.InventorySerializer;
+import com.aether.item.InventorySerializer;
+import com.aether.minions.config.JobSpec;
 import com.aether.minions.config.MainConfig;
 import org.bukkit.Material;
 import org.bukkit.enchantments.Enchantment;
@@ -40,8 +41,15 @@ public final class ToolSupport {
     private ToolSupport() {
     }
 
-    /** Whether a strategy supports equipping a custom player tool. */
-    public static boolean supportsTool(String strategyId) {
+    /** Whether a job (via custom allowed-tools or its strategy) supports equipping a custom player tool. */
+    public static boolean supportsTool(@Nullable JobSpec job) {
+        if (job == null) {
+            return false;
+        }
+        return !job.allowedTools().isEmpty() || supportsStrategyTool(job.strategy());
+    }
+
+    private static boolean supportsStrategyTool(@Nullable String strategyId) {
         if (strategyId == null) {
             return false;
         }
@@ -51,19 +59,66 @@ public final class ToolSupport {
         };
     }
 
-    /** Validates whether {@code stack} is a valid tool for the given strategy. */
-    public static boolean isValidToolForJob(String strategyId, @Nullable ItemStack stack) {
+    /** Validates whether {@code stack} is a valid tool for the given job specification. */
+    public static boolean isValidToolForJob(@Nullable JobSpec job, @Nullable ItemStack stack) {
         if (stack == null || stack.getType() == Material.AIR || stack.getAmount() <= 0) {
             return false;
         }
-        String mat = stack.getType().name();
+        return isValidToolMaterial(job, stack.getType());
+    }
+
+    /** Material-level check for job tool compatibility (safe in headless tests without Bukkit server registry). */
+    public static boolean isValidToolMaterial(@Nullable JobSpec job, @Nullable Material material) {
+        if (job == null || material == null || material == Material.AIR) {
+            return false;
+        }
+        if (!job.allowedTools().isEmpty()) {
+            String mat = material.name();
+            for (String pattern : job.allowedTools()) {
+                if (matchesToolPattern(mat, pattern)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        return isValidStrategyTool(job.strategy(), material);
+    }
+
+    private static boolean matchesToolPattern(String materialName, String rawPattern) {
+        if (rawPattern == null || rawPattern.isBlank()) {
+            return false;
+        }
+        String pattern = rawPattern.trim().toUpperCase(Locale.ROOT);
+        if ("*".equals(pattern)) {
+            return true;
+        }
+        if (pattern.startsWith("*") && pattern.endsWith("*") && pattern.length() > 2) {
+            return materialName.contains(pattern.substring(1, pattern.length() - 1));
+        }
+        if (pattern.startsWith("*")) {
+            return materialName.endsWith(pattern.substring(1));
+        }
+        if (pattern.startsWith("_")) {
+            return materialName.endsWith(pattern);
+        }
+        if (pattern.endsWith("*")) {
+            return materialName.startsWith(pattern.substring(0, pattern.length() - 1));
+        }
+        return materialName.equals(pattern);
+    }
+
+    private static boolean isValidStrategyTool(@Nullable String strategyId, Material material) {
+        if (strategyId == null) {
+            return false;
+        }
+        String mat = material.name();
         return switch (strategyId.toLowerCase(Locale.ROOT)) {
             case "miner", "generator" -> mat.endsWith("_PICKAXE") || mat.endsWith("_SHOVEL");
             case "lumberjack" -> mat.endsWith("_AXE");
             case "farmer" -> mat.endsWith("_HOE");
             case "slayer" -> mat.endsWith("_SWORD") || mat.endsWith("_AXE")
-                || stack.getType() == Material.TRIDENT || stack.getType() == Material.MACE;
-            case "fisher" -> stack.getType() == Material.FISHING_ROD;
+                || material == Material.TRIDENT || material == Material.MACE;
+            case "fisher" -> material == Material.FISHING_ROD;
             default -> false;
         };
     }
@@ -130,20 +185,22 @@ public final class ToolSupport {
         if (level <= 0) {
             return 1.0;
         }
-        double bonusPerLevel = Math.max(0.0, Math.min(0.15, settings.efficiencySpeedBonusPerLevel()));
-        double reduction = Math.min(0.55, level * bonusPerLevel);
-        return Math.max(0.45, 1.0 - reduction);
+        double bonusPerLevel = Math.max(0.0, Math.min(0.25, settings.efficiencySpeedBonusPerLevel()));
+        double maxReduction = settings.maxSpeedReduction();
+        double reduction = Math.min(maxReduction, level * bonusPerLevel);
+        return Math.max(Math.max(0.05, 1.0 - maxReduction), 1.0 - reduction);
     }
 
-    /** Computes bonus melee damage from Sharpness / Smite / Bane of Arthropods for SlayerJob. */
-    public static double slayerBonusDamage(@Nullable ItemStack tool, String entityTypeName) {
+    /** Computes bonus melee damage respecting configurable Sharpness scaling parameters. */
+    public static double slayerBonusDamage(@Nullable ItemStack tool, String entityTypeName, MainConfig.ToolSettings settings) {
         if (tool == null || tool.getType() == Material.AIR) {
             return 0.0;
         }
+        MainConfig.ToolSettings ts = settings != null ? settings : MainConfig.ToolSettings.DEFAULT;
         double bonus = 0.0;
         int sharp = tool.getEnchantmentLevel(Enchantment.SHARPNESS);
         if (sharp > 0) {
-            bonus += 0.5 * sharp + 0.5;
+            bonus += ts.sharpnessBaseDamage() + ts.sharpnessDamagePerLevel() * sharp;
         }
         int smite = tool.getEnchantmentLevel(Enchantment.SMITE);
         if (smite > 0 && isUndead(entityTypeName)) {
@@ -213,12 +270,13 @@ public final class ToolSupport {
         int currentDamage = dmg.getDamage();
         int nextDamage = currentDamage + damageToApply;
 
-        // Optional Mending repair from minion stored exp (1 exp restores 2 durability).
+        // Optional Mending repair from minion stored exp (configurable repair per exp point).
         int expUsed = 0;
+        int ratio = Math.max(1, settings.mendingRepairPerExp());
         if (settings.allowMending() && availableMinionExp > 0 && nextDamage > 0
             && copy.getEnchantmentLevel(Enchantment.MENDING) > 0) {
-            int maxRepair = Math.min(nextDamage, availableMinionExp * 2);
-            expUsed = (maxRepair + 1) / 2;
+            int maxRepair = Math.min(nextDamage, availableMinionExp * ratio);
+            expUsed = (maxRepair + ratio - 1) / ratio;
             nextDamage = Math.max(0, nextDamage - maxRepair);
             dmg.setDamage(nextDamage);
             copy.setItemMeta(dmg);

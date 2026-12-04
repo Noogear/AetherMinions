@@ -73,6 +73,9 @@ public final class MinionSceneNode {
 
     private AnimationStyle animationStyle = AnimationStyle.SWING;
     private MinionPoseSpec basePose = MinionPoseSpec.DEFAULT_MINI;
+    private MinionPoseSpec pausedPose = MinionPoseSpec.PAUSED_DROOP;
+    private MinionPoseSpec hungryPose = MinionPoseSpec.HUNGRY_DROOP;
+    private MinionPoseSpec fullPose = MinionPoseSpec.DEFAULT_MINI;
     private VisualState visualState = VisualState.WORKING;
     private boolean pausedCrouch = true;
     private boolean hungryGlow = true;
@@ -80,7 +83,7 @@ public final class MinionSceneNode {
 
     private boolean alertIconEnabled = true;
     private double alertIconOffsetY = 0.55;
-    private @Nullable Material alertIconMaterial;
+    private @Nullable String alertIconCacheKey;
     private boolean alertIconVisible;
 
     public MinionSceneNode(
@@ -253,6 +256,9 @@ public final class MinionSceneNode {
             this.pausedCrouch = visuals.pausedCrouch();
             this.hungryGlow = visuals.hungryGlow();
             this.poseReactions = visuals.poseReactions();
+            this.pausedPose = visuals.pausedPose();
+            this.hungryPose = visuals.hungryPose();
+            this.fullPose = visuals.fullPose();
         }
         applyRestingPoseToPrimary();
         updateHitboxDimensions();
@@ -281,30 +287,24 @@ public final class MinionSceneNode {
         this.alertIconEnabled = style.alertIconEnabled();
         this.alertIconOffsetY = style.alertIconOffsetY();
 
-        Material targetMat = null;
-        if (alertIconEnabled && itemFactory != null) {
-            targetMat = switch (nextState) {
-                case HUNGRY -> MinionCodecs.parseMaterial(style.hungryIconMaterial(), Material.COOKED_BEEF);
-                case PAUSED -> MinionCodecs.parseMaterial(style.pausedIconMaterial(), Material.BARRIER);
-                case STORAGE_FULL -> MinionCodecs.parseMaterial(style.fullIconMaterial(), Material.CHEST);
-                case WORKING -> null;
-            };
+        com.aether.item.GuiItemSpec alertSpec = null;
+        if (alertIconEnabled && itemFactory != null && nextState != VisualState.WORKING) {
+            alertSpec = style.resolveAlertItemSpec(nextState.name());
         }
 
         boolean wasVisible = alertIconVisible;
-        if (targetMat != null) {
-            if (!Objects.equals(this.alertIconMaterial, targetMat)) {
-                this.alertIconMaterial = targetMat;
-                ItemStack peItem = itemFactory.toPacket(
-                    com.aether.item.GuiItemSpec.simple(targetMat.name()),
-                    null,
-                    null
-                );
-                alertIcon.metadata().setItemDisplay(peItem, (byte) 7); // FIXED/GUI upright display transform
+        if (alertSpec != null) {
+            byte transformOrd = style.alertTransformOrdinal();
+            String cacheKey = nextState.name() + "|" + alertSpec.material() + "|"
+                + alertSpec.customModelData() + "|" + alertSpec.itemModel() + "|" + transformOrd;
+            if (!Objects.equals(this.alertIconCacheKey, cacheKey)) {
+                this.alertIconCacheKey = cacheKey;
+                ItemStack peItem = itemFactory.toPacket(alertSpec, null, null);
+                alertIcon.metadata().setItemDisplay(peItem, transformOrd);
             }
             this.alertIconVisible = true;
         } else {
-            this.alertIconMaterial = null;
+            this.alertIconCacheKey = null;
             this.alertIconVisible = false;
         }
         return wasVisible != alertIconVisible;
@@ -315,8 +315,9 @@ public final class MinionSceneNode {
             return basePose;
         }
         return switch (visualState) {
-            case PAUSED -> MinionPoseSpec.PAUSED_DROOP.withSmall(basePose.small());
-            case HUNGRY -> MinionPoseSpec.HUNGRY_DROOP.withSmall(basePose.small());
+            case PAUSED -> pausedPose.withSmall(basePose.small());
+            case HUNGRY -> hungryPose.withSmall(basePose.small());
+            case STORAGE_FULL -> fullPose.withSmall(basePose.small());
             default -> basePose;
         };
     }

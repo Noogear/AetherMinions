@@ -53,15 +53,16 @@ public final class LimitService {
                 groupLimits.merge(group.permission(), group.limit(), Math::max);
             }
         }
+        int defaultLimit = Math.max(0, config.main().placeLimits().defaultLimit());
         int resolved = resolver.resolveMaxLimit(
             player,
             "minions.place",
             BYPASS_PERMISSION,
             "aetherminions.limit.",
             groupLimits,
-            1
+            defaultLimit
         );
-        return Math.max(1, resolved);
+        return Math.max(0, resolved);
     }
 
     public int maxPerRegion(Player player) {

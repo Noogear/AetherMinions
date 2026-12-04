@@ -39,7 +39,16 @@ public final class JobSpec {
     public record ParticleSpec(String type, double chancePercent, int count) {
     }
 
-    public record FishLoot(Material material, double weight, int minAmount, int maxAmount) {
+    public record FishLoot(Material material, double weight, int minAmount, int maxAmount, boolean treasure) {
+    }
+
+    public record GeneratorLoot(Material material, double weight) {
+    }
+
+    public record HealerEffectSpec(String potionEffect, int minLevel, int durationTicks, int amplifier) {
+    }
+
+    public record SpawnerMobSpec(String entityType, double weight, int count) {
     }
 
     public record JobLevelSpec(
@@ -94,18 +103,56 @@ public final class JobSpec {
         long collectorOverflowCooldownMs,
         String feederMode,
         int feederFixedAmount,
-        boolean feederFeedOtherFeeders
+        boolean feederFeedOtherFeeders,
+        @Nullable String offlineSampleMaterial,
+        int generatorMaxRange,
+        double healerMinRange,
+        double healerBaseAmount,
+        double healerLevelStep,
+        int healerFoodRestore,
+        int spawnerMaxNearbyMobs,
+        int spawnerMaxRange,
+        int farmerTallCropMaxHeight,
+        double fisherTreasureLuckFactor,
+        List<GeneratorLoot> generatorLoot,
+        int generatorYOffset,
+        List<HealerEffectSpec> healerEffects,
+        String healerTargetMode,
+        List<SpawnerMobSpec> spawnerMobs,
+        int spawnerSpawnCount,
+        boolean spawnerBaby,
+        boolean spawnerNoAi,
+        boolean spawnerRequireDarkness,
+        int spawnerMaxLightLevel,
+        Set<Material> fisherLiquids,
+        boolean hydrateFarmland,
+        int sweetBerryMin,
+        int sweetBerryMax,
+        int minerPlaneWidth,
+        int minerMaxBlocksPerCycle,
+        Map<Material, Material> extraSaplings,
+        boolean slayerProtectNamed,
+        boolean slayerProtectTamed,
+        boolean slayerProtectVillagers
     ) {
+        public static final List<Material> DEFAULT_GENERATOR_RESOURCES = List.of(
+            Material.COBBLESTONE,
+            Material.COAL_ORE,
+            Material.IRON_ORE,
+            Material.COPPER_ORE,
+            Material.GOLD_ORE
+        );
+
         public static final JobExtras DEFAULTS = new JobExtras(
             12, true, true, true,
             EnumSet.noneOf(Material.class), EnumSet.noneOf(Material.class),
             FilterMode.WHITE_LIST, Set.of("DIRT", "GRASS_BLOCK", "PODZOL", "MYCELIUM"),
             3, 2, 3,
             List.of(
-                new FishLoot(Material.COD, 55.0, 1, 2),
-                new FishLoot(Material.SALMON, 28.0, 1, 1),
-                new FishLoot(Material.TROPICAL_FISH, 10.0, 1, 1),
-                new FishLoot(Material.PUFFERFISH, 7.0, 1, 1)
+                new FishLoot(Material.COD, 55.0, 1, 2, false),
+                new FishLoot(Material.SALMON, 28.0, 1, 1, false),
+                new FishLoot(Material.TROPICAL_FISH, 10.0, 1, 1, false),
+                new FishLoot(Material.PUFFERFISH, 7.0, 1, 1, false)
             ),
             20.0, true, true, 50.0,
             "LINE", 0, 3,
@@ -113,40 +160,21 @@ public final class JobSpec {
             1.0, true,
             true, 6,
             576, 10_000L,
-            "FIXED", 0, false
+            "FIXED", 0, false,
+            null,
+            4,
+            2.0, 2.0, 1.0, 2,
+            12, 6,
+            3, 0.04,
+            List.of(), -1,
+            List.of(), "OWNER_TRUSTED",
+            List.of(), 1, false, false, false, 7,
+            Set.of(Material.WATER),
+            true, 2, 3,
+            3, 0,
+            Map.of(),
+            false, false, false
         );
-
-        public JobExtras(
-            int maxTreeHeight,
-            boolean plantSaplings,
-            boolean collectLogs,
-            boolean collectLeaves,
-            EnumSet<Material> extraLogs,
-            EnumSet<Material> extraLeaves,
-            FilterMode soilFilterMode,
-            Set<String> soilTargets,
-            int waterSearchX,
-            int waterSearchY,
-            int waterSearchZ,
-            List<FishLoot> fishLoot,
-            double slayerDamage,
-            boolean actLikePlayer,
-            boolean sellerNotify,
-            double sellerMinNotifyMoney
-        ) {
-            this(
-                maxTreeHeight, plantSaplings, collectLogs, collectLeaves,
-                extraLogs, extraLeaves, soilFilterMode, soilTargets,
-                waterSearchX, waterSearchY, waterSearchZ, fishLoot,
-                slayerDamage, actLikePlayer, sellerNotify, sellerMinNotifyMoney,
-                "LINE", 0, 3,
-                2, true, true, true,
-                1.0, true,
-                true, 6,
-                576, 10_000L,
-                "FIXED", 0, false
-            );
-        }
     }
 
     private final String id;
@@ -168,33 +196,9 @@ public final class JobSpec {
     private final JobExtras extras;
     private final com.aether.minions.packet.AnimationStyle animationStyle;
     private final @Nullable MinionPoseSpec restingPose;
-
-    public JobSpec(
-        String id,
-        String strategy,
-        String translatedName,
-        String customName,
-        EntityModelType modelType,
-        @Nullable SkinSource playerSkin,
-        double shopPrice,
-        boolean showOnShop,
-        double feedMoneyPrice,
-        @Nullable GuiItemSpec placeItemOverride,
-        ArmorSpec armor,
-        ParticleSpec particle,
-        FilterMode filterMode,
-        Set<String> filterTargetsUpper,
-        Map<String, Integer> expTableUpper,
-        NavigableMap<Integer, JobLevelSpec> levels,
-        JobExtras extras
-    ) {
-        this(
-            id, strategy, translatedName, customName, modelType, playerSkin,
-            shopPrice, showOnShop, feedMoneyPrice, placeItemOverride, armor, particle,
-            filterMode, filterTargetsUpper, expTableUpper, levels, extras,
-            com.aether.minions.packet.AnimationStyle.fromStrategy(strategy), null
-        );
-    }
+    private final boolean allowsIdleHeadLook;
+    private final int hungerCost;
+    private final Set<String> allowedTools;
 
     public JobSpec(
         String id,
@@ -215,7 +219,10 @@ public final class JobSpec {
         NavigableMap<Integer, JobLevelSpec> levels,
         JobExtras extras,
         com.aether.minions.packet.AnimationStyle animationStyle,
-        @Nullable MinionPoseSpec restingPose
+        @Nullable MinionPoseSpec restingPose,
+        boolean allowsIdleHeadLook,
+        int hungerCost,
+        Set<String> allowedTools
     ) {
         this.id = id.toLowerCase(Locale.ROOT);
         this.strategy = strategy.toLowerCase(Locale.ROOT);
@@ -238,6 +245,38 @@ public final class JobSpec {
             ? animationStyle
             : com.aether.minions.packet.AnimationStyle.fromStrategy(strategy);
         this.restingPose = restingPose;
+        this.allowsIdleHeadLook = allowsIdleHeadLook;
+        this.hungerCost = hungerCost;
+        this.allowedTools = allowedTools != null ? Set.copyOf(allowedTools) : Set.of();
+    }
+
+    public Set<String> allowedTools() {
+        return allowedTools;
+    }
+
+    public boolean allowsIdleHeadLook() {
+        return allowsIdleHeadLook;
+    }
+
+    public int hungerCost() {
+        return hungerCost;
+    }
+
+    public int resolveHungerCost(int globalDefault) {
+        return hungerCost >= 0 ? hungerCost : Math.max(0, globalDefault);
+    }
+
+    public static boolean hasSellAbility(@Nullable JobSpec job, @Nullable com.aether.minions.api.model.MinionSnapshot snap) {
+        if (snap == null) {
+            return false;
+        }
+        if (job != null && job.levelConfig(snap.level()).sellAbility()) {
+            return true;
+        }
+        return com.aether.minions.job.UpgradeModuleService.hasActiveModule(
+            snap,
+            com.aether.minions.job.UpgradeModuleService.ModuleType.AUTO_SELLER
+        );
     }
 
     public String id() {
@@ -310,10 +349,20 @@ public final class JobSpec {
     }
 
     public int expFor(String key) {
+        return expFor(key, null);
+    }
+
+    public int expFor(@Nullable String key, @Nullable String fallbackKey) {
         if (key != null) {
             Integer specific = expTableUpper.get(key.toUpperCase(Locale.ROOT));
             if (specific != null) {
                 return specific;
+            }
+        }
+        if (fallbackKey != null) {
+            Integer fallback = expTableUpper.get(fallbackKey.toUpperCase(Locale.ROOT));
+            if (fallback != null) {
+                return fallback;
             }
         }
         return expTableUpper.getOrDefault("DEFAULT", 1);
@@ -449,17 +498,34 @@ public final class JobSpec {
             }
         }
         MinionPoseSpec restingPose = sec.has("pose") ? MinionPoseSpec.parseOptional(sec.section("pose")) : null;
+        boolean allowsIdleHeadLook = sec.getBoolean("allows-idle-head-look", !"miner".equalsIgnoreCase(strategy));
+        int hungerCost = sec.has("hunger-cost") ? Math.max(0, sec.getInt("hunger-cost", 1)) : -1;
+        Set<String> allowedTools = new HashSet<>();
+        List<String> rawTools = sec.getStringList("allowed-tools");
+        if (rawTools.isEmpty()) {
+            rawTools = sec.section("extras").getStringList("allowed-tools");
+        }
+        for (String toolPattern : rawTools) {
+            if (toolPattern != null && !toolPattern.isBlank()) {
+                allowedTools.add(toolPattern.trim().toUpperCase(Locale.ROOT));
+            }
+        }
         return new JobSpec(
             id, strategy, translated, customName, modelType, playerSkin,
             shopPrice, showOnShop, feedMoneyPrice, placeItem, armor, particle,
-            filterMode, targets, expMap, levels, extras, animStyle, restingPose
+            filterMode, targets, expMap, levels, extras, animStyle, restingPose,
+            allowsIdleHeadLook, hungerCost, allowedTools
         );
     }
 
     private static ArmorSpec parseArmor(ConfigSection sec) {
         GuiItemSpec helmet = sec.has("helmet")
             ? MenuParser.parseDisplay(sec.section("helmet"))
-            : new GuiItemSpec("PLAYER_HEAD", 1, null, List.of(), false, false, null, null, "mirror", null, List.of(), null, Map.of(), null, null);
+            : new GuiItemSpec(
+                "PLAYER_HEAD", 1, null, List.of(), false, false, null, null, "mirror", null, List.of(), null,
+                Map.of(), null, null, null, null, null, false, null, null, null,
+                List.of(), List.of(), List.of(), List.of(), List.of()
+            );
         GuiItemSpec chest = sec.has("chestplate")
             ? MenuParser.parseDisplay(sec.section("chestplate"))
             : GuiItemSpec.simple("LEATHER_CHESTPLATE");
@@ -520,12 +586,84 @@ public final class JobSpec {
                     mat,
                     Math.max(0.01, itemSec.getDouble("chance", 10.0)),
                     Math.max(1, itemSec.getInt("min-amount", 1)),
-                    Math.max(1, itemSec.getInt("max-amount", 1))
+                    Math.max(1, itemSec.getInt("max-amount", 1)),
+                    itemSec.getBoolean("treasure", false)
                 ));
             }
         }
         if (loot.isEmpty()) {
             loot = JobExtras.DEFAULTS.fishLoot();
+        }
+
+        List<GeneratorLoot> generatorLoot = new ArrayList<>();
+        for (ConfigSection itemSec : sec.getSectionList("generator-loot")) {
+            Material mat = Material.matchMaterial(itemSec.getString("material", "").trim());
+            if (mat != null
+                && mat != Material.AIR
+                && mat != Material.CAVE_AIR
+                && mat != Material.VOID_AIR
+                && (org.bukkit.Bukkit.getServer() == null || mat.isBlock())) {
+                double weight = itemSec.has("weight")
+                    ? itemSec.getDouble("weight", 1.0)
+                    : itemSec.getDouble("chance", 1.0);
+                generatorLoot.add(new GeneratorLoot(mat, Math.max(0.01, weight)));
+            }
+        }
+
+        List<HealerEffectSpec> healerEffects = new ArrayList<>();
+        for (ConfigSection effSec : sec.getSectionList("healer-effects")) {
+            String rawEff = effSec.getString("effect", effSec.getString("type", "")).trim();
+            if (rawEff.isBlank()) {
+                continue;
+            }
+            int minLvl = Math.max(1, effSec.getInt("min-level", 1));
+            int durTicks = effSec.has("duration-ticks")
+                ? Math.max(0, effSec.getInt("duration-ticks", 100))
+                : Math.max(0, effSec.getInt("duration", 100));
+            int amp = Math.max(0, Math.min(10, effSec.getInt("amplifier", 0)));
+            if (durTicks > 0) {
+                healerEffects.add(new HealerEffectSpec(rawEff.toUpperCase(Locale.ROOT), minLvl, durTicks, amp));
+            }
+        }
+
+        int spawnerSpawnCount = Math.max(1, Math.min(16, sec.getInt("spawner-spawn-count", 1)));
+        List<SpawnerMobSpec> spawnerMobs = new ArrayList<>();
+        for (ConfigSection mobSec : sec.getSectionList("spawner-mobs")) {
+            String rawType = mobSec.getString("type", mobSec.getString("mob", mobSec.getString("entity", ""))).trim();
+            if (rawType.isBlank()) {
+                continue;
+            }
+            double weight = mobSec.has("weight")
+                ? mobSec.getDouble("weight", 1.0)
+                : mobSec.getDouble("chance", 1.0);
+            int count = Math.max(1, Math.min(16, mobSec.getInt("count", spawnerSpawnCount)));
+            spawnerMobs.add(new SpawnerMobSpec(rawType.toUpperCase(Locale.ROOT), Math.max(0.01, weight), count));
+        }
+
+        EnumSet<Material> fisherLiquids = EnumSet.noneOf(Material.class);
+        for (String rawLiquid : sec.getStringList("fisher-liquids")) {
+            Material m = Material.matchMaterial(rawLiquid.trim());
+            if (m != null && m != Material.AIR && m != Material.CAVE_AIR && m != Material.VOID_AIR) {
+                fisherLiquids.add(m);
+            }
+        }
+        if (fisherLiquids.isEmpty()) {
+            fisherLiquids.add(Material.WATER);
+        }
+
+        int sweetBerryMin = Math.max(1, sec.getInt("sweet-berry-min", 2));
+        int sweetBerryMax = Math.max(sweetBerryMin, sec.getInt("sweet-berry-max", Math.max(3, sweetBerryMin)));
+
+        Map<Material, Material> extraSaplings = new HashMap<>();
+        ConfigSection sapSec = sec.section("extra-saplings");
+        for (String key : sapSec.keys()) {
+            Material logMat = Material.matchMaterial(key.trim());
+            String rawVal = sapSec.getString(key, "").trim();
+            Material sapMat = rawVal.isEmpty() ? null : Material.matchMaterial(rawVal);
+            if (logMat != null && sapMat != null
+                && sapMat != Material.AIR && sapMat != Material.CAVE_AIR && sapMat != Material.VOID_AIR) {
+                extraSaplings.put(logMat, sapMat);
+            }
         }
 
         return new JobExtras(
@@ -560,7 +698,37 @@ public final class JobSpec {
             Math.max(0L, sec.getInt("collector-overflow-cooldown-seconds", 10) * 1000L),
             sec.getString("feeder-mode", "FIXED").trim().toUpperCase(Locale.ROOT),
             Math.max(0, sec.getInt("feeder-fixed-amount", 0)),
-            sec.getBoolean("feeder-feed-other-feeders", false)
+            sec.getBoolean("feeder-feed-other-feeders", false),
+            sec.getString("offline-sample-material", null),
+            Math.max(1, Math.min(16, sec.getInt("generator-max-range", 4))),
+            Math.max(0.5, sec.getDouble("healer-min-range", 2.0)),
+            Math.max(0.0, sec.getDouble("healer-base-amount", 2.0)),
+            Math.max(0.0, sec.getDouble("healer-level-step", 1.0)),
+            Math.max(0, Math.min(20, sec.getInt("healer-food-restore", 2))),
+            Math.max(1, Math.min(64, sec.getInt("spawner-max-nearby-mobs", 12))),
+            Math.max(1, Math.min(16, sec.getInt("spawner-max-range", 6))),
+            Math.max(1, Math.min(8, sec.getInt("farmer-tall-crop-max-height", 3))),
+            Math.max(0.0, Math.min(0.25, sec.getDouble("fisher-treasure-luck-factor", 0.04))),
+            List.copyOf(generatorLoot),
+            Math.max(-8, Math.min(8, sec.getInt("generator-y-offset", -1))),
+            List.copyOf(healerEffects),
+            sec.getString("healer-target-mode", "OWNER_TRUSTED").trim().toUpperCase(Locale.ROOT),
+            List.copyOf(spawnerMobs),
+            spawnerSpawnCount,
+            sec.getBoolean("spawner-baby", false),
+            sec.getBoolean("spawner-no-ai", false),
+            sec.getBoolean("spawner-require-darkness", false),
+            Math.max(0, Math.min(15, sec.getInt("spawner-max-light-level", 7))),
+            Set.copyOf(fisherLiquids),
+            sec.getBoolean("hydrate-farmland", true),
+            sweetBerryMin,
+            sweetBerryMax,
+            Math.max(1, Math.min(7, sec.getInt("miner-plane-width", 3))),
+            Math.max(0, sec.getInt("miner-max-blocks-per-cycle", 0)),
+            Map.copyOf(extraSaplings),
+            sec.getBoolean("slayer-protect-named", false),
+            sec.getBoolean("slayer-protect-tamed", false),
+            sec.getBoolean("slayer-protect-villagers", false)
         );
     }
 }

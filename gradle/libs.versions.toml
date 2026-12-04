@@ -10,6 +10,7 @@ aether-config-core = { module = "com.aether:aether-config-core", version.ref = "
 aether-config-yaml = { module = "com.aether:aether-config-yaml", version.ref = "aetherLib" }
 aether-config-paper = { module = "com.aether:aether-config-paper", version.ref = "aetherLib" }
 aether-common = { module = "com.aether:aether-common", version.ref = "aetherLib" }
+aether-loop = { module = "com.aether:aether-loop", version.ref = "aetherLib" }
 aether-runtime = { module = "com.aether:aether-runtime", version.ref = "aetherLib" }
 aether-database = { module = "com.aether:aether-database", version.ref = "aetherLib" }
 aether-packet = { module = "com.aether:aether-packet", version.ref = "aetherLib" }
@@ -18,6 +19,7 @@ aether-item = { module = "com.aether:aether-item", version.ref = "aetherLib" }
 aether-gui = { module = "com.aether:aether-gui", version.ref = "aetherLib" }
 aether-command = { module = "com.aether:aether-command", version.ref = "aetherLib" }
 aether-protection = { module = "com.aether:aether-protection", version.ref = "aetherLib" }
+aether-math = { module = "com.aether:aether-math", version.ref = "aetherLib" }
 paper-api = { module = "io.papermc.paper:paper-api", version.ref = "paper" }
 packetevents-spigot = { module = "com.github.retrooper:packetevents-spigot", version.ref = "packetevents" }
 sqlite-jdbc = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite" }

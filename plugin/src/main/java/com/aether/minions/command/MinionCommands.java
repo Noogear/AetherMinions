@@ -7,7 +7,7 @@ import com.aether.minions.config.JobSpec;
 import com.aether.minions.gui.SparrowMenuEngine;
 import com.aether.minions.runtime.MinionRuntime;
 import com.aether.minions.service.MinionServiceImpl;
-import com.aether.runtime.inventory.InventoryDrops;
+import com.aether.item.InventoryDrops;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -47,7 +47,8 @@ public final class MinionCommands {
     }
 
     public void register(AetherCommandRegistrar registrar) {
-        var playerRoot = Commands.literal("minion")
+        var cmdCfg = runtime.config().main().commands();
+        var playerRoot = Commands.literal(cmdCfg.playerCommand())
             .requires(CommandHelpers.permission("aetherminions.use"))
             .executes(ctx -> {
                 Player p = requirePlayer(ctx);
@@ -95,10 +96,16 @@ public final class MinionCommands {
                 return Command.SINGLE_SUCCESS;
             }));
 
-        registrar.register(playerRoot, "打开工偶主控制菜单", List.of("minions", "am", "gongou"));
+        registrar.register(playerRoot, cmdCfg.playerDescription(), cmdCfg.playerAliases());
 
-        var adminRoot = Commands.literal("aetherminions")
-            .requires(CommandHelpers.permission("aetherminions.admin"))
+        var adminRoot = Commands.literal(cmdCfg.adminCommand())
+            .requires(src -> src.getSender().hasPermission("aetherminions.admin")
+                || src.getSender().hasPermission("aetherminions.admin.list")
+                || src.getSender().hasPermission("aetherminions.admin.openshop")
+                || src.getSender().hasPermission("aetherminions.admin.logs")
+                || src.getSender().hasPermission("aetherminions.admin.give")
+                || src.getSender().hasPermission("aetherminions.admin.reload")
+                || src.getSender().hasPermission("aetherminions.admin.inspect"))
             .executes(ctx -> {
                 Player p = requirePlayer(ctx);
                 if (p != null) menuEngine.openAdminMinionsMenu(p);
@@ -158,7 +165,7 @@ public final class MinionCommands {
                         .executes(ctx -> executeGiveUpgrade(ctx.getSource().getSender(),
                             CommandHelpers.resolvePlayers(ctx, "target"),
                             StringArgumentType.getString(ctx, "module"), 1))
-                        .then(Commands.argument("amount", IntegerArgumentType.integer(1, 64))
+                        .then(Commands.argument("amount", IntegerArgumentType.integer(1, cmdCfg.maxGiveAmount()))
                             .executes(ctx -> executeGiveUpgrade(ctx.getSource().getSender(),
                                 CommandHelpers.resolvePlayers(ctx, "target"),
                                 StringArgumentType.getString(ctx, "module"),
@@ -169,7 +176,7 @@ public final class MinionCommands {
                     runtime.reloadAll();
                     runtime.config().messages().send(
                         ctx.getSource().getSender(),
-                        "admin-reloaded",
+                        "admin.reloaded",
                         MessageBundle.unparsed("jobs", String.valueOf(runtime.config().jobs().size())),
                         MessageBundle.unparsed("skins", String.valueOf(runtime.config().skins().size()))
                     );
@@ -180,7 +187,7 @@ public final class MinionCommands {
                 .executes(ctx -> {
                     runtime.config().messages().send(
                         ctx.getSource().getSender(),
-                        "admin-about",
+                        "admin.about",
                         MessageBundle.unparsed("version", plugin.getPluginMeta().getVersion()),
                         MessageBundle.unparsed("shards", String.valueOf(runtime.shardGroup().shardCount())),
                         MessageBundle.unparsed("minions", String.valueOf(runtime.allSnapshots().size()))
@@ -200,7 +207,7 @@ public final class MinionCommands {
                             1,
                             1
                         ))
-                        .then(Commands.argument("level", IntegerArgumentType.integer(1, 100))
+                        .then(Commands.argument("level", IntegerArgumentType.integer(1, cmdCfg.maxGiveLevel()))
                             .executes(ctx -> giveMinion(
                                 ctx.getSource().getSender(),
                                 CommandHelpers.resolvePlayers(ctx, "target"),
@@ -208,7 +215,7 @@ public final class MinionCommands {
                                 IntegerArgumentType.getInteger(ctx, "level"),
                                 1
                             ))
-                            .then(Commands.argument("amount", IntegerArgumentType.integer(1, 64))
+                            .then(Commands.argument("amount", IntegerArgumentType.integer(1, cmdCfg.maxGiveAmount()))
                                 .executes(ctx -> giveMinion(
                                     ctx.getSource().getSender(),
                                     CommandHelpers.resolvePlayers(ctx, "target"),
@@ -217,7 +224,7 @@ public final class MinionCommands {
                                     IntegerArgumentType.getInteger(ctx, "amount")
                                 )))))));
 
-        registrar.register(adminRoot, "AetherMinions 管理员命令", List.of("aminion", "adminminion", "aminions"));
+        registrar.register(adminRoot, cmdCfg.adminDescription(), cmdCfg.adminAliases());
     }
 
     private int giveMinion(
@@ -251,7 +258,7 @@ public final class MinionCommands {
             runtime.scheduler().runForEntity(target, () -> InventoryDrops.giveOrDropAtPlayer(target, items), null);
             runtime.config().messages().send(
                 sender,
-                "admin-gave",
+                "admin.gave",
                 MessageBundle.unparsed("player", target.getName()),
                 MessageBundle.unparsed("amount", String.valueOf(amount)),
                 MessageBundle.unparsed("job", job.translatedName()),
@@ -266,9 +273,11 @@ public final class MinionCommands {
     }
 
     private int executeGiveUpgrade(CommandSender sender, List<Player> targets, String moduleId, int amount) {
-        ItemStack stack = com.aether.minions.job.UpgradeModuleService.buildModuleItem(moduleId, amount);
+        ItemStack stack = com.aether.minions.job.UpgradeModuleService.buildModuleItem(
+            moduleId, amount, runtime.config().messages());
         if (stack == null) {
-            sender.sendMessage("Unknown upgrade module: " + moduleId);
+            runtime.config().messages().send(sender, "admin.upgrade-unknown",
+                MessageBundle.unparsed("module", moduleId));
             return 0;
         }
         for (Player target : targets) {
@@ -278,7 +287,13 @@ public final class MinionCommands {
                 null
             );
         }
-        sender.sendMessage("Gave " + amount + "x " + moduleId + " to " + targets.size() + " player(s).");
+        runtime.config().messages().send(
+            sender,
+            "admin.upgrade-gave",
+            MessageBundle.unparsed("amount", String.valueOf(amount)),
+            MessageBundle.unparsed("module", moduleId),
+            MessageBundle.unparsed("count", String.valueOf(targets.size()))
+        );
         return Command.SINGLE_SUCCESS;
     }
 }

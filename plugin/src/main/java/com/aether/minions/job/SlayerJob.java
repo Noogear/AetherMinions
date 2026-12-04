@@ -104,7 +104,7 @@ public final class SlayerJob implements JobStrategy {
 
         JobSpec.JobExtras extras = job.extras();
         int maxTargets = extras.slayerMaxTargetsPerTick();
-        double range = level.range();
+        double range = level.range() + UpgradeModuleService.extraRange(snapshot);
         Location center = origin.toCenterLocation();
         Collection<Entity> nearby = world.getNearbyEntities(center, range, range, range);
         List<LivingEntity> targets = new ArrayList<>();
@@ -117,6 +117,16 @@ public final class SlayerJob implements JobStrategy {
                 continue;
             }
             if (living.isDead() || living.getHealth() <= 0.0) {
+                continue;
+            }
+            if (extras.slayerProtectNamed() && living.customName() != null) {
+                continue;
+            }
+            if (extras.slayerProtectTamed() && living instanceof org.bukkit.entity.Tameable tame && tame.isTamed()) {
+                continue;
+            }
+            if (extras.slayerProtectVillagers()
+                && (living instanceof org.bukkit.entity.Villager || living instanceof org.bukkit.entity.WanderingTrader)) {
                 continue;
             }
             if (!job.isTargetAllowed(living.getType().name())) {
@@ -135,23 +145,25 @@ public final class SlayerJob implements JobStrategy {
         Player onlineOwner = Bukkit.getPlayer(snapshot.ownerId());
         boolean collectLoot = snapshot.linkedChest() != null
             || level.autoSell()
+            || UpgradeModuleService.hasActiveModule(snapshot, UpgradeModuleService.ModuleType.AUTO_SELLER)
             || !snapshot.settings().storageEnabled()
             || snapshot.totalStoredItems() < snapshot.maxStorageItems()
             || services.config().main().gameplay().overflowPolicy() == com.aether.minions.config.MainConfig.OverflowPolicy.DROP;
 
-        ItemStack customWeapon = services.config().main().gameplay().tools().enabled() && snapshot.hasCustomTool()
+        var toolsCfg = services.config().main().gameplay().tools();
+        ItemStack customWeapon = toolsCfg.enabled() && snapshot.hasCustomTool()
             ? ToolSupport.deserializeTool(snapshot.customToolBytes())
             : null;
-        double effectiveDamage = computeWeaponDamage(level, extras);
+        double effectiveDamage = computeWeaponDamage(level, extras, toolsCfg);
         int fireAspect = customWeapon != null
             ? customWeapon.getEnchantmentLevel(org.bukkit.enchantments.Enchantment.FIRE_ASPECT)
             : (extras.slayerScaleWithTool() && level.handTool() != null
-                ? level.handTool().enchantments().getOrDefault(org.bukkit.NamespacedKey.minecraft("fire_aspect"), 0)
+                ? enchantLevel(level.handTool().enchantments(), "fire_aspect")
                 : 0);
         int looting = customWeapon != null
             ? customWeapon.getEnchantmentLevel(org.bukkit.enchantments.Enchantment.LOOTING)
             : (extras.slayerScaleWithTool() && level.handTool() != null
-                ? level.handTool().enchantments().getOrDefault(org.bukkit.NamespacedKey.minecraft("looting"), 0)
+                ? enchantLevel(level.handTool().enchantments(), "looting")
                 : 0);
 
         List<ItemStack> allDrops = new ArrayList<>();
@@ -167,7 +179,7 @@ public final class SlayerJob implements JobStrategy {
             ACTIVE_CAPTURE.set(capture);
             try {
                 double targetDamage = effectiveDamage
-                    + (customWeapon != null ? ToolSupport.slayerBonusDamage(customWeapon, target.getType().name()) : 0.0);
+                    + (customWeapon != null ? ToolSupport.slayerBonusDamage(customWeapon, target.getType().name(), toolsCfg) : 0.0);
                 if (extras.actLikePlayer() && onlineOwner != null) {
                     target.damage(targetDamage, onlineOwner);
                 } else {
@@ -191,7 +203,9 @@ public final class SlayerJob implements JobStrategy {
                     }
                 }
                 allDrops.addAll(capture.drops);
-                exp += capture.droppedExp > 0 ? capture.droppedExp : job.expFor(target.getType().name());
+                if (java.util.concurrent.ThreadLocalRandom.current().nextDouble(100.0) < level.dropExpChance()) {
+                    exp += capture.droppedExp > 0 ? capture.droppedExp : job.expFor(target.getType().name());
+                }
             }
         }
 
@@ -202,7 +216,11 @@ public final class SlayerJob implements JobStrategy {
         actor.submitWorkOutcome(WorkOutcome.processed(workCount, processed, exp, points, true));
     }
 
-    private static double computeWeaponDamage(JobSpec.JobLevelSpec level, JobSpec.JobExtras extras) {
+    private static double computeWeaponDamage(
+        JobSpec.JobLevelSpec level,
+        JobSpec.JobExtras extras,
+        com.aether.minions.config.MainConfig.ToolSettings toolsCfg
+    ) {
         double base = extras.slayerDamage();
         if (!extras.slayerScaleWithTool() || level.handTool() == null) {
             return base;
@@ -215,8 +233,29 @@ public final class SlayerJob implements JobStrategy {
             case NETHERITE_SWORD -> 8.0;
             default -> 0.0;
         };
-        int sharp = level.handTool().enchantments().getOrDefault("minecraft:sharpness", level.handTool().enchantments().getOrDefault("sharpness", 0));
-        double enchBonus = sharp > 0 ? 0.5 * sharp + 0.5 : 0.0;
+        int sharp = enchantLevel(level.handTool().enchantments(), "sharpness");
+        double enchBonus = sharp > 0 ? toolsCfg.sharpnessBaseDamage() + toolsCfg.sharpnessDamagePerLevel() * sharp : 0.0;
         return Math.max(base, base + enchBonus + Math.max(0.0, toolBonus - 4.0));
+    }
+
+    private static int enchantLevel(java.util.Map<String, Integer> enchants, String key) {
+        if (enchants == null || enchants.isEmpty()) {
+            return 0;
+        }
+        Integer v = enchants.get("minecraft:" + key);
+        if (v != null) {
+            return v;
+        }
+        v = enchants.get(key);
+        if (v != null) {
+            return v;
+        }
+        for (var e : enchants.entrySet()) {
+            String k = e.getKey();
+            if (k != null && (k.equalsIgnoreCase(key) || k.equalsIgnoreCase("minecraft:" + key))) {
+                return e.getValue() != null ? e.getValue() : 0;
+            }
+        }
+        return 0;
     }
 }

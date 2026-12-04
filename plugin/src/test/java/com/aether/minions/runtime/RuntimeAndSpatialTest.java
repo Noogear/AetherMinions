@@ -1,9 +1,9 @@
 package com.aether.minions.runtime;
 
 import com.aether.runtime.OnlineOwnerRegistry;
-import com.aether.runtime.loop.ShardedEventLoop;
-import com.aether.runtime.loop.ShardedEventLoopGroup;
-import com.aether.runtime.loop.TickWheel;
+import com.aether.loop.ShardedEventLoop;
+import com.aether.loop.ShardedEventLoopGroup;
+import com.aether.loop.TickWheel;
 
 import com.aether.runtime.spatial.LoadedChunkRegistry;
 

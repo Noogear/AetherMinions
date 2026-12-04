@@ -18,12 +18,13 @@ import com.aether.minions.job.ToolSupport;
 import com.aether.minions.job.UpgradeModuleService;
 import com.aether.minions.runtime.MinionRuntime;
 import com.aether.minions.service.MinionServiceImpl;
-import com.aether.runtime.inventory.InventoryDrops;
+import com.aether.item.InventoryDrops;
 import net.momirealms.sparrow.ui.inventory.VirtualInventory;
 import net.momirealms.sparrow.ui.window.Window;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -50,10 +51,12 @@ final class MinionMenuActions implements MenuModule {
         "equip-tool", "unequip-tool", "pickup", "teleport",
         "install-upgrade", "remove-upgrade",
         "install-upgrade-0", "install-upgrade-1", "install-upgrade-2",
+        "install-upgrade-3", "install-upgrade-4", "install-upgrade-5",
         "remove-upgrade-0", "remove-upgrade-1", "remove-upgrade-2",
+        "remove-upgrade-3", "remove-upgrade-4", "remove-upgrade-5",
         "toggle-working", "toggle-hologram", "toggle-particle", "toggle-storage",
         "rename", "reset-name", "smelt-all", "sell-all", "drop-all", "take-all",
-        "add-user", "confirm-feed", "reset-skin"
+        "add-user", "confirm-feed", "reset-skin", "confirm-yes"
     );
 
     private final SparrowMenuEngine engine;
@@ -119,22 +122,37 @@ final class MinionMenuActions implements MenuModule {
                 return ActionResult.FAIL;
             }
             double price = job.shopPrice();
-            if (price > 0.0 && (!runtime.economy().isAvailable() || !runtime.economy().withdraw(player, price))) {
-                runtime.config().messages().send(player, "shop.no-money", MessageBundle.unparsed("price", NumberFormatUtil.formatPattern(price, runtime.config().main().gameplay().numberFormat())));
-                runtime.config().sounds().play(player, "error");
-                return ActionResult.FAIL;
+            Runnable executeBuy = () -> {
+                if (price > 0.0 && (!runtime.economy().isAvailable() || !runtime.economy().withdraw(player, price))) {
+                    runtime.config().messages().send(player, "shop.no-money", MessageBundle.unparsed("price", runtime.config().formatMoney(price)));
+                    runtime.config().sounds().play(player, "error");
+                    return;
+                }
+                ItemStack minionItem = service.createMinionItem(job.id(), 1, -1);
+                if (minionItem != null) {
+                    InventoryDrops.giveOrDropAtPlayer(player, List.of(minionItem));
+                }
+                runtime.config().messages().send(
+                    player,
+                    "shop.purchased",
+                    MessageBundle.unparsed("job", job.translatedName()),
+                    MessageBundle.unparsed("price", runtime.config().formatMoney(price))
+                );
+                runtime.config().sounds().play(player, "purchased");
+            };
+            if (engine.shouldConfirm("buy", price)) {
+                engine.openConfirm(
+                    ctx.window(),
+                    player,
+                    "ui-menus.confirm.buy-title",
+                    "ui-menus.confirm.buy-body",
+                    executeBuy,
+                    MessageBundle.unparsed("job", job.translatedName()),
+                    MessageBundle.unparsed("price", runtime.config().formatMoney(price))
+                );
+            } else {
+                executeBuy.run();
             }
-            ItemStack minionItem = service.createMinionItem(job.id(), 1, -1);
-            if (minionItem != null) {
-                InventoryDrops.giveOrDropAtPlayer(player, List.of(minionItem));
-            }
-            runtime.config().messages().send(
-                player,
-                "shop-purchased",
-                MessageBundle.unparsed("job", job.translatedName()),
-                MessageBundle.unparsed("price", NumberFormatUtil.formatPattern(price, runtime.config().main().gameplay().numberFormat()))
-            );
-            runtime.config().sounds().play(player, "purchased");
             return ActionResult.OK;
         }, MenuSupport.SHOP_JOB);
     }
@@ -154,12 +172,12 @@ final class MinionMenuActions implements MenuModule {
             }
             double price = job.feedMoneyPrice();
             if (price > 0.0 && (!runtime.economy().isAvailable() || !runtime.economy().withdraw(player, price))) {
-                runtime.config().messages().send(player, "feed.no-money", MessageBundle.unparsed("price", NumberFormatUtil.formatPattern(price, runtime.config().main().gameplay().numberFormat())));
+                runtime.config().messages().send(player, "feed.no-money", MessageBundle.unparsed("price", runtime.config().formatMoney(price)));
                 runtime.config().sounds().play(player, "error");
                 return ActionResult.FAIL;
             }
             actor.shard().execute(() -> actor.updateHunger(snap.maxHunger(), true, player.getUniqueId()));
-            runtime.config().messages().send(player, "feed.money", MessageBundle.unparsed("price", NumberFormatUtil.formatPattern(price, runtime.config().main().gameplay().numberFormat())));
+            runtime.config().messages().send(player, "feed.money", MessageBundle.unparsed("price", runtime.config().formatMoney(price)));
             runtime.config().sounds().play(player, "minion-fed");
             return ActionResult.OK;
         }, MenuSupport.MINION_ACTOR);
@@ -167,18 +185,36 @@ final class MinionMenuActions implements MenuModule {
         registry.registerAction("upgrade", ctx -> {
             MinionActor actor = ctx.require(MenuSupport.MINION_ACTOR);
             Player player = ctx.player();
-            actor.shard().execute(() -> {
+            MinionSnapshot snap = actor.snapshot();
+            JobSpec job = runtime.config().job(snap.jobId());
+            JobSpec.JobLevelSpec nextLv = job != null ? job.nextLevelConfig(snap.level()) : null;
+            double price = nextLv != null ? nextLv.upgradePrice() : 0.0;
+            Runnable executeUpgrade = () -> actor.shard().execute(() -> {
                 MinionActor.UpgradeResult res = actor.upgrade(player);
                 runtime.scheduler().runForEntity(player, () -> {
                     if (res.success()) {
                         runtime.config().messages().send(player, "upgrade.upgraded", MessageBundle.unparsed("level", String.valueOf(res.newLevel())));
                         runtime.config().sounds().play(player, "minion-upgraded");
                     } else {
-                        runtime.config().messages().send(player, res.messageKey(), MessageBundle.unparsed("price", NumberFormatUtil.formatPattern(res.paid(), runtime.config().main().gameplay().numberFormat())));
+                        runtime.config().messages().send(player, res.messageKey(), MessageBundle.unparsed("price", runtime.config().formatMoney(res.paid())));
                         runtime.config().sounds().play(player, "error");
                     }
                 }, null);
             });
+            if (nextLv != null && engine.shouldConfirm("upgrade", price)) {
+                engine.openConfirm(
+                    ctx.window(),
+                    player,
+                    "ui-menus.confirm.upgrade-title",
+                    "ui-menus.confirm.upgrade-body",
+                    executeUpgrade,
+                    MessageBundle.unparsed("name", snap.displayName()),
+                    MessageBundle.unparsed("level", String.valueOf(nextLv.level())),
+                    MessageBundle.unparsed("price", runtime.config().formatMoney(price))
+                );
+            } else {
+                executeUpgrade.run();
+            }
         }, MenuSupport.MINION_ACTOR);
 
         registry.registerAction("rotate", ctx -> {
@@ -188,7 +224,8 @@ final class MinionMenuActions implements MenuModule {
                 actor.rotateClockwise(player.getUniqueId(), player.getName());
                 MinionSnapshot after = actor.snapshot();
                 runtime.scheduler().runForEntity(player, () -> {
-                    runtime.config().messages().send(player, "minion.rotated", MessageBundle.unparsed("facing", after.facing().name()));
+                    String facingLbl = MenuSupport.localizeFacing(runtime.config().messages(), player.locale(), after.facing());
+                    runtime.config().messages().send(player, "minion.rotated", MessageBundle.unparsed("facing", facingLbl));
                     runtime.config().sounds().play(player, "minion-rotated");
                 }, null);
             });
@@ -228,7 +265,30 @@ final class MinionMenuActions implements MenuModule {
         registry.registerAction("unlink-chest", ctx -> { handleUnlinkChest(ctx.player(), ctx.require(MenuSupport.MINION_ACTOR)); }, MenuSupport.MINION_ACTOR);
         registry.registerAction("equip-tool", ctx -> { handleManageToolClick(ctx.player(), ctx.require(MenuSupport.MINION_ACTOR), false); }, MenuSupport.MINION_ACTOR);
         registry.registerAction("unequip-tool", ctx -> { handleManageToolClick(ctx.player(), ctx.require(MenuSupport.MINION_ACTOR), true); }, MenuSupport.MINION_ACTOR);
-        registry.registerAction("pickup", ctx -> { handlePickupFromGui(ctx.player(), ctx.require(MenuSupport.MINION_ACTOR), ctx.window()); }, MenuSupport.MINION_ACTOR);
+        registry.registerAction("pickup", ctx -> {
+            MinionActor actor = ctx.require(MenuSupport.MINION_ACTOR);
+            Player player = ctx.player();
+            String name = actor.snapshot().displayName();
+            if (engine.shouldConfirm("pickup", 0.0)) {
+                engine.openConfirm(
+                    ctx.window(),
+                    player,
+                    "ui-menus.confirm.pickup-title",
+                    "ui-menus.confirm.pickup-body",
+                    () -> handlePickupFromGui(player, actor, null),
+                    MessageBundle.unparsed("name", name)
+                );
+            } else {
+                handlePickupFromGui(player, actor, ctx.window());
+            }
+        }, MenuSupport.MINION_ACTOR);
+        registry.registerAction("confirm-yes", ctx -> {
+            Runnable callback = ctx.require(MenuSupport.CONFIRM_CALLBACK);
+            if (ctx.window() != null) {
+                ctx.window().close();
+            }
+            callback.run();
+        }, MenuSupport.CONFIRM_CALLBACK);
         registry.registerAction("teleport", ctx -> {
             MinionActor actor = ctx.require(MenuSupport.MINION_ACTOR);
             if (ctx.window() != null) ctx.window().close();
@@ -237,7 +297,7 @@ final class MinionMenuActions implements MenuModule {
 
         registry.registerAction("install-upgrade", ctx -> { handleUpgradeSlotClick(ctx.player(), ctx.require(MenuSupport.MINION_ACTOR), ctx.argInt(0, 0), false); }, MenuSupport.MINION_ACTOR);
         registry.registerAction("remove-upgrade", ctx -> { handleUpgradeSlotClick(ctx.player(), ctx.require(MenuSupport.MINION_ACTOR), ctx.argInt(0, 0), true); }, MenuSupport.MINION_ACTOR);
-        for (int idx = 0; idx < 3; idx++) {
+        for (int idx = 0; idx < 6; idx++) {
             final int slotIndex = idx;
             registry.registerAction("install-upgrade-" + idx, ctx -> { handleUpgradeSlotClick(ctx.player(), ctx.require(MenuSupport.MINION_ACTOR), slotIndex, false); }, MenuSupport.MINION_ACTOR);
             registry.registerAction("remove-upgrade-" + idx, ctx -> { handleUpgradeSlotClick(ctx.player(), ctx.require(MenuSupport.MINION_ACTOR), slotIndex, true); }, MenuSupport.MINION_ACTOR);
@@ -283,7 +343,7 @@ final class MinionMenuActions implements MenuModule {
             actor.shard().execute(() -> actor.updateHunger(nextHunger, false, player.getUniqueId()));
             runtime.config().messages().send(
                 player,
-                "fed-food",
+                "feed.food",
                 MessageBundle.unparsed("restored", String.valueOf(applied)),
                 MessageBundle.unparsed("hunger", String.valueOf(nextHunger))
             );
@@ -337,7 +397,9 @@ final class MinionMenuActions implements MenuModule {
             Player player = ctx.player();
             MinionSnapshot cur = actor.snapshot();
             JobSpec job = runtime.config().job(cur.jobId());
-            if (job == null || !job.levelConfig(cur.level()).smeltAbility()) {
+            boolean canSmelt = job != null && (job.levelConfig(cur.level()).smeltAbility()
+                || UpgradeModuleService.hasActiveModule(cur, UpgradeModuleService.ModuleType.AUTO_SMELTER));
+            if (!canSmelt) {
                 runtime.config().messages().send(player, "upgrade.requires-higher");
                 runtime.config().sounds().play(player, "error");
                 return ActionResult.FAIL;
@@ -361,20 +423,27 @@ final class MinionMenuActions implements MenuModule {
             Player player = ctx.player();
             MinionSnapshot cur = actor.snapshot();
             JobSpec job = runtime.config().job(cur.jobId());
-            if (job == null || !job.levelConfig(cur.level()).sellAbility()) {
+            boolean canSell = job != null && (job.levelConfig(cur.level()).sellAbility()
+                || UpgradeModuleService.hasActiveModule(cur, UpgradeModuleService.ModuleType.AUTO_SELLER));
+            if (!canSell) {
                 runtime.config().messages().send(player, "upgrade.requires-higher");
                 runtime.config().sounds().play(player, "error");
                 return ActionResult.FAIL;
             }
-            actor.shard().execute(() -> {
+            if (cur.totalStoredItems() <= 0) {
+                runtime.config().messages().send(player, "storage.empty");
+                runtime.config().sounds().play(player, "error");
+                return ActionResult.FAIL;
+            }
+            Runnable doSellAll = () -> actor.shard().execute(() -> {
                 MinionActor.SellSummary summary = actor.sellAllStorage(player.getUniqueId(), player.getName(), player);
                 runtime.scheduler().runForEntity(player, () -> {
                     if (summary.itemsSold() > 0) {
                         runtime.config().messages().send(
                             player,
-                            "storage-sold",
+                            "storage.sold",
                             MessageBundle.unparsed("count", String.valueOf(summary.itemsSold())),
-                            MessageBundle.unparsed("money", NumberFormatUtil.formatPattern(summary.netMoney(), runtime.config().main().gameplay().numberFormat())),
+                            MessageBundle.unparsed("money", runtime.config().formatMoney(summary.netMoney())),
                             MessageBundle.unparsed("tax", String.valueOf(summary.taxPercent()))
                         );
                         runtime.config().sounds().play(player, "storage-sold");
@@ -383,13 +452,31 @@ final class MinionMenuActions implements MenuModule {
                     }
                 }, null);
             });
+            if (engine.shouldConfirm("sell-all", 0.0)) {
+                engine.openConfirm(
+                    ctx.window(),
+                    player,
+                    "ui-menus.confirm.sell-all-title",
+                    "ui-menus.confirm.sell-all-body",
+                    doSellAll,
+                    MessageBundle.unparsed("items", String.valueOf(cur.totalStoredItems()))
+                );
+            } else {
+                doSellAll.run();
+            }
             return ActionResult.OK;
         }, MenuSupport.MINION_ACTOR);
 
         registry.registerAction("drop-all", ctx -> {
             MinionActor actor = ctx.require(MenuSupport.MINION_ACTOR);
             Player player = ctx.player();
-            actor.shard().execute(() -> {
+            MinionSnapshot cur = actor.snapshot();
+            if (cur.totalStoredItems() <= 0) {
+                runtime.config().messages().send(player, "storage.empty");
+                runtime.config().sounds().play(player, "error");
+                return ActionResult.FAIL;
+            }
+            Runnable doDropAll = () -> actor.shard().execute(() -> {
                 int dropped = actor.dropAllStorage(player.getUniqueId(), player.getName());
                 runtime.scheduler().runForEntity(player, () -> {
                     if (dropped > 0) {
@@ -400,6 +487,19 @@ final class MinionMenuActions implements MenuModule {
                     }
                 }, null);
             });
+            if (engine.shouldConfirm("drop-all", 0.0)) {
+                engine.openConfirm(
+                    ctx.window(),
+                    player,
+                    "ui-menus.confirm.drop-all-title",
+                    "ui-menus.confirm.drop-all-body",
+                    doDropAll,
+                    MessageBundle.unparsed("items", String.valueOf(cur.totalStoredItems()))
+                );
+            } else {
+                doDropAll.run();
+            }
+            return ActionResult.OK;
         }, MenuSupport.MINION_ACTOR);
 
         registry.registerAction("take-all", ctx -> {
@@ -432,7 +532,10 @@ final class MinionMenuActions implements MenuModule {
             actor.shard().execute(() -> {
                 actor.toggleWorking(player.getUniqueId(), player.getName());
                 boolean working = actor.snapshot().settings().working();
-                runtime.scheduler().runForEntity(player, () -> runtime.config().messages().send(player, working ? "setting.working" : "setting.paused"), null);
+                runtime.scheduler().runForEntity(player, () -> {
+                    runtime.config().messages().send(player, working ? "setting.working" : "setting.paused");
+                    runtime.config().sounds().play(player, "toggle-working");
+                }, null);
             });
         }, MenuSupport.MINION_ACTOR);
 
@@ -442,7 +545,10 @@ final class MinionMenuActions implements MenuModule {
             actor.shard().execute(() -> {
                 actor.toggleHologram(player.getUniqueId(), player.getName());
                 boolean enabled = actor.snapshot().settings().hologramEnabled();
-                runtime.scheduler().runForEntity(player, () -> runtime.config().messages().send(player, enabled ? "setting.hologram-enabled" : "setting.hologram-disabled"), null);
+                runtime.scheduler().runForEntity(player, () -> {
+                    runtime.config().messages().send(player, enabled ? "setting.hologram-enabled" : "setting.hologram-disabled");
+                    runtime.config().sounds().play(player, "toggle-hologram");
+                }, null);
             });
         }, MenuSupport.MINION_ACTOR);
 
@@ -452,7 +558,10 @@ final class MinionMenuActions implements MenuModule {
             actor.shard().execute(() -> {
                 actor.toggleParticle();
                 boolean enabled = actor.snapshot().settings().particleEnabled();
-                runtime.scheduler().runForEntity(player, () -> runtime.config().messages().send(player, enabled ? "setting.particle-enabled" : "setting.particle-disabled"), null);
+                runtime.scheduler().runForEntity(player, () -> {
+                    runtime.config().messages().send(player, enabled ? "setting.particle-enabled" : "setting.particle-disabled");
+                    runtime.config().sounds().play(player, "toggle-particle");
+                }, null);
             });
         }, MenuSupport.MINION_ACTOR);
 
@@ -462,7 +571,10 @@ final class MinionMenuActions implements MenuModule {
             actor.shard().execute(() -> {
                 actor.toggleStorage();
                 boolean enabled = actor.snapshot().settings().storageEnabled();
-                runtime.scheduler().runForEntity(player, () -> runtime.config().messages().send(player, enabled ? "setting.storage-enabled" : "setting.storage-disabled"), null);
+                runtime.scheduler().runForEntity(player, () -> {
+                    runtime.config().messages().send(player, enabled ? "setting.storage-enabled" : "setting.storage-disabled");
+                    runtime.config().sounds().play(player, "toggle-storage");
+                }, null);
             });
         }, MenuSupport.MINION_ACTOR);
 
@@ -483,6 +595,7 @@ final class MinionMenuActions implements MenuModule {
                     }
                     actor.shard().execute(() -> actor.rename(player.getUniqueId(), player.getName(), typed));
                     msgs.send(player, "minion.renamed", MessageBundle.unparsed("name", typed));
+                    runtime.config().sounds().play(player, "renamed");
                     return true;
                 }
             );
@@ -494,7 +607,10 @@ final class MinionMenuActions implements MenuModule {
             actor.shard().execute(() -> {
                 actor.resetName(player.getUniqueId(), player.getName());
                 String reset = actor.snapshot().displayName();
-                runtime.scheduler().runForEntity(player, () -> runtime.config().messages().send(player, "minion.renamed", MessageBundle.unparsed("name", reset)), null);
+                runtime.scheduler().runForEntity(player, () -> {
+                    runtime.config().messages().send(player, "minion.renamed", MessageBundle.unparsed("name", reset));
+                    runtime.config().sounds().play(player, "renamed");
+                }, null);
             });
         }, MenuSupport.MINION_ACTOR);
 
@@ -507,8 +623,23 @@ final class MinionMenuActions implements MenuModule {
                 runtime.config().messages().send(player, "common.no-permission");
                 return ActionResult.FAIL;
             }
-            actor.shard().execute(() -> actor.removeTrusted(player.getUniqueId(), player.getName(), targetId, targetName));
-            runtime.config().messages().send(player, "trust.removed", MessageBundle.unparsed("target", targetName));
+            Runnable doRemove = () -> {
+                actor.shard().execute(() -> actor.removeTrusted(player.getUniqueId(), player.getName(), targetId, targetName));
+                runtime.config().messages().send(player, "trust.removed", MessageBundle.unparsed("target", targetName));
+                runtime.config().sounds().play(player, "trust-removed");
+            };
+            if (engine.shouldConfirm("remove-trust", 0.0)) {
+                engine.openConfirm(
+                    ctx.window(),
+                    player,
+                    "ui-menus.confirm.remove-trust-title",
+                    "ui-menus.confirm.remove-trust-body",
+                    doRemove,
+                    MessageBundle.unparsed("target", targetName)
+                );
+            } else {
+                doRemove.run();
+            }
             return ActionResult.OK;
         }, MenuSupport.MINION_ACTOR, MenuSupport.TRUSTED_ID, MenuSupport.TRUSTED_NAME);
 
@@ -523,18 +654,25 @@ final class MinionMenuActions implements MenuModule {
                 msgs.render(loc, "ui-labels.anvil-trust-title"),
                 msgs.raw(loc, "ui-labels.anvil-trust-initial-text"),
                 targetName -> {
-                    Player target = Bukkit.getPlayerExact(targetName);
+                    Player onlineTarget = Bukkit.getPlayerExact(targetName);
+                    OfflinePlayer target = onlineTarget != null
+                        ? onlineTarget
+                        : (runtime.config().main().gameplay().allowOfflineTrust() ? Bukkit.getOfflinePlayerIfCached(targetName) : null);
                     if (target == null) {
                         msgs.send(player, "common.player-not-found", MessageBundle.unparsed("player", targetName));
+                        runtime.config().sounds().play(player, "error");
                         return false;
                     }
+                    String resolvedName = target.getName() != null ? target.getName() : targetName;
                     MinionSnapshot cur = actor.snapshot();
                     if (target.getUniqueId().equals(cur.ownerId()) || cur.trustedPlayers().contains(target.getUniqueId())) {
                         msgs.send(player, "trust.already");
+                        runtime.config().sounds().play(player, "error");
                         return false;
                     }
-                    actor.shard().execute(() -> actor.addTrusted(player.getUniqueId(), player.getName(), target.getUniqueId(), target.getName()));
-                    msgs.send(player, "trust.added", MessageBundle.unparsed("target", target.getName()));
+                    actor.shard().execute(() -> actor.addTrusted(player.getUniqueId(), player.getName(), target.getUniqueId(), resolvedName));
+                    msgs.send(player, "trust.added", MessageBundle.unparsed("target", resolvedName));
+                    runtime.config().sounds().play(player, "trust-added");
                     return true;
                 }
             );
@@ -553,6 +691,7 @@ final class MinionMenuActions implements MenuModule {
             }
             actor.shard().execute(() -> actor.applySkin(player.getUniqueId(), player.getName(), skinId));
             runtime.config().messages().send(player, "setting.skin-changed", MessageBundle.unparsed("skin", skin.displayName()));
+            runtime.config().sounds().play(player, "skin-changed");
             return ActionResult.OK;
         }, MenuSupport.MINION_ACTOR, MenuSupport.SKIN_ID, MenuSupport.SKIN_ENTRY);
 
@@ -562,13 +701,31 @@ final class MinionMenuActions implements MenuModule {
             actor.shard().execute(() -> actor.applySkin(player.getUniqueId(), player.getName(), null));
             String defaultLbl = runtime.config().messages().raw(player.locale(), "ui-labels.state-default");
             runtime.config().messages().send(player, "setting.skin-changed", MessageBundle.unparsed("skin", defaultLbl));
+            runtime.config().sounds().play(player, "skin-changed");
         }, MenuSupport.MINION_ACTOR);
 
         registry.registerAction("select-particle", ctx -> {
             MinionActor actor = ctx.require(MenuSupport.MINION_ACTOR);
             String particleName = ctx.require(MenuSupport.PARTICLE_NAME);
+            Player player = ctx.player();
+            Boolean unlocked = ctx.get(MenuSupport.PARTICLE_UNLOCKED);
+            if (Boolean.FALSE.equals(unlocked)) {
+                runtime.config().messages().send(player, "common.no-permission");
+                runtime.config().sounds().play(player, "error");
+                return ActionResult.FAIL;
+            }
+            var pEntry = ctx.get(MenuSupport.PARTICLE_ENTRY);
+            double price = pEntry != null ? pEntry.price() : 0.0;
+            if (price > 0.0 && (!runtime.economy().isAvailable() || !runtime.economy().withdraw(player, price))) {
+                runtime.config().messages().send(player, "shop.no-money", MessageBundle.unparsed("price", runtime.config().formatMoney(price)));
+                runtime.config().sounds().play(player, "error");
+                return ActionResult.FAIL;
+            }
             actor.shard().execute(() -> actor.setParticle(particleName));
-            runtime.config().messages().send(ctx.player(), "setting.particle-changed", MessageBundle.unparsed("particle", particleName));
+            String display = pEntry != null && !pEntry.displayName().isBlank() ? pEntry.displayName() : particleName;
+            runtime.config().messages().send(player, "setting.particle-changed", MessageBundle.unparsed("particle", display));
+            runtime.config().sounds().play(player, "particle-changed");
+            return ActionResult.OK;
         }, MenuSupport.MINION_ACTOR, MenuSupport.PARTICLE_NAME);
     }
 
@@ -585,6 +742,9 @@ final class MinionMenuActions implements MenuModule {
     }
 
     private void handleUpgradeSlotClick(Player player, MinionActor actor, int slotIndex, boolean remove) {
+        if (slotIndex < 0 || slotIndex >= UpgradeModuleService.maxSlots()) {
+            return;
+        }
         MinionSnapshot snap = actor.snapshot();
         int unlocked = UpgradeModuleService.unlockedSlotCount(snap.level());
         if (slotIndex >= unlocked) {
@@ -608,13 +768,14 @@ final class MinionMenuActions implements MenuModule {
                     }
                     runtime.config().messages().send(player, "upgrade.unequipped",
                         MessageBundle.unparsed("slot", String.valueOf(slotIndex + 1)));
-                    runtime.config().sounds().play(player, "ui-click");
+                    runtime.config().sounds().play(player, "upgrade-removed");
                 }, null);
             });
             return;
         }
         ItemStack inHand = player.getInventory().getItemInMainHand();
-        var spec = UpgradeModuleService.resolveFromItem(inHand);
+        var spec = UpgradeModuleService.resolveFromItem(
+            inHand, runtime.config().main().gameplay().allowVanillaFuels());
         if (spec == null) {
             runtime.config().messages().send(player, "upgrade.invalid");
             runtime.config().sounds().play(player, "error");
@@ -644,14 +805,15 @@ final class MinionMenuActions implements MenuModule {
                 runtime.config().messages().send(player, "upgrade.equipped",
                     MessageBundle.unparsed("module", spec.displayName()),
                     MessageBundle.unparsed("slot", String.valueOf(slotIndex + 1)));
-                runtime.config().sounds().play(player, "minion-upgraded");
+                runtime.config().sounds().play(player, "upgrade-equipped");
             }, null);
         });
     }
 
     private void handleManageToolClick(Player player, MinionActor actor, boolean unequip) {
+        JobSpec job = runtime.config().job(actor.snapshot().jobId());
         if (!runtime.config().main().gameplay().tools().enabled()
-            || !ToolSupport.supportsTool(actor.strategy().id())) {
+            || !ToolSupport.supportsTool(job)) {
             runtime.config().messages().send(player, "tool.unsupported");
             runtime.config().sounds().play(player, "error");
             return;
@@ -663,7 +825,7 @@ final class MinionMenuActions implements MenuModule {
                     if (prev != null && !prev.getType().isAir()) {
                         InventoryDrops.giveOrDropAtPlayer(player, List.of(prev));
                         runtime.config().messages().send(player, "tool.unequipped");
-                        runtime.config().sounds().play(player, "ui-click");
+                        runtime.config().sounds().play(player, "tool-unequipped");
                     } else {
                         runtime.config().sounds().play(player, "error");
                     }
@@ -672,7 +834,7 @@ final class MinionMenuActions implements MenuModule {
             return;
         }
         ItemStack inHand = player.getInventory().getItemInMainHand();
-        if (!ToolSupport.isValidToolForJob(actor.strategy().id(), inHand)) {
+        if (!ToolSupport.isValidToolForJob(job, inHand)) {
             runtime.config().messages().send(player, "tool.invalid");
             runtime.config().sounds().play(player, "error");
             return;
@@ -692,9 +854,15 @@ final class MinionMenuActions implements MenuModule {
                 if (prev != null && !prev.getType().isAir()) {
                     InventoryDrops.giveOrDropAtPlayer(player, List.of(prev));
                 }
-                runtime.config().messages().send(player, "tool.equipped",
-                    MessageBundle.unparsed("tool", toEquip.getType().name()));
-                runtime.config().sounds().play(player, "minion-upgraded");
+                runtime.config().messages().send(
+                    player,
+                    "tool.equipped",
+                    net.kyori.adventure.text.minimessage.tag.resolver.Placeholder.component(
+                        "tool",
+                        net.kyori.adventure.text.Component.translatable(toEquip)
+                    )
+                );
+                runtime.config().sounds().play(player, "tool-equipped");
             }, null);
         });
     }

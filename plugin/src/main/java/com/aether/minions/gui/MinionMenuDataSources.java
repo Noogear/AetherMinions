@@ -10,6 +10,7 @@ import com.aether.minions.api.model.MinionLogEntry;
 import com.aether.minions.api.model.MinionSnapshot;
 import com.aether.minions.api.model.MinionStorageEntry;
 import com.aether.minions.config.JobSpec;
+import com.aether.minions.config.ParticlesConfig;
 import com.aether.minions.config.SkinsConfig;
 import com.aether.minions.runtime.MinionRuntime;
 import net.momirealms.sparrow.ui.state.MutableSignal;
@@ -35,12 +36,6 @@ final class MinionMenuDataSources implements MenuModule {
     static final List<String> SOURCE_IDS = List.of(
         "minions:mine", "minions:admin", "minions:shop", "minions:storage",
         "minions:trusted", "minions:skins", "minions:particles", "minions:logs"
-    );
-
-    static final List<String> PRESET_PARTICLES = List.of(
-        "HAPPY_VILLAGER", "FLAME", "SOUL_FIRE_FLAME", "HEART", "END_ROD",
-        "ENCHANT", "CHERRY_LEAVES", "CLOUD", "WAX_ON", "ELECTRIC_SPARK",
-        "TOTEM_OF_UNDYING", "DRAGON_BREATH"
     );
 
     private static final DateTimeFormatter LOG_TIME_FORMAT =
@@ -90,18 +85,21 @@ final class MinionMenuDataSources implements MenuModule {
         registry.registerDataSource("minions:shop", MenuDataSource.<JobSpec>ofList(
             (viewer, session) -> runtime.config().jobs().values().stream().filter(JobSpec::showOnShop).toList(),
             (viewer, session, job) -> {
-                String overrideMat = job.placeItemOverride() != null ? job.placeItemOverride().material() : null;
-                String fmt = runtime.config().main().gameplay().numberFormat();
-                return EntryData.builder(session)
-                    .iconOverride(overrideMat != null && !overrideMat.isBlank() ? overrideMat : "PLAYER_HEAD")
+                var placeItem = job.placeItemOverride();
+                EntryData.Builder b = EntryData.builder(session)
                     .skullOwner(viewer)
                     .attr(MenuSupport.SHOP_JOB, job)
                     .var("job_id", job.id())
                     .var("job_name", job.translatedName())
-                    .var("price", NumberFormatUtil.formatPattern(job.shopPrice(), fmt))
+                    .var("price", runtime.config().formatMoney(job.shopPrice()))
                     .var("max_level", job.maxLevel())
-                    .var("model_type", job.modelType().name())
-                    .build();
+                    .var("model_type", job.modelType().name());
+                if (placeItem != null && runtime.itemFactory() != null) {
+                    b.prototype(runtime.itemFactory().toBukkit(placeItem, viewer.getUniqueId(), viewer.getName()));
+                } else {
+                    b.iconOverride("PLAYER_HEAD");
+                }
+                return b.build();
             }
         ));
 
@@ -161,16 +159,43 @@ final class MinionMenuDataSources implements MenuModule {
                     .var("skin_id", skinId)
                     .var("model", skin.modelType().name())
                     .var("status", statusLbl)
+                    .var("unlocked", unlocked)
                     .build();
             }
         ));
 
-        registry.registerDataSource("minions:particles", MenuDataSource.<String>ofList(
-            (viewer, session) -> PRESET_PARTICLES,
-            (viewer, session, particleName) -> EntryData.builder(session)
-                .attr(MenuSupport.PARTICLE_NAME, particleName)
-                .var("particle", particleName)
-                .build()
+        registry.registerDataSource("minions:particles", MenuDataSource.<ParticleOption>ofSignal(
+            (viewer, session) -> {
+                MutableSignal<MinionSnapshot> sig = session.require(MenuSupport.MINION_SIGNAL);
+                return sig.map(snap -> {
+                    String active = snap.settings().selectedParticle();
+                    var configured = runtime.config().particles().orderedEntries();
+                    List<ParticleOption> options = new ArrayList<>(configured.size());
+                    for (var e : configured) {
+                        ParticlesConfig.ParticleEntry p = e.getValue();
+                        boolean selected = active != null
+                            && (active.equalsIgnoreCase(e.getKey()) || active.equalsIgnoreCase(p.particle()));
+                        options.add(new ParticleOption(e.getKey(), p, selected));
+                    }
+                    return options;
+                });
+            },
+            (viewer, session, opt) -> {
+                ParticlesConfig.ParticleEntry p = opt.entry();
+                boolean unlocked = p.permission().isEmpty() || runtime.limits().hasPermission(viewer, p.permission());
+                String display = !p.displayName().isBlank() ? p.displayName() : p.particle();
+                return EntryData.builder(session)
+                    .iconOverride(p.icon())
+                    .attr(MenuSupport.PARTICLE_NAME, p.particle())
+                    .attr(MenuSupport.PARTICLE_ENTRY, p)
+                    .attr(MenuSupport.PARTICLE_UNLOCKED, unlocked)
+                    .var("particle", p.particle())
+                    .parsedVar("particle_name", display)
+                    .var("price", runtime.config().formatMoney(p.price()))
+                    .var("unlocked", unlocked)
+                    .var("selected", opt.selected())
+                    .build();
+            }
         ));
 
         registry.registerDataSource("minions:logs", MenuDataSource.<MinionLogEntry>ofAsync(
@@ -188,13 +213,32 @@ final class MinionMenuDataSources implements MenuModule {
                     : runtime.storage().countLogsByOwnerSync(viewer.getUniqueId());
             },
             true,
-            (viewer, session, log) -> EntryData.builder(session)
-                .skullOwner(log.actorId() != null ? Bukkit.getOfflinePlayer(log.actorId()) : null)
-                .var("type", log.logType().name())
-                .var("actor", log.actorName())
-                .var("detail", log.detail() != null ? log.detail() : "-")
-                .var("time", LOG_TIME_FORMAT.format(Instant.ofEpochMilli(log.timestampMs())))
-                .build()
+            (viewer, session, log) -> {
+                var msgs = runtime.config().messages();
+                String typeKey = "ui-labels.log-type." + log.logType().name().toLowerCase(java.util.Locale.ROOT).replace('_', '-');
+                String typeLabel = msgs.raw(viewer.locale(), typeKey);
+                if (typeLabel.isEmpty()) {
+                    typeLabel = log.logType().name();
+                }
+                String datePattern = msgs.raw(viewer.locale(), "ui-labels.log-date-format");
+                DateTimeFormatter formatter = LOG_TIME_FORMAT;
+                if (!datePattern.isEmpty() && !"yyyy-MM-dd HH:mm:ss".equals(datePattern)) {
+                    try {
+                        formatter = DateTimeFormatter.ofPattern(datePattern).withZone(ZoneId.systemDefault());
+                    } catch (IllegalArgumentException ignored) {
+                    }
+                }
+                return EntryData.builder(session)
+                    .skullOwner(log.actorId() != null ? Bukkit.getOfflinePlayer(log.actorId()) : null)
+                    .var("type", typeLabel)
+                    .var("actor", log.actorName())
+                    .var("detail", log.detail() != null ? log.detail() : "-")
+                    .var("time", formatter.format(Instant.ofEpochMilli(log.timestampMs())))
+                    .build();
+            }
         ));
+    }
+
+    private record ParticleOption(String key, ParticlesConfig.ParticleEntry entry, boolean selected) {
     }
 }

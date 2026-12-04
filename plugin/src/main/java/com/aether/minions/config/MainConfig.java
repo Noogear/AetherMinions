@@ -1,6 +1,7 @@
 package com.aether.minions.config;
 
-import com.aether.config.common.DatabaseConfigSection;
+import com.aether.common.format.NumberFormatConfig;
+import com.aether.database.DatabaseConfig;
 
 import com.aether.config.annotation.Comment;
 import com.aether.config.annotation.Default;
@@ -8,6 +9,7 @@ import com.aether.config.annotation.Header;
 import com.aether.config.annotation.NonBlank;
 import com.aether.config.annotation.PostLoad;
 import com.aether.config.annotation.Range;
+import com.aether.config.annotation.RequiresRestart;
 import com.aether.config.annotation.Version;
 import com.aether.config.diagnostic.ConfigDiagnostics;
 import com.aether.config.diagnostic.DiagnosticCategory;
@@ -19,7 +21,9 @@ import com.aether.hook.skin.SkinSource;
 import com.aether.minions.api.model.FilterMode;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.jetbrains.annotations.Nullable;
 
+import java.math.RoundingMode;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
@@ -36,13 +40,17 @@ import java.util.stream.Collectors;
     "专为 Paper & Folia 1.21.4+ ~ 26.3 打造的高性能分片异步纯发包工偶插件",
     "支持 ARMOR_STAND 与 PLAYER 双模型、原生 TEXT_DISPLAY 全息、SparrowUI 响应式界面"
 })
-@Version(value = 2, key = "config-version", autoBackup = true)
+@Version(value = 3, key = "config-version", autoBackup = true)
 public record MainConfig(
     @Default("zh_CN")
     String locale,
 
-    @Comment("数据存储配置（支持 SQLITE WAL / MYSQL / MARIADB）")
-    DatabaseConfigSection database,
+    @RequiresRestart("commands")
+    @Comment("命令名、别名、描述与批量给予上限配置（修改主命令或别名后需重启服务器生效）")
+    CommandSettings commands,
+
+    @Comment("数据存储配置（支持 SQLITE WAL / MYSQL / MARIADB / POSTGRESQL）")
+    DatabaseConfig database,
 
     @Comment("分片调度、Region预算、发包追踪与交互性能参数")
     PerformanceSettings performance,
@@ -62,6 +70,9 @@ public record MainConfig(
     @Comment("放置数量上限与权限组配置（支持 LuckPerms 缓存）")
     PlaceLimitSettings placeLimits,
 
+    @Comment("第三方钩子开关与估值/领地优先级配置")
+    HooksSettings hooks,
+
     @Comment("默认工偶放置物品外观（单个工种也可在 jobs/*.yml 中覆盖）")
     GuiItemSpec defaultPlaceItem,
 
@@ -72,22 +83,103 @@ public record MainConfig(
     Map<String, FeedFoodSpec> feedFoods,
 
     @Comment("第三方保护插件兼容（探针策略、世界/监听器忽略名单）")
-    ProtectionSettings protection
+    ProtectionSettings protection,
+
+    @Comment("数字缩写与货币显示格式配置")
+    NumberFormatConfig numberFormatting
 ) {
+
+    public static final NumberFormatConfig DEFAULT_NUMBER_FORMAT = new NumberFormatConfig(
+        Locale.US,
+        true,
+        2,
+        RoundingMode.HALF_UP,
+        1_000L,
+        NumberFormatConfig.DEFAULT_WESTERN_SUFFIXES,
+        "",
+        true,
+        ""
+    );
 
     public MainConfig {
         if (locale == null || locale.isBlank()) locale = "zh_CN";
-        if (database == null) database = DatabaseConfigSection.defaults("aetherminions", "SQLITE", "data/minions.db", 10);
+        if (commands == null) commands = CommandSettings.DEFAULT;
+        if (database == null) database = DatabaseConfig.defaults("aetherminions", "SQLITE", "data/storage.db", 4);
         if (performance == null) performance = PerformanceSettings.DEFAULT;
         if (gameplay == null) gameplay = GameplaySettings.DEFAULT;
         if (hologram == null) hologram = HologramSettings.DEFAULT;
         if (defaults == null) defaults = DefaultSettings.DEFAULT;
         if (worldFilter == null) worldFilter = WorldFilterSettings.DEFAULT;
         if (placeLimits == null) placeLimits = PlaceLimitSettings.DEFAULT;
+        if (hooks == null) hooks = HooksSettings.DEFAULT;
         if (protection == null) protection = ProtectionSettings.DEFAULT;
         if (defaultPlaceItem == null) defaultPlaceItem = DEFAULT_PLACE_ITEM;
         if (smeltConversions == null) smeltConversions = DEFAULT_SMELT_MAP;
         if (feedFoods == null) feedFoods = DEFAULT_FEED_FOODS;
+        if (numberFormatting == null) numberFormatting = DEFAULT_NUMBER_FORMAT;
+    }
+
+    public record CommandSettings(
+        @Default("minion") String playerCommand,
+        List<String> playerAliases,
+        @Default("Open AetherMinions control menu") String playerDescription,
+        @Default("aetherminions") String adminCommand,
+        List<String> adminAliases,
+        @Default("AetherMinions admin command") String adminDescription,
+        @Range(min = 1, max = 1000, clamp = true) @Default("100") int maxGiveLevel,
+        @Range(min = 1, max = 2304, clamp = true) @Default("64") int maxGiveAmount
+    ) {
+        public static final CommandSettings DEFAULT = new CommandSettings(
+            "minion",
+            List.of("minions", "am"),
+            "Open AetherMinions control menu",
+            "aetherminions",
+            List.of("aminion", "adminminion", "aminions"),
+            "AetherMinions admin command",
+            100,
+            64
+        );
+
+        public CommandSettings {
+            playerCommand = (playerCommand == null || playerCommand.isBlank()) ? "minion" : playerCommand.trim().toLowerCase(Locale.ROOT);
+            playerAliases = playerAliases == null ? List.of("minions", "am") : playerAliases.stream()
+                .filter(s -> s != null && !s.isBlank()).map(s -> s.trim().toLowerCase(Locale.ROOT)).toList();
+            playerDescription = (playerDescription == null || playerDescription.isBlank()) ? "Open AetherMinions control menu" : playerDescription;
+            adminCommand = (adminCommand == null || adminCommand.isBlank()) ? "aetherminions" : adminCommand.trim().toLowerCase(Locale.ROOT);
+            adminAliases = adminAliases == null ? List.of("aminion", "adminminion", "aminions") : adminAliases.stream()
+                .filter(s -> s != null && !s.isBlank()).map(s -> s.trim().toLowerCase(Locale.ROOT)).toList();
+            adminDescription = (adminDescription == null || adminDescription.isBlank()) ? "AetherMinions admin command" : adminDescription;
+            if (maxGiveLevel < 1) maxGiveLevel = 100;
+            if (maxGiveAmount < 1) maxGiveAmount = 64;
+        }
+    }
+
+    public record HooksSettings(
+        @Default("true") boolean vaultEnabled,
+        @Default("true") boolean roseStackerEnabled,
+        @Default("true") boolean skinsRestorerEnabled,
+        @Default("true") boolean placeholderApiEnabled,
+        List<String> regionQuotaPriority,
+        List<String> worthPriority
+    ) {
+        public static final List<String> DEFAULT_REGION_PRIORITY = List.of(
+            "SuperiorSkyblock2", "BentoBox", "Dominion", "Residence", "Lands", "PlotSquared", "WorldGuard"
+        );
+        public static final List<String> DEFAULT_WORTH_PRIORITY = List.of(
+            "EXTERNAL", "AETHER_CHESTS", "LOCAL"
+        );
+        public static final HooksSettings DEFAULT = new HooksSettings(
+            true, true, true, true, DEFAULT_REGION_PRIORITY, DEFAULT_WORTH_PRIORITY
+        );
+
+        public HooksSettings {
+            regionQuotaPriority = (regionQuotaPriority == null || regionQuotaPriority.isEmpty())
+                ? DEFAULT_REGION_PRIORITY
+                : List.copyOf(regionQuotaPriority);
+            worthPriority = (worthPriority == null || worthPriority.isEmpty())
+                ? DEFAULT_WORTH_PRIORITY
+                : List.copyOf(worthPriority);
+        }
     }
 
     public static final GuiItemSpec DEFAULT_PLACE_ITEM = new GuiItemSpec(
@@ -111,7 +203,19 @@ public record MainConfig(
         null,
         Map.of(),
         null,
-        null
+        null,
+        null,
+        null,
+        null,
+        false,
+        null,
+        null,
+        null,
+        List.of(),
+        List.of(),
+        List.of(),
+        List.of(),
+        List.of()
     );
 
     public static final Map<String, String> DEFAULT_SMELT_MAP = Map.ofEntries(
@@ -133,9 +237,9 @@ public record MainConfig(
     );
 
     public static final Map<String, FeedFoodSpec> DEFAULT_FEED_FOODS = Map.of(
-        "apple", new FeedFoodSpec(10, "APPLE", 0, null, List.of()),
-        "bread", new FeedFoodSpec(20, "BREAD", 0, null, List.of()),
-        "golden-apple", new FeedFoodSpec(50, "GOLDEN_APPLE", 0, "<gold>能量金苹果", List.of("<gray>为工偶恢复 <green>+50</green> 饱食度"))
+        "apple", new FeedFoodSpec(10, "APPLE", 0, null, null, List.of()),
+        "bread", new FeedFoodSpec(20, "BREAD", 0, null, null, List.of()),
+        "golden-apple", new FeedFoodSpec(50, "GOLDEN_APPLE", 0, null, "<gold>能量金苹果", List.of("<gray>为工偶恢复 <green>+50</green> 饱食度"))
     );
 
 
@@ -249,12 +353,24 @@ public record MainConfig(
         boolean poseReactions,
         boolean hungryGlow,
         boolean pausedCrouch,
-        @Range(min = 5, max = 200) int focusLookHoldTicks
+        @Range(min = 5, max = 200) int focusLookHoldTicks,
+        @Default("35") @Range(min = 0, max = 100) int idleLookChancePercent,
+        MinionPoseSpec pausedPose,
+        MinionPoseSpec hungryPose,
+        MinionPoseSpec fullPose
     ) {
-        public static final VisualSettings DEFAULT = new VisualSettings(true, true, true, true, 30);
+        public static final VisualSettings DEFAULT = new VisualSettings(
+            true, true, true, true, 30, 35,
+            MinionPoseSpec.PAUSED_DROOP, MinionPoseSpec.HUNGRY_DROOP, MinionPoseSpec.DEFAULT_MINI
+        );
 
         public VisualSettings {
             if (focusLookHoldTicks <= 0) focusLookHoldTicks = 30;
+            if (idleLookChancePercent < 0) idleLookChancePercent = 0;
+            if (idleLookChancePercent > 100) idleLookChancePercent = 100;
+            if (pausedPose == null) pausedPose = MinionPoseSpec.PAUSED_DROOP;
+            if (hungryPose == null) hungryPose = MinionPoseSpec.HUNGRY_DROOP;
+            if (fullPose == null) fullPose = MinionPoseSpec.DEFAULT_MINI;
         }
     }
 
@@ -265,14 +381,27 @@ public record MainConfig(
         @Default("true") boolean respectUnbreaking,
         @Default("true") boolean preventBreak,
         @Default("true") boolean allowMending,
-        @Default("0.06") double efficiencySpeedBonusPerLevel
+        @Default("0.06") double efficiencySpeedBonusPerLevel,
+        @Default("0.55") @Range(min = 0.05, max = 0.95) double maxSpeedReduction,
+        @Default("2") @Range(min = 1, max = 16) int mendingRepairPerExp,
+        @Default("12") @Range(min = 0, max = 100) int lureBonusChancePerLevel,
+        @Default("0.5") double sharpnessBaseDamage,
+        @Default("0.5") double sharpnessDamagePerLevel
     ) {
-        public static final ToolSettings DEFAULT = new ToolSettings(true, false, false, true, true, true, 0.06);
+        public static final ToolSettings DEFAULT = new ToolSettings(
+            true, false, false, true, true, true, 0.06, 0.55, 2, 12, 0.5, 0.5
+        );
 
         public ToolSettings {
             if (efficiencySpeedBonusPerLevel < 0.0 || !Double.isFinite(efficiencySpeedBonusPerLevel)) {
                 efficiencySpeedBonusPerLevel = 0.06;
             }
+            if (!Double.isFinite(maxSpeedReduction) || maxSpeedReduction <= 0.0) maxSpeedReduction = 0.55;
+            if (maxSpeedReduction > 0.95) maxSpeedReduction = 0.95;
+            if (mendingRepairPerExp <= 0) mendingRepairPerExp = 2;
+            if (lureBonusChancePerLevel < 0) lureBonusChancePerLevel = 12;
+            if (!Double.isFinite(sharpnessBaseDamage) || sharpnessBaseDamage < 0.0) sharpnessBaseDamage = 0.5;
+            if (!Double.isFinite(sharpnessDamagePerLevel) || sharpnessDamagePerLevel < 0.0) sharpnessDamagePerLevel = 0.5;
         }
     }
 
@@ -292,6 +421,22 @@ public record MainConfig(
         }
     }
 
+    public record ConfirmSettings(
+        @Default("true") boolean pickup,
+        @Default("true") boolean sellAll,
+        @Default("true") boolean dropAll,
+        @Default("true") boolean removeTrust,
+        @Default("false") boolean buyMinion,
+        @Default("false") boolean upgrade,
+        @Default("0.0") double highCostThreshold
+    ) {
+        public static final ConfirmSettings DEFAULT = new ConfirmSettings(true, true, true, true, false, false, 0.0);
+
+        public ConfirmSettings {
+            if (!Double.isFinite(highCostThreshold) || highCostThreshold < 0.0) highCostThreshold = 0.0;
+        }
+    }
+
     public record GameplaySettings(
         boolean requireOwnerOnlineToWork,
         boolean enableAuditLogs,
@@ -305,7 +450,6 @@ public record MainConfig(
         boolean keepStatsOnPickup,
         boolean keepHungerOnPickup,
         @NonBlank String numberFormat,
-        boolean allowLeaderBreakOtherMinions,
         boolean syncProtectionCheckOnWork,
         AdvancedGameplaySettings advanced,
         ClickBindings clickActions,
@@ -315,10 +459,22 @@ public record MainConfig(
         @Default("true") boolean compactNumberFormat,
         @Default("12000") @Range(min = 0, max = 720000) int sellNotifyIntervalTicks,
         @Default("600") @Range(min = 60, max = 86400) int salesWindowSeconds,
-        @Default("32767") @Range(min = 0, max = 32767) int maxPickupDelay
+        @Default("32767") @Range(min = 0, max = 32767) int maxPickupDelay,
+        @Default("false") boolean strictFeedFoods,
+        @Default("8") @Range(min = 0, max = 1000) int fallbackEdibleRestore,
+        @Default("true") boolean allowVanillaFuels,
+        @Default("0.0") @Range(min = 0.0, max = 64.0) double minPlacementDistance,
+        @Default("30") @Range(min = 0, max = 3650) int auditLogRetentionDays,
+        @Default("0") @Range(min = 0, max = 10000000) int auditLogMaxRows,
+        @Default("false") boolean preferDialog,
+        @Default("true") boolean allowOfflineTrust,
+        @Default("4") @Range(min = 1, max = 200) int minActionIntervalTicks,
+        @Default("1") @Range(min = 0, max = 100) int hungerCostPerCycle,
+        @Default("100000") @Range(min = 100, max = 1000000) int maxOfflineCycles,
+        ConfirmSettings confirm
     ) {
         public static final GameplaySettings DEFAULT = new GameplaySettings(
-            true, true, false, false, false, 3, 100.0, 48, 32, true, true, "#,##0.00", true, true,
+            true, true, false, false, false, 3, 100.0, 48, 32, true, true, "#,##0.00", true,
             AdvancedGameplaySettings.DEFAULT,
             ClickBindings.DEFAULT,
             VisualSettings.DEFAULT,
@@ -327,7 +483,19 @@ public record MainConfig(
             true,
             12000,
             600,
-            32767
+            32767,
+            false,
+            8,
+            true,
+            0.0,
+            30,
+            0,
+            false,
+            true,
+            4,
+            1,
+            100000,
+            ConfirmSettings.DEFAULT
         );
 
         public GameplaySettings {
@@ -336,41 +504,23 @@ public record MainConfig(
             if (visuals == null) visuals = VisualSettings.DEFAULT;
             if (tools == null) tools = ToolSettings.DEFAULT;
             if (offlineCatchup == null) offlineCatchup = OfflineCatchupSettings.DEFAULT;
+            if (confirm == null) confirm = ConfirmSettings.DEFAULT;
             if (salesWindowSeconds < 60) salesWindowSeconds = 600;
-            if (maxPickupDelay <= 0) maxPickupDelay = 32767;
+            if (maxPickupDelay < 0) maxPickupDelay = 32767;
+            if (fallbackEdibleRestore < 0) fallbackEdibleRestore = 0;
+            if (!Double.isFinite(minPlacementDistance) || minPlacementDistance < 0.0) minPlacementDistance = 0.0;
+            if (auditLogRetentionDays < 0) auditLogRetentionDays = 0;
+            if (auditLogMaxRows < 0) auditLogMaxRows = 0;
+            if (minActionIntervalTicks < 1) minActionIntervalTicks = 4;
+            if (hungerCostPerCycle < 0) hungerCostPerCycle = 1;
+            if (maxOfflineCycles < 100) maxOfflineCycles = 100000;
         }
 
-        public GameplaySettings(
-            boolean requireOwnerOnlineToWork,
-            boolean enableAuditLogs,
-            boolean disableHunger,
-            boolean disableTalk,
-            boolean disableArmAnimation,
-            int talkDurationSeconds,
-            double teleportPrice,
-            int maxChestLinkDistance,
-            int maxNameLength,
-            boolean keepStatsOnPickup,
-            boolean keepHungerOnPickup,
-            String numberFormat,
-            boolean allowLeaderBreakOtherMinions,
-            boolean syncProtectionCheckOnWork
-        ) {
-            this(
-                requireOwnerOnlineToWork, enableAuditLogs, disableHunger, disableTalk, disableArmAnimation,
-                talkDurationSeconds, teleportPrice, maxChestLinkDistance, maxNameLength,
-                keepStatsOnPickup, keepHungerOnPickup, numberFormat, allowLeaderBreakOtherMinions,
-                syncProtectionCheckOnWork,
-                AdvancedGameplaySettings.DEFAULT,
-                ClickBindings.DEFAULT,
-                VisualSettings.DEFAULT,
-                ToolSettings.DEFAULT,
-                OfflineCatchupSettings.DEFAULT,
-                true,
-                12000,
-                600,
-                32767
-            );
+        public String formatMoney(double value) {
+            if (compactNumberFormat) {
+                return com.aether.common.format.NumberFormatUtil.formatCompact(value);
+            }
+            return com.aether.common.format.NumberFormatUtil.formatPattern(value, numberFormat);
         }
 
         public OverflowPolicy overflowPolicy() {
@@ -417,7 +567,11 @@ public record MainConfig(
         @Range(min = 0.15, max = 2.0) double alertIconScale,
         String hungryIconMaterial,
         String pausedIconMaterial,
-        String fullIconMaterial
+        String fullIconMaterial,
+        @Default("FIXED") String alertIconTransform,
+        @Nullable GuiItemSpec hungryAlertIcon,
+        @Nullable GuiItemSpec pausedAlertIcon,
+        @Nullable GuiItemSpec fullAlertIcon
     ) {
         public static final HologramStyle DEFAULT = new HologramStyle(
             1.0,
@@ -434,8 +588,35 @@ public record MainConfig(
             0.42,
             "COOKED_BEEF",
             "BARRIER",
-            "CHEST"
+            "CHEST",
+            "FIXED",
+            null,
+            null,
+            null
         );
+
+        public HologramStyle(
+            double textScale,
+            BillboardMode billboard,
+            TextAlignment alignment,
+            int opacity,
+            boolean textShadow,
+            boolean seeThrough,
+            boolean defaultBackground,
+            boolean fullBright,
+            double viewRange,
+            boolean alertIconEnabled,
+            double alertIconOffsetY,
+            double alertIconScale,
+            String hungryIconMaterial,
+            String pausedIconMaterial,
+            String fullIconMaterial
+        ) {
+            this(textScale, billboard, alignment, opacity, textShadow, seeThrough, defaultBackground,
+                fullBright, viewRange, alertIconEnabled, alertIconOffsetY, alertIconScale,
+                hungryIconMaterial, pausedIconMaterial, fullIconMaterial,
+                "FIXED", null, null, null);
+        }
 
         public HologramStyle {
             if (billboard == null) billboard = BillboardMode.CENTER;
@@ -447,6 +628,37 @@ public record MainConfig(
             if (hungryIconMaterial == null || hungryIconMaterial.isBlank()) hungryIconMaterial = "COOKED_BEEF";
             if (pausedIconMaterial == null || pausedIconMaterial.isBlank()) pausedIconMaterial = "BARRIER";
             if (fullIconMaterial == null || fullIconMaterial.isBlank()) fullIconMaterial = "CHEST";
+            if (alertIconTransform == null || alertIconTransform.isBlank()) alertIconTransform = "FIXED";
+        }
+
+        public GuiItemSpec resolveAlertItemSpec(String state) {
+            GuiItemSpec override = switch (state) {
+                case "HUNGRY" -> hungryAlertIcon;
+                case "PAUSED" -> pausedAlertIcon;
+                case "STORAGE_FULL" -> fullAlertIcon;
+                default -> null;
+            };
+            if (override != null) {
+                return override;
+            }
+            String matName = switch (state) {
+                case "HUNGRY" -> hungryIconMaterial;
+                case "PAUSED" -> pausedIconMaterial;
+                case "STORAGE_FULL" -> fullIconMaterial;
+                default -> "BARRIER";
+            };
+            Material mat = MinionCodecs.parseMaterial(matName, Material.BARRIER);
+            return GuiItemSpec.simple(mat.name());
+        }
+
+        public byte alertTransformOrdinal() {
+            try {
+                return (byte) org.bukkit.entity.ItemDisplay.ItemDisplayTransform.valueOf(
+                    alertIconTransform.trim().toUpperCase(Locale.ROOT)
+                ).ordinal();
+            } catch (IllegalArgumentException ignored) {
+                return 7; // FIXED
+            }
         }
 
         public byte opacityByte() {
@@ -552,7 +764,8 @@ public record MainConfig(
         /** Converts to the framework-agnostic settings consumed by the protection module. */
         public com.aether.protection.ProtectionConfig toProtectionConfig() {
             return new com.aether.protection.ProtectionConfig(
-                disabled, probeMode, probePolicy, ignoredWorlds, ignoredListeners, reportCulprit, cacheSeconds);
+                disabled, probeMode, probePolicy, ignoredWorlds, ignoredListeners, reportCulprit, cacheSeconds,
+                reportCulprit, List.of());
         }
     }
 
@@ -563,6 +776,8 @@ public record MainConfig(
     public record PlaceLimitSettings(
         @Comment("是否按每个工种单独计算放置上限，false 表示共享全局总上限")
         boolean perJobTypeLimit,
+        @Comment("没有任何上限权限组或数字权限时的默认放置上限（设为 0 表示默认不可放置，必须由权限组授权）")
+        @Default("1") @Range(min = 0, max = 10000) int defaultLimit,
         @Comment("上限权限组：玩家同时拥有多个权限时取最大上限")
         List<LimitGroup> groups,
         @Comment("单个岛屿/领地内所有玩家共享的最大工偶总数（0=不限制，防止多小号堆满工偶）")
@@ -572,6 +787,7 @@ public record MainConfig(
     ) {
         public static final PlaceLimitSettings DEFAULT = new PlaceLimitSettings(
             false,
+            1,
             List.of(
                 new LimitGroup("aetherminions.limit.default", 3),
                 new LimitGroup("aetherminions.limit.vip", 6),
@@ -581,8 +797,9 @@ public record MainConfig(
             0
         );
 
-        public PlaceLimitSettings(boolean perJobTypeLimit, List<LimitGroup> groups) {
-            this(perJobTypeLimit, groups, 0, 0);
+        public PlaceLimitSettings {
+            if (defaultLimit < 0) defaultLimit = 0;
+            if (groups == null) groups = List.of();
         }
     }
 
@@ -594,10 +811,6 @@ public record MainConfig(
         String name,
         List<String> lore
     ) {
-        public FeedFoodSpec(int hungerRestore, String material, int customModelData, String name, List<String> lore) {
-            this(hungerRestore, material, customModelData, null, name, lore);
-        }
-
         public Material resolveMaterial() {
             return MinionCodecs.parseMaterial(material, Material.APPLE);
         }
@@ -655,7 +868,7 @@ public record MainConfig(
             diag.warn(
                 DiagnosticCategory.VALIDATION,
                 SourceSpan.ofSource("config.yml"),
-                "performance.hologram-view-radius",
+                "performance.hologram-view-distance",
                 "全息视距大于实体视距，实际渲染将在实体视距内生效。"
             );
         }

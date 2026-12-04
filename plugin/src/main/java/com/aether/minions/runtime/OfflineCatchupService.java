@@ -11,8 +11,11 @@ import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Offline / unloaded-chunk catch-up simulator. Computes bounded simulated production
@@ -45,6 +48,7 @@ public final class OfflineCatchupService {
         MinionSnapshot snap,
         @Nullable JobSpec job,
         MainConfig main,
+        @Nullable java.util.Map<Material, Material> smeltMap,
         long nowMillis
     ) {
         MainConfig.OfflineCatchupSettings cfg = main.gameplay().offlineCatchup();
@@ -56,9 +60,7 @@ public final class OfflineCatchupService {
             return CatchupCalculation.NONE;
         }
         String strategy = job.strategy().toLowerCase(Locale.ROOT);
-        // Only resource-producing jobs simulate offline drops; support/utility jobs skip.
-        Material producedMat = offlineSampleMaterial(strategy, job);
-        if (producedMat == null || producedMat == Material.AIR) {
+        if (!hasCatchupOutput(strategy, job)) {
             return CatchupCalculation.NONE;
         }
 
@@ -70,19 +72,21 @@ public final class OfflineCatchupService {
             return CatchupCalculation.NONE;
         }
 
-        int rawCycles = (int) Math.min(100_000L, Math.floor((elapsedMs / (double) intervalMs) * cfg.efficiencyMultiplier()));
+        int maxOfflineCycles = Math.max(100, main.gameplay().maxOfflineCycles());
+        int rawCycles = (int) Math.min(maxOfflineCycles, Math.floor((elapsedMs / (double) intervalMs) * cfg.efficiencyMultiplier()));
         if (rawCycles <= 0) {
             return CatchupCalculation.NONE;
         }
 
         // Cap 1: hunger
         int cappedCycles = rawCycles;
-        boolean consumeHunger = cfg.consumeHunger() && !main.gameplay().disableHunger();
+        int hungerPerCycle = job.resolveHungerCost(main.gameplay().hungerCostPerCycle());
+        boolean consumeHunger = cfg.consumeHunger() && !main.gameplay().disableHunger() && hungerPerCycle > 0;
         if (consumeHunger) {
-            if (snap.hunger() <= 0) {
+            if (snap.hunger() < hungerPerCycle) {
                 return CatchupCalculation.NONE;
             }
-            cappedCycles = Math.min(cappedCycles, snap.hunger());
+            cappedCycles = Math.min(cappedCycles, snap.hunger() / hungerPerCycle);
         }
 
         // Cap 2: available storage space
@@ -94,7 +98,7 @@ public final class OfflineCatchupService {
 
         // Cap 3: custom tool remaining durability
         MainConfig.ToolSettings toolCfg = main.gameplay().tools();
-        if (toolCfg.enabled() && toolCfg.consumeDurability() && snap.hasCustomTool() && ToolSupport.supportsTool(strategy)) {
+        if (toolCfg.enabled() && toolCfg.consumeDurability() && snap.hasCustomTool() && ToolSupport.supportsTool(job)) {
             ItemStack tool = ToolSupport.deserializeTool(snap.customToolBytes());
             int remDur = ToolSupport.remainingDurability(tool);
             if (remDur != Integer.MAX_VALUE) {
@@ -107,50 +111,241 @@ public final class OfflineCatchupService {
             return CatchupCalculation.NONE;
         }
 
-        List<ItemStack> drops = splitMaterial(producedMat, cappedCycles);
-        int expPerCycle = job.expFor(producedMat.name());
-        int totalExp = (int) Math.min(Integer.MAX_VALUE, Math.round(cappedCycles * expPerCycle * (lv.dropExpChance() / 100.0)));
-        return new CatchupCalculation(cappedCycles, consumeHunger ? cappedCycles : 0, drops, Math.max(0, totalExp));
+        Map<Material, Integer> rawCounts = rollCatchupMaterials(strategy, job, cappedCycles);
+        if (rawCounts.isEmpty()) {
+            return CatchupCalculation.NONE;
+        }
+
+        boolean autoSmelt = lv.autoSmelt() || com.aether.minions.job.UpgradeModuleService.hasActiveModule(
+            snap, com.aether.minions.job.UpgradeModuleService.ModuleType.AUTO_SMELTER);
+        Map<Material, Integer> finalCounts = new EnumMap<>(Material.class);
+        long totalRawExp = 0L;
+        for (Map.Entry<Material, Integer> entry : rawCounts.entrySet()) {
+            Material rawMat = entry.getKey();
+            int count = entry.getValue();
+            totalRawExp += (long) count * job.expFor(rawMat.name());
+            Material finalMat = rawMat;
+            if (autoSmelt && smeltMap != null && !smeltMap.isEmpty()) {
+                Material smelted = smeltMap.get(rawMat);
+                if (smelted != null && smelted != Material.AIR) {
+                    finalMat = smelted;
+                }
+            }
+            finalCounts.merge(finalMat, count, Integer::sum);
+        }
+
+        List<ItemStack> drops = new ArrayList<>();
+        for (Map.Entry<Material, Integer> entry : finalCounts.entrySet()) {
+            drops.addAll(splitMaterial(entry.getKey(), entry.getValue()));
+        }
+        int totalExp = (int) Math.min(Integer.MAX_VALUE, Math.round(totalRawExp * (lv.dropExpChance() / 100.0)));
+        return new CatchupCalculation(cappedCycles, consumeHunger ? cappedCycles * hungerPerCycle : 0, drops, Math.max(0, totalExp));
     }
 
     /** Executes catch-up on the actor's shard thread and returns total items produced. */
     public static int runForActor(MinionActor actor, PluginConfig config, long nowMillis) {
         MinionSnapshot snap = actor.snapshot();
         JobSpec job = config.job(snap.jobId());
-        CatchupCalculation calc = calculate(snap, job, config.main(), nowMillis);
+        CatchupCalculation calc = calculate(snap, job, config.main(), config.smeltMap(), nowMillis);
         if (calc.cycles() <= 0) {
             actor.touchLastWorkAt(nowMillis);
             return 0;
         }
+        int compactedAmount = 0;
+        List<ItemStack> drops = calc.producedDrops();
+        if (!drops.isEmpty() && com.aether.minions.job.UpgradeModuleService.hasActiveModule(
+                snap, com.aether.minions.job.UpgradeModuleService.ModuleType.COMPACTOR)) {
+            List<com.aether.minions.api.model.MinionStorageEntry> temp = new ArrayList<>();
+            for (ItemStack s : drops) {
+                if (s != null && !s.isEmpty()) {
+                    temp.add(new com.aether.minions.api.model.MinionStorageEntry(java.util.UUID.randomUUID(), s.clone(), s.getAmount()));
+                }
+            }
+            compactedAmount = com.aether.minions.job.UpgradeModuleService.compactStorageInPlace(temp);
+            if (compactedAmount > 0) {
+                drops = new ArrayList<>();
+                for (var entry : temp) {
+                    int rem = entry.amount();
+                    int maxStack = Math.max(1, entry.prototype().getMaxStackSize());
+                    while (rem > 0) {
+                        int take = Math.min(rem, maxStack);
+                        ItemStack stack = entry.prototype().clone();
+                        stack.setAmount(take);
+                        drops.add(stack);
+                        rem -= take;
+                    }
+                }
+            }
+        }
         return actor.applyOfflineCatchup(
             calc.cycles(),
             calc.hungerConsumed(),
-            calc.producedDrops(),
+            drops,
             calc.expGained(),
             0.0,
             0
         );
     }
 
+    private static boolean hasCatchupOutput(String strategy, JobSpec job) {
+        String customSample = job.extras().offlineSampleMaterial();
+        if (customSample != null && !customSample.isBlank()) {
+            Material m = Material.matchMaterial(customSample.trim());
+            if (m != null && m != Material.AIR) {
+                return true;
+            }
+        }
+        if ("generator".equals(strategy) && !job.extras().generatorLoot().isEmpty()) {
+            for (JobSpec.GeneratorLoot loot : job.extras().generatorLoot()) {
+                if (loot.material() != null && loot.material() != Material.AIR && job.isTargetAllowed(loot.material().name())) {
+                    return true;
+                }
+            }
+        }
+        if ("fisher".equals(strategy) && !job.extras().fishLoot().isEmpty()) {
+            for (JobSpec.FishLoot loot : job.extras().fishLoot()) {
+                if (loot.material() != null && loot.material() != Material.AIR && job.isTargetAllowed(loot.material().name())) {
+                    return true;
+                }
+            }
+        }
+        Material fallback = offlineSampleMaterial(strategy, job);
+        return fallback != null && fallback != Material.AIR;
+    }
+
+    static Map<Material, Integer> rollCatchupMaterials(String strategy, JobSpec job, int cycles) {
+        if (cycles <= 0) {
+            return Map.of();
+        }
+        String customSample = job.extras().offlineSampleMaterial();
+        if (customSample != null && !customSample.isBlank()) {
+            Material m = Material.matchMaterial(customSample.trim());
+            if (m != null && m != Material.AIR) {
+                return Map.of(m, cycles);
+            }
+        }
+        if ("generator".equals(strategy) && !job.extras().generatorLoot().isEmpty()) {
+            Map<Material, Integer> rolled = rollWeightedGeneratorLoot(job, cycles);
+            if (!rolled.isEmpty()) {
+                return rolled;
+            }
+        }
+        if ("fisher".equals(strategy) && !job.extras().fishLoot().isEmpty()) {
+            Map<Material, Integer> rolled = rollWeightedFishLoot(job, cycles);
+            if (!rolled.isEmpty()) {
+                return rolled;
+            }
+        }
+        Material mat = offlineSampleMaterial(strategy, job);
+        if (mat == null || mat == Material.AIR) {
+            return Map.of();
+        }
+        return Map.of(mat, cycles);
+    }
+
+    private static Map<Material, Integer> rollWeightedGeneratorLoot(JobSpec job, int cycles) {
+        List<JobSpec.GeneratorLoot> candidates = new ArrayList<>();
+        double totalWeight = 0.0;
+        for (JobSpec.GeneratorLoot entry : job.extras().generatorLoot()) {
+            Material mat = entry.material();
+            if (mat != null && mat != Material.AIR && job.isTargetAllowed(mat.name())) {
+                double w = Math.max(0.0, entry.weight());
+                if (w > 0.0) {
+                    candidates.add(entry);
+                    totalWeight += w;
+                }
+            }
+        }
+        if (candidates.isEmpty() || totalWeight <= 0.0) {
+            return Map.of();
+        }
+        if (candidates.size() == 1) {
+            return Map.of(candidates.getFirst().material(), cycles);
+        }
+        Map<Material, Integer> counts = new EnumMap<>(Material.class);
+        ThreadLocalRandom rnd = ThreadLocalRandom.current();
+        for (int i = 0; i < cycles; i++) {
+            double r = rnd.nextDouble(totalWeight);
+            double acc = 0.0;
+            Material chosen = candidates.getLast().material();
+            for (JobSpec.GeneratorLoot entry : candidates) {
+                acc += Math.max(0.0, entry.weight());
+                if (r <= acc) {
+                    chosen = entry.material();
+                    break;
+                }
+            }
+            counts.merge(chosen, 1, Integer::sum);
+        }
+        return counts;
+    }
+
+    private static Map<Material, Integer> rollWeightedFishLoot(JobSpec job, int cycles) {
+        List<JobSpec.FishLoot> candidates = new ArrayList<>();
+        double totalWeight = 0.0;
+        for (JobSpec.FishLoot entry : job.extras().fishLoot()) {
+            Material mat = entry.material();
+            if (mat != null && mat != Material.AIR && job.isTargetAllowed(mat.name())) {
+                double w = Math.max(0.0, entry.weight());
+                if (w > 0.0) {
+                    candidates.add(entry);
+                    totalWeight += w;
+                }
+            }
+        }
+        if (candidates.isEmpty() || totalWeight <= 0.0) {
+            return Map.of();
+        }
+        if (candidates.size() == 1) {
+            return Map.of(candidates.getFirst().material(), cycles);
+        }
+        Map<Material, Integer> counts = new EnumMap<>(Material.class);
+        ThreadLocalRandom rnd = ThreadLocalRandom.current();
+        for (int i = 0; i < cycles; i++) {
+            double r = rnd.nextDouble(totalWeight);
+            double acc = 0.0;
+            Material chosen = candidates.getLast().material();
+            for (JobSpec.FishLoot entry : candidates) {
+                acc += Math.max(0.0, entry.weight());
+                if (r <= acc) {
+                    chosen = entry.material();
+                    break;
+                }
+            }
+            counts.merge(chosen, 1, Integer::sum);
+        }
+        return counts;
+    }
+
     private static @Nullable Material offlineSampleMaterial(String strategy, JobSpec job) {
+        String customSample = job.extras().offlineSampleMaterial();
+        if (customSample != null && !customSample.isBlank()) {
+            Material m = Material.matchMaterial(customSample.trim());
+            if (m != null && m != Material.AIR) {
+                return m;
+            }
+        }
         return switch (strategy) {
             case "miner", "generator" -> firstValidBlockMaterial(job, Material.COBBLESTONE);
             case "lumberjack" -> firstValidBlockMaterial(job, Material.OAK_LOG);
             case "farmer" -> Material.WHEAT;
-            case "fisher" -> Material.COD;
+            case "fisher" -> !job.extras().fishLoot().isEmpty() ? job.extras().fishLoot().getFirst().material() : Material.COD;
             case "slayer" -> Material.ROTTEN_FLESH;
             default -> null;
         };
     }
 
-    private static Material firstValidBlockMaterial(JobSpec job, Material fallback) {
-        for (String target : job.filterTargets()) {
-            Material m = Material.matchMaterial(target);
-            if (m != null && m != Material.AIR && m != Material.CAVE_AIR && m != Material.VOID_AIR) {
-                return m;
+    private static @Nullable Material firstValidBlockMaterial(JobSpec job, Material fallback) {
+        if (job.filterMode() == com.aether.minions.api.model.FilterMode.WHITE_LIST) {
+            for (String target : job.filterTargets()) {
+                Material m = Material.matchMaterial(target);
+                if (m != null && m != Material.AIR && m != Material.CAVE_AIR && m != Material.VOID_AIR) {
+                    return m;
+                }
             }
+            return null;
         }
-        return fallback;
+        return job.isTargetAllowed(fallback.name()) ? fallback : null;
     }
 
     private static List<ItemStack> splitMaterial(Material mat, int total) {

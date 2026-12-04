@@ -1,5 +1,7 @@
 package com.aether.minions.config;
 
+import com.aether.common.format.NumberFormatUtil;
+import com.aether.common.format.NumberFormatter;
 import com.aether.gui.menu.MenuParser;
 import com.aether.gui.menu.MenuSpec;
 
@@ -63,7 +65,8 @@ public final class PluginConfig {
         "menus/feed-food.yml",
         "menus/logs.yml",
         "menus/admin-minions.yml",
-        "menus/upgrades.yml"
+        "menus/upgrades.yml",
+        "menus/confirm.yml"
     };
 
     private final ConfigManager configManager;
@@ -72,6 +75,7 @@ public final class PluginConfig {
     private final ConfigHandle<WorthConfig> worthHandle;
     private final ConfigHandle<SkinsConfig> skinsHandle;
     private final ConfigHandle<UpgradesConfig> upgradesHandle;
+    private final ConfigHandle<ParticlesConfig> particlesHandle;
     private final MessageBundle messageService;
     private final DirectoryConfig<JobSpec> jobsDirectory;
     private final DirectoryConfig<MenuSpec> menusDirectory;
@@ -81,6 +85,7 @@ public final class PluginConfig {
     private volatile Map<Material, Double> worthMap = Map.of();
     private volatile Map<String, MinionSkinSpec> skinSpecs = Map.of();
     private volatile Map<String, SkinsConfig.SkinEntry> skinEntries = Map.of();
+    private volatile NumberFormatter numberFormatter = NumberFormatter.of(MainConfig.DEFAULT_NUMBER_FORMAT);
 
     public PluginConfig(Plugin plugin) {
         this(
@@ -104,7 +109,15 @@ public final class PluginConfig {
         this.worthHandle = configManager.load(WorthConfig.class, layout.settingFile("prices"), resourceProvider, layout.settingResource("prices"));
         this.skinsHandle = configManager.load(SkinsConfig.class, layout.settingFile("skins"), resourceProvider, layout.settingResource("skins"));
         this.upgradesHandle = configManager.load(UpgradesConfig.class, layout.settingFile("upgrades"), resourceProvider, layout.settingResource("upgrades"));
-        this.messageService = MessageBundle.loadDefault(configManager, dataDir, resourceProvider, this.mainHandle.get().locale());
+        this.particlesHandle = configManager.load(ParticlesConfig.class, layout.settingFile("particles"), resourceProvider, layout.settingResource("particles"));
+        this.messageService = MessageBundle.loadDefault(
+            configManager,
+            dataDir,
+            resourceProvider,
+            this.mainHandle.get().locale(),
+            "lang/zh_CN.yml",
+            "lang/en_US.yml"
+        );
 
         this.jobsDirectory = configManager.directory(dataDir.resolve("jobs"))
             .<JobSpec>factory(JobSpec::parse)
@@ -126,10 +139,12 @@ public final class PluginConfig {
         startup.addAll(worthHandle.lastDiagnostics());
         startup.addAll(skinsHandle.lastDiagnostics());
         startup.addAll(upgradesHandle.lastDiagnostics());
+        startup.addAll(particlesHandle.lastDiagnostics());
         startup.addAll(messageService.diagnostics());
         startup.addAll(jobsDirectory.diagnostics());
         startup.addAll(menusDirectory.diagnostics());
         rebuildDerivedCaches(startup);
+        com.aether.minions.job.UpgradeModuleService.applyConfig(upgradesHandle.get());
         diagConsumer.accept(startup);
     }
 
@@ -150,7 +165,10 @@ public final class PluginConfig {
         ReloadResult<WorthConfig> w = worthHandle.reload();
         ReloadResult<SkinsConfig> sk = skinsHandle.reload();
         ReloadResult<UpgradesConfig> up = upgradesHandle.reload();
+        ReloadResult<ParticlesConfig> pt = particlesHandle.reload();
         var msg = messageService.reload();
+        String normalizedLocale = AetherDataLayout.normalizeLocale(mainHandle.get().locale());
+        messageService.setDefaultLocale(Locale.forLanguageTag(normalizedLocale.replace('_', '-')));
         ReloadResult<Map<String, JobSpec>> jobs = jobsDirectory.reload();
         ReloadResult<Map<String, MenuSpec>> menus = menusDirectory.reload();
 
@@ -159,6 +177,7 @@ public final class PluginConfig {
         combined.addAll(w.diagnostics());
         combined.addAll(sk.diagnostics());
         combined.addAll(up.diagnostics());
+        combined.addAll(pt.diagnostics());
         combined.addAll(msg.diagnostics());
         combined.addAll(jobs.diagnostics());
         combined.addAll(menus.diagnostics());
@@ -170,8 +189,10 @@ public final class PluginConfig {
     }
 
     private void rebuildDerivedCaches(ConfigDiagnostics diagnostics) {
-        this.smeltMap = mainHandle.get().compileSmeltMap(diagnostics);
+        MainConfig m = mainHandle.get();
+        this.smeltMap = m.compileSmeltMap(diagnostics);
         this.worthMap = worthHandle.get().compilePriceMap();
+        this.numberFormatter = NumberFormatter.of(m.numberFormatting());
 
         Map<String, MinionSkinSpec> nextSpecs = new LinkedHashMap<>();
         Map<String, SkinsConfig.SkinEntry> nextEntries = new LinkedHashMap<>();
@@ -182,6 +203,28 @@ public final class PluginConfig {
         }
         this.skinSpecs = Collections.unmodifiableMap(nextSpecs);
         this.skinEntries = Collections.unmodifiableMap(nextEntries);
+    }
+
+    public ParticlesConfig particles() {
+        return particlesHandle.get();
+    }
+
+    public NumberFormatter numberFormatter() {
+        return numberFormatter;
+    }
+
+    public String formatMoney(double value) {
+        if (main().gameplay().compactNumberFormat()) {
+            return numberFormatter.format(value);
+        }
+        return NumberFormatUtil.formatStandard(value, main().gameplay().numberFormat());
+    }
+
+    public String formatCompactLong(long value) {
+        if (main().gameplay().compactNumberFormat()) {
+            return numberFormatter.format(value);
+        }
+        return NumberFormatUtil.formatExact(java.math.BigInteger.valueOf(value));
     }
 
     public UpgradesConfig upgrades() {

@@ -1,4 +1,8 @@
-# 工偶操作与收益日志菜单
+# 工偶操作记录
+# 数据源: minions:logs
+# 条目占位符: {type}, {actor}, {detail}, {time}
+# 分页占位符: {page.current}, {page.total}, {page.has_prev}, {page.has_next}
+# 动作: page: prev / page: next / back
 title: '<lang:ui-menus.logs.title>'
 title-update: 0
 options:
@@ -6,15 +10,15 @@ options:
   shared-pane: false
 events:
   open:
-  - 'sound: minecraft:block.chest.open'
+  - 'sound: preset:menu-open'
   close:
-  - 'sound: minecraft:block.chest.close'
+  - 'sound: preset:menu-close'
 layout:
-- '`#########`'
-- '`#.......#`'
-- '`#.......#`'
-- '`#.......#`'
-- '`###<#>#B#`'
+- '#########'
+- '#.......#'
+- '#.......#'
+- '#.......#'
+- '<###B###>'
 icons:
   '#':
     display:
@@ -23,6 +27,7 @@ icons:
       hide-tooltip: true
   '.':
     source: 'minions:logs'
+    empty-icon: 'X'
     display:
       material: PAPER
       name: '<lang:ui-menus.logs.entry-name>'
@@ -30,22 +35,40 @@ icons:
       - '<lang:ui-menus.logs.entry-lore>'
     actions:
       all:
-      - 'sound: minecraft:ui.button.click'
+      - 'sound: preset:ui-click'
+  X:
+    display:
+      material: BARRIER
+      name: '<lang:ui-menus.logs.empty-name>'
+      lore:
+      - '<lang:ui-menus.logs.empty-lore>'
   '<':
+    icons:
+    - condition: '{page.has_prev} == false'
+      display:
+        material: GRAY_STAINED_GLASS_PANE
+        name: ' '
+        hide-tooltip: true
     display:
       material: ARROW
       name: '<lang:ui-menus.common.prev-page>'
     actions:
       all:
-      - 'sound: minecraft:ui.button.click'
+      - 'sound: preset:ui-click'
       - 'page: prev'
   '>':
+    icons:
+    - condition: '{page.has_next} == false'
+      display:
+        material: GRAY_STAINED_GLASS_PANE
+        name: ' '
+        hide-tooltip: true
     display:
       material: ARROW
       name: '<lang:ui-menus.common.next-page>'
     actions:
       all:
-      - 'sound: minecraft:ui.button.click'
+      - 'sound: preset:ui-click'
       - 'page: next'
   B:
     display:
@@ -53,5 +76,5 @@ icons:
       name: '<lang:ui-menus.common.back>'
     actions:
       all:
-      - 'sound: minecraft:ui.button.click'
+      - 'sound: preset:ui-click'
       - back

@@ -1,12 +1,12 @@
 package com.aether.minions.storage;
 
-import com.aether.common.item.InventorySerializer;
-import com.aether.config.common.DatabaseConfigSection;
 import com.aether.database.AetherDatabase;
+import com.aether.database.DatabaseBackupHelper;
 import com.aether.database.DatabaseConfig;
 import com.aether.database.SchemaMigration;
 import com.aether.database.SchemaMigrator;
 import com.aether.database.SqlDialect;
+import com.aether.item.InventorySerializer;
 import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.MinionFacing;
 import com.aether.minions.api.model.MinionLogEntry;
@@ -18,6 +18,8 @@ import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -43,6 +45,8 @@ import java.util.concurrent.Executor;
 public final class SqlMinionStorage implements MinionStorage {
 
     private final AetherDatabase database;
+    private final Path dataRoot;
+    private final DatabaseConfig dbConfig;
     private final Executor ioExecutor;
     private final String minionsTable;
     private final String upgradesTable;
@@ -50,24 +54,12 @@ public final class SqlMinionStorage implements MinionStorage {
     private final String trustedTable;
     private final String logsTable;
 
-    public SqlMinionStorage(File dataFolder, DatabaseConfigSection settings, Executor ioExecutor) {
+    public SqlMinionStorage(File dataFolder, DatabaseConfig settings, Executor ioExecutor) {
         Objects.requireNonNull(dataFolder, "dataFolder");
         Objects.requireNonNull(settings, "settings");
         this.ioExecutor = Objects.requireNonNull(ioExecutor, "ioExecutor");
-        DatabaseConfig dbConfig = DatabaseConfig.from(
-            settings.normalizedType(),
-            settings.file(),
-            settings.host(),
-            settings.port(),
-            settings.database(),
-            settings.username(),
-            settings.password(),
-            settings.tablePrefix(),
-            settings.useSsl(),
-            settings.allowPublicKeyRetrieval(),
-            Math.max(2, settings.maxPoolSize()),
-            "aetherminions_"
-        );
+        this.dataRoot = dataFolder.toPath();
+        this.dbConfig = settings.withDefaultPrefix("aetherminions_");
         this.database = new AetherDatabase(dataFolder.toPath(), dbConfig, "AetherMinionsPool");
         this.minionsTable = database.table("minions");
         this.upgradesTable = database.table("upgrades");
@@ -81,6 +73,25 @@ public final class SqlMinionStorage implements MinionStorage {
         return CompletableFuture.runAsync(() -> {
             try {
                 database.initialize();
+                if ("SQLITE".equals(dbConfig.normalizedType())) {
+                    Path dbFile = dataRoot.resolve(dbConfig.file());
+                    if (Files.isRegularFile(dbFile)) {
+                        try {
+                            if (Files.size(dbFile) > 0L) {
+                                Path backupsDir = dataRoot.resolve("backups");
+                                Path backupTarget = backupsDir.resolve(
+                                    DatabaseBackupHelper.resolveBackupFileName("startup-db", null, ".db")
+                                );
+                                withConnection(conn -> {
+                                    DatabaseBackupHelper.backupSqliteOnline(conn, backupTarget);
+                                    return null;
+                                });
+                                DatabaseBackupHelper.pruneOldBackups(backupsDir, ".db", 3);
+                            }
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                }
                 SchemaMigrator.migrate(database, List.of(
                     new SchemaMigration() {
                         @Override
@@ -469,6 +480,39 @@ public final class SqlMinionStorage implements MinionStorage {
                 ps.executeBatch();
             }
             return null;
+        }), ioExecutor);
+    }
+
+    @Override
+    public CompletableFuture<Integer> pruneLogsOlderThan(long cutoffTimestampMs) {
+        return CompletableFuture.supplyAsync(() -> withConnection(conn -> {
+            try (PreparedStatement ps = conn.prepareStatement("DELETE FROM " + logsTable + " WHERE created_at < ?")) {
+                ps.setLong(1, cutoffTimestampMs);
+                return ps.executeUpdate();
+            }
+        }), ioExecutor);
+    }
+
+    @Override
+    public CompletableFuture<Integer> pruneLogsExceedingRows(int maxRows) {
+        if (maxRows <= 0) {
+            return CompletableFuture.completedFuture(0);
+        }
+        return CompletableFuture.supplyAsync(() -> withConnection(conn -> {
+            int total;
+            try (Statement countSt = conn.createStatement();
+                 ResultSet rs = countSt.executeQuery("SELECT COUNT(*) FROM " + logsTable)) {
+                total = rs.next() ? rs.getInt(1) : 0;
+            }
+            if (total <= maxRows) {
+                return 0;
+            }
+            try (PreparedStatement ps = conn.prepareStatement(
+                "DELETE FROM " + logsTable + " WHERE id NOT IN (SELECT id FROM (SELECT id FROM " + logsTable + " ORDER BY id DESC LIMIT ?) AS keep_rows)"
+            )) {
+                ps.setInt(1, maxRows);
+                return ps.executeUpdate();
+            }
         }), ioExecutor);
     }
 

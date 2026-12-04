@@ -1,6 +1,6 @@
 package com.aether.minions.runtime;
 
-import com.aether.common.metrics.SlidingSalesTracker;
+import com.aether.common.metrics.SlidingWindowCounter;
 
 import com.aether.config.core.ResourceProvider;
 import com.aether.config.diagnostic.ConfigDiagnostics;
@@ -38,28 +38,34 @@ class FeatureUpgradeAndCatchupTest {
 
     @Test
     void slidingSalesTrackerRecordsAndExpiresOutsideWindow() {
-        SlidingSalesTracker tracker = new SlidingSalesTracker();
+        SlidingWindowCounter tracker = new SlidingWindowCounter();
         long windowMs = 600_000L; // 10 min
         long t0 = 1_000_000L;
 
         tracker.record(t0, windowMs, 10, 250.5);
         tracker.record(t0 + 5_000L, windowMs, 5, 149.5);
 
-        assertEquals(400.0, tracker.snapshot(t0 + 10_000L, windowMs).revenueDouble(), 0.01);
-        assertEquals(15L, tracker.snapshot(t0 + 10_000L, windowMs).soldItems());
+        assertEquals(400.0, tracker.snapshot(t0 + 10_000L, windowMs).valueDouble(), 0.01);
+        assertEquals(15L, tracker.snapshot(t0 + 10_000L, windowMs).count());
 
-        assertEquals(0.0, tracker.snapshot(t0 + windowMs + 60_000L, windowMs).revenueDouble(), 0.01);
-        assertEquals(0L, tracker.snapshot(t0 + windowMs + 60_000L, windowMs).soldItems());
+        assertEquals(0.0, tracker.snapshot(t0 + windowMs + 60_000L, windowMs).valueDouble(), 0.01);
+        assertEquals(0L, tracker.snapshot(t0 + windowMs + 60_000L, windowMs).count());
     }
 
     @Test
-    void toolSupportValidatesJobTools() {
-        assertTrue(ToolSupport.supportsTool("miner"));
-        assertTrue(ToolSupport.supportsTool("generator"));
-        assertTrue(ToolSupport.supportsTool("slayer"));
-        assertTrue(ToolSupport.supportsTool("fisher"));
-        assertFalse(ToolSupport.supportsTool("seller"));
-        assertFalse(ToolSupport.supportsTool("feeder"));
+    void toolSupportValidatesJobTools(@TempDir Path tempDir) {
+        ResourceProvider cp = path -> {
+            String normalized = path.startsWith("/") ? path.substring(1) : path;
+            return FeatureUpgradeAndCatchupTest.class.getClassLoader().getResourceAsStream(normalized);
+        };
+        PluginConfig cfg = new PluginConfig(PluginConfig.createConfigManager(), tempDir, cp, d -> {});
+        assertTrue(ToolSupport.supportsTool(cfg.job("miner")));
+        assertTrue(ToolSupport.supportsTool(cfg.job("generator")));
+        assertTrue(ToolSupport.supportsTool(cfg.job("slayer")));
+        assertTrue(ToolSupport.supportsTool(cfg.job("fisher")));
+        assertFalse(ToolSupport.supportsTool(cfg.job("seller")));
+        assertFalse(ToolSupport.supportsTool(cfg.job("feeder")));
+        assertFalse(ToolSupport.supportsTool(null));
     }
 
     @Test
@@ -121,7 +127,6 @@ class FeatureUpgradeAndCatchupTest {
             base.gameplay().keepStatsOnPickup(),
             base.gameplay().keepHungerOnPickup(),
             base.gameplay().numberFormat(),
-            base.gameplay().allowLeaderBreakOtherMinions(),
             base.gameplay().syncProtectionCheckOnWork(),
             base.gameplay().advanced(),
             base.gameplay().clickActions(),
@@ -131,10 +136,23 @@ class FeatureUpgradeAndCatchupTest {
             base.gameplay().compactNumberFormat(),
             base.gameplay().sellNotifyIntervalTicks(),
             base.gameplay().salesWindowSeconds(),
-            base.gameplay().maxPickupDelay()
+            base.gameplay().maxPickupDelay(),
+            base.gameplay().strictFeedFoods(),
+            base.gameplay().fallbackEdibleRestore(),
+            base.gameplay().allowVanillaFuels(),
+            base.gameplay().minPlacementDistance(),
+            base.gameplay().auditLogRetentionDays(),
+            base.gameplay().auditLogMaxRows(),
+            base.gameplay().preferDialog(),
+            base.gameplay().allowOfflineTrust(),
+            base.gameplay().minActionIntervalTicks(),
+            base.gameplay().hungerCostPerCycle(),
+            base.gameplay().maxOfflineCycles(),
+            base.gameplay().confirm()
         );
         MainConfig mainWithCatchup = new MainConfig(
             "zh_CN",
+            base.commands(),
             base.database(),
             base.performance(),
             gpEnabled,
@@ -142,10 +160,12 @@ class FeatureUpgradeAndCatchupTest {
             base.defaults(),
             base.worldFilter(),
             base.placeLimits(),
+            base.hooks(),
             base.defaultPlaceItem(),
             base.smeltConversions(),
             base.feedFoods(),
-            base.protection()
+            base.protection(),
+            base.numberFormatting()
         );
 
         long now = 10_000_000L;
@@ -160,7 +180,7 @@ class FeatureUpgradeAndCatchupTest {
             null, twoHoursAgo, List.of()
         );
 
-        OfflineCatchupService.CatchupCalculation calc = OfflineCatchupService.calculate(snap, minerJob, mainWithCatchup, now);
+        OfflineCatchupService.CatchupCalculation calc = OfflineCatchupService.calculate(snap, minerJob, mainWithCatchup, null, now);
         assertEquals(12, calc.cycles());
         assertEquals(12, calc.hungerConsumed());
 
@@ -172,8 +192,28 @@ class FeatureUpgradeAndCatchupTest {
             MinionSettings.DEFAULTS, List.of(), 50, 45, 1L,
             null, twoHoursAgo, List.of()
         );
-        OfflineCatchupService.CatchupCalculation calcStorage = OfflineCatchupService.calculate(snapStorageCap, minerJob, mainWithCatchup, now);
+        OfflineCatchupService.CatchupCalculation calcStorage = OfflineCatchupService.calculate(snapStorageCap, minerJob, mainWithCatchup, null, now);
         assertEquals(5, calcStorage.cycles());
         assertEquals(5, calcStorage.hungerConsumed());
+
+        // Custom formula slot unlocking + maxExtraRange cap
+        try {
+            com.aether.minions.config.UpgradesConfig customUp = new com.aether.minions.config.UpgradesConfig(
+                6,
+                com.aether.math.FormulaSpec.of("min(max_slots, level * 2)"),
+                0.15,
+                2.5,
+                5,
+                com.aether.minions.config.UpgradesConfig.defaults().modules(),
+                com.aether.minions.config.UpgradesConfig.defaults().compactorRecipes()
+            );
+            UpgradeModuleService.applyConfig(customUp);
+            assertEquals(2, UpgradeModuleService.unlockedSlotCount(1));
+            assertEquals(4, UpgradeModuleService.unlockedSlotCount(2));
+            assertEquals(6, UpgradeModuleService.unlockedSlotCount(3));
+            assertEquals(6, UpgradeModuleService.maxSlots());
+        } finally {
+            UpgradeModuleService.applyConfig(com.aether.minions.config.UpgradesConfig.defaults());
+        }
     }
 }

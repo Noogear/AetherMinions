@@ -1,0 +1,42 @@
+# 危险操作二次确认菜单
+# 占位符: {title}, {body}（由触发方从 lang 中 ui-menus.confirm.* 传入）
+# 动作: call: confirm-yes / back / close
+title: '{title}'
+title-update: 0
+options:
+  min-click-delay: 100
+  shared-pane: false
+events:
+  open:
+  - 'sound: preset:menu-open'
+  close:
+  - 'sound: preset:menu-close'
+layout:
+- '#########'
+- '##Y###N##'
+- '#########'
+icons:
+  '#':
+    display:
+      material: GRAY_STAINED_GLASS_PANE
+      name: ' '
+      hide-tooltip: true
+  Y:
+    display:
+      material: LIME_WOOL
+      glow: true
+      name: '<lang:ui-menus.confirm.yes>'
+      lore:
+      - '{body}'
+    actions:
+      all:
+      - 'sound: preset:ui-click'
+      - 'call: confirm-yes'
+  N:
+    display:
+      material: RED_WOOL
+      name: '<lang:ui-menus.confirm.no>'
+    actions:
+      all:
+      - 'sound: preset:ui-click'
+      - back

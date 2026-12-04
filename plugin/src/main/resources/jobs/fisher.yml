@@ -121,7 +121,9 @@ extras:
       chance: 2.5
       min-amount: 1
       max-amount: 1
+      treasure: true
     - material: "NAME_TAG"
       chance: 1.5
       min-amount: 1
       max-amount: 1
+      treasure: true

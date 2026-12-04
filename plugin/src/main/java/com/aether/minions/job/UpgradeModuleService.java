@@ -55,6 +55,9 @@ public final class UpgradeModuleService {
     }
 
     private static volatile int maxSlots = MAX_SLOTS;
+    private static volatile com.aether.math.MathEngine.CompiledMathExpression slotUnlockCompiled =
+        com.aether.minions.config.UpgradesConfig.DEFAULT_SLOT_FORMULA.compileFor("max_slots", "level");
+    private static volatile int maxExtraRangeCap = 2;
     private static volatile Map<String, ModuleSpec> MODULES = Map.of();
     private static volatile Map<Material, CompactionRule> COMPACTION_RULES = Map.of();
 
@@ -69,6 +72,17 @@ public final class UpgradeModuleService {
     public static void applyConfig(@Nullable com.aether.minions.config.UpgradesConfig cfg) {
         com.aether.minions.config.UpgradesConfig active = cfg != null ? cfg : com.aether.minions.config.UpgradesConfig.defaults();
         maxSlots = Math.max(1, Math.min(6, active.maxSlots()));
+        var formula = active.slotUnlockFormula() != null
+            ? active.slotUnlockFormula()
+            : com.aether.minions.config.UpgradesConfig.DEFAULT_SLOT_FORMULA;
+        try {
+            slotUnlockCompiled = formula.compileFor("max_slots", "level");
+        } catch (Throwable ignored) {
+            slotUnlockCompiled = com.aether.minions.config.UpgradesConfig.DEFAULT_SLOT_FORMULA.compileFor("max_slots", "level");
+        }
+        maxExtraRangeCap = Math.max(0, active.maxExtraRange());
+        double minFuelMul = active.minFuelMultiplier();
+        double maxFuelMul = active.maxFuelMultiplier();
 
         Map<String, ModuleSpec> builtModules = new LinkedHashMap<>();
         for (Map.Entry<String, com.aether.minions.config.UpgradesConfig.ModuleEntry> e : active.modules().entrySet()) {
@@ -77,7 +91,7 @@ public final class UpgradeModuleService {
             if (key.isEmpty() || entry == null) continue;
             long durMs = Math.max(0L, entry.durationSeconds()) * 1000L;
             double speed = (Double.isFinite(entry.speedMultiplier()) && entry.speedMultiplier() > 0.0)
-                ? Math.max(0.25, Math.min(2.0, entry.speedMultiplier()))
+                ? Math.max(minFuelMul, Math.min(maxFuelMul, entry.speedMultiplier()))
                 : 1.0;
             builtModules.put(key, new ModuleSpec(
                 key,
@@ -119,13 +133,23 @@ public final class UpgradeModuleService {
         return MODULES.get(id.trim().toLowerCase(Locale.ROOT));
     }
 
-    /** Unlocks 1 slot at Lv.1, 2 slots at Lv.2, and 3 slots at Lv.3+. */
+    /** Evaluates unlocked module slots for the minion's level (bounded by [1, maxSlots]). */
     public static int unlockedSlotCount(int minionLevel) {
-        return Math.max(1, Math.min(maxSlots, minionLevel));
+        try {
+            double evaluated = slotUnlockCompiled.evaluate(maxSlots, Math.max(1, minionLevel));
+            int count = Double.isFinite(evaluated) ? (int) Math.floor(evaluated) : minionLevel;
+            return Math.max(1, Math.min(maxSlots, count));
+        } catch (Throwable ignored) {
+            return Math.max(1, Math.min(maxSlots, minionLevel));
+        }
     }
 
-    /** Creates a Paper-native tagged module ItemStack for admin grant or shop rewards. */
-    public static @Nullable ItemStack buildModuleItem(String moduleId, int amount) {
+    /** Creates a localized, MiniMessage-rendered tagged module ItemStack. */
+    public static @Nullable ItemStack buildModuleItem(
+        String moduleId,
+        int amount,
+        @Nullable com.aether.config.paper.MessageBundle messages
+    ) {
         ModuleSpec spec = find(moduleId);
         if (spec == null) {
             return null;
@@ -133,12 +157,17 @@ public final class UpgradeModuleService {
         ItemStack stack = new ItemStack(spec.icon(), Math.max(1, Math.min(64, amount)));
         ItemMeta meta = stack.getItemMeta();
         if (meta != null) {
-            meta.displayName(Component.text(spec.displayName(), NamedTextColor.AQUA)
-                .decoration(TextDecoration.ITALIC, false));
-            meta.lore(List.of(
-                Component.text(spec.description(), NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false),
-                Component.text("放入工偶插件槽即可生效", NamedTextColor.GREEN).decoration(TextDecoration.ITALIC, false)
-            ));
+            Component nameComp = messages != null
+                ? messages.deserialize(spec.displayName()).decoration(TextDecoration.ITALIC, false)
+                : Component.text(spec.displayName(), NamedTextColor.AQUA).decoration(TextDecoration.ITALIC, false);
+            Component descComp = messages != null
+                ? messages.deserialize(spec.description()).decoration(TextDecoration.ITALIC, false)
+                : Component.text(spec.description(), NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false);
+            Component hintComp = messages != null
+                ? messages.render("ui-labels.upgrade-item-hint").decoration(TextDecoration.ITALIC, false)
+                : Component.text("Place in a minion module slot to activate", NamedTextColor.GREEN).decoration(TextDecoration.ITALIC, false);
+            meta.displayName(nameComp);
+            meta.lore(List.of(descComp, hintComp));
             meta.getPersistentDataContainer().set(MODULE_KEY, PersistentDataType.STRING, spec.id());
             stack.setItemMeta(meta);
         }
@@ -147,6 +176,11 @@ public final class UpgradeModuleService {
 
     /** Resolves a ModuleSpec from a PDC-tagged item or supported vanilla fuel (COAL_BLOCK / LAVA_BUCKET). */
     public static @Nullable ModuleSpec resolveFromItem(@Nullable ItemStack stack) {
+        return resolveFromItem(stack, true);
+    }
+
+    /** Resolves a ModuleSpec from a PDC-tagged item or optionally vanilla fuel blocks/buckets. */
+    public static @Nullable ModuleSpec resolveFromItem(@Nullable ItemStack stack, boolean allowVanillaFuels) {
         if (stack == null || stack.getType() == Material.AIR || stack.getAmount() <= 0) {
             return null;
         }
@@ -157,12 +191,34 @@ public final class UpgradeModuleService {
                 return find(tagged);
             }
         }
+        if (!allowVanillaFuels) {
+            return null;
+        }
         // Vanilla fuel convenience fallback so players can also burn regular coal blocks / lava buckets
         return switch (stack.getType()) {
             case COAL_BLOCK -> find("fuel_coal");
             case LAVA_BUCKET -> find("fuel_lava");
             default -> null;
         };
+    }
+
+    public static int maxSlots() {
+        return maxSlots;
+    }
+
+    public static boolean hasActiveModule(@Nullable MinionSnapshot snapshot, ModuleType type) {
+        if (snapshot == null || type == null || snapshot.upgrades().isEmpty()) {
+            return false;
+        }
+        long now = System.currentTimeMillis();
+        for (MinionUpgradeEntry u : snapshot.upgrades()) {
+            if (u.isExpired(now)) continue;
+            ModuleSpec spec = find(u.moduleId());
+            if (spec != null && spec.type() == type) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static int extraRange(MinionSnapshot snapshot) {
@@ -178,7 +234,7 @@ public final class UpgradeModuleService {
                 bonus += spec.extraRange();
             }
         }
-        return Math.min(2, bonus);
+        return Math.min(maxExtraRangeCap, bonus);
     }
 
     /**

@@ -14,7 +14,7 @@ import com.aether.packet.PacketDispatcher;
 import com.aether.packet.PacketInteractionRouter;
 import com.aether.minions.packet.StaticMinionSpatialIndex;
 import com.aether.runtime.OnlineOwnerRegistry;
-import com.aether.runtime.loop.ShardedEventLoop;
+import com.aether.loop.ShardedEventLoop;
 import com.aether.runtime.spatial.LoadedChunkRegistry;
 import com.aether.runtime.spatial.RegionWorkDispatcher;
 import com.github.retrooper.packetevents.wrapper.PacketWrapper;

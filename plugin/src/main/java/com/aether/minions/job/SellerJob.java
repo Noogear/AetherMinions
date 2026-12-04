@@ -136,10 +136,10 @@ public final class SellerJob implements JobStrategy {
         if (job.extras().sellerNotify() && netMoney >= job.extras().sellerMinNotifyMoney()) {
             services.notifyOwner(
                 snapshot.ownerId(),
-                "seller-auto-sold",
+                "storage.seller-auto-sold",
                 com.aether.config.paper.MessageBundle.unparsed("name", snapshot.displayName()),
                 com.aether.config.paper.MessageBundle.unparsed("amount", String.valueOf(totalItems)),
-                com.aether.config.paper.MessageBundle.unparsed("money", String.format("%.2f", netMoney)),
+                com.aether.config.paper.MessageBundle.unparsed("money", services.config().main().gameplay().formatMoney(netMoney)),
                 com.aether.config.paper.MessageBundle.unparsed("tax", String.valueOf(taxPercent))
             );
         }

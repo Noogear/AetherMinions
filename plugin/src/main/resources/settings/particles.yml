@@ -1,0 +1,77 @@
+# AetherMinions 工偶粒子目录配置文件
+# 可自由增删可选粒子、绑定图标材质、权限节点或切换价格（0 表示免费）
+particles-version: 1
+
+particles:
+  HAPPY_VILLAGER:
+    particle: "HAPPY_VILLAGER"
+    display-name: "<green>绿意生机"
+    icon: "EMERALD"
+    permission: ""
+    price: 0.0
+  FLAME:
+    particle: "FLAME"
+    display-name: "<gold>炽热火焰"
+    icon: "BLAZE_POWDER"
+    permission: ""
+    price: 0.0
+  SOUL_FIRE_FLAME:
+    particle: "SOUL_FIRE_FLAME"
+    display-name: "<aqua>灵魂蓝焰"
+    icon: "SOUL_TORCH"
+    permission: ""
+    price: 0.0
+  HEART:
+    particle: "HEART"
+    display-name: "<light_purple>暖心桃心"
+    icon: "POPPY"
+    permission: ""
+    price: 0.0
+  END_ROD:
+    particle: "END_ROD"
+    display-name: "<white>末地星光"
+    icon: "END_ROD"
+    permission: ""
+    price: 0.0
+  ENCHANT:
+    particle: "ENCHANT"
+    display-name: "<#a78bfa>奥术符文"
+    icon: "ENCHANTED_BOOK"
+    permission: ""
+    price: 0.0
+  CHERRY_LEAVES:
+    particle: "CHERRY_LEAVES"
+    display-name: "<#f9a8d4>樱花飘雪"
+    icon: "CHERRY_LEAVES"
+    permission: ""
+    price: 0.0
+  CLOUD:
+    particle: "CLOUD"
+    display-name: "<gray>轻盈云雾"
+    icon: "FEATHER"
+    permission: ""
+    price: 0.0
+  WAX_ON:
+    particle: "WAX_ON"
+    display-name: "<yellow>鎏金星辉"
+    icon: "HONEYCOMB"
+    permission: ""
+    price: 0.0
+  ELECTRIC_SPARK:
+    particle: "ELECTRIC_SPARK"
+    display-name: "<#38bdf8>跃动电弧"
+    icon: "LIGHTNING_ROD"
+    permission: ""
+    price: 0.0
+  TOTEM_OF_UNDYING:
+    particle: "TOTEM_OF_UNDYING"
+    display-name: "<green>不死光辉"
+    icon: "TOTEM_OF_UNDYING"
+    permission: ""
+    price: 0.0
+  DRAGON_BREATH:
+    particle: "DRAGON_BREATH"
+    display-name: "<#c084fc>末影龙息"
+    icon: "DRAGON_BREATH"
+    permission: ""
+    price: 0.0

@@ -1,6 +1,6 @@
 package com.aether.minions.storage;
 
-import com.aether.config.common.DatabaseConfigSection;
+import com.aether.database.DatabaseConfig;
 
 import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.MinionFacing;
@@ -8,7 +8,7 @@ import com.aether.minions.api.model.MinionLogEntry;
 import com.aether.minions.api.model.MinionLogType;
 import com.aether.minions.api.model.MinionSettings;
 import com.aether.minions.config.MainConfig;
-import com.aether.runtime.executor.BackgroundIoExecutor;
+import com.aether.loop.BackgroundIoExecutor;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -27,7 +27,7 @@ class SqlMinionStorageTest {
         BackgroundIoExecutor io = new BackgroundIoExecutor("AetherMinions-IO");
         SqlMinionStorage storage = new SqlMinionStorage(
             tempDir.toFile(),
-            DatabaseConfigSection.defaults("aetherminions", "SQLITE", "data/minions.db", 10),
+            DatabaseConfig.defaults("aetherminions", "SQLITE", "data/minions.db", 10),
             io
         );
 

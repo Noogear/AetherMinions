@@ -1,18 +1,20 @@
-# 工偶系统主导航菜单
+# 工偶主菜单
+# 占位符: 无
+# 动作: open: my-minions / open: shop / open: logs / open: admin-minions / close
 title: '<lang:ui-menus.main.title>'
 title-update: 0
 options:
   min-click-delay: 100
-  shared-pane: true
+  shared-pane: false
 events:
   open:
-  - 'sound: minecraft:block.chest.open'
+  - 'sound: preset:menu-open'
   close:
-  - 'sound: minecraft:block.chest.close'
+  - 'sound: preset:menu-close'
 layout:
-- '`#########`'
-- '`#M#S#L#A#`'
-- '`####Q####`'
+- '#########'
+- '#M#S#L#A#'
+- '####Q####'
 icons:
   '#':
     display:
@@ -27,7 +29,7 @@ icons:
       - '<lang:ui-menus.main.my-minions-lore>'
     actions:
       all:
-      - 'sound: minecraft:ui.button.click'
+      - 'sound: preset:ui-click'
       - 'open: my-minions'
   S:
     display:
@@ -37,7 +39,7 @@ icons:
       - '<lang:ui-menus.main.shop-lore>'
     actions:
       all:
-      - 'sound: minecraft:ui.button.click'
+      - 'sound: preset:ui-click'
       - 'open: shop'
   L:
     display:
@@ -47,18 +49,24 @@ icons:
       - '<lang:ui-menus.main.logs-lore>'
     actions:
       all:
-      - 'sound: minecraft:ui.button.click'
+      - 'sound: preset:ui-click'
       - 'open: logs'
   A:
+    icons:
+    - condition: 'perm:aetherminions.admin'
+      display:
+        material: COMMAND_BLOCK
+        name: '<lang:ui-menus.main.admin-name>'
+        lore:
+        - '<lang:ui-menus.main.admin-lore>'
+      actions:
+        all:
+        - 'sound: preset:ui-click'
+        - 'open: admin-minions'
     display:
-      material: COMMAND_BLOCK
-      name: '<lang:ui-menus.main.admin-name>'
-      lore:
-      - '<lang:ui-menus.main.admin-lore>'
-    actions:
-      all:
-      - 'sound: minecraft:ui.button.click'
-      - 'open: admin-minions'
+      material: GRAY_STAINED_GLASS_PANE
+      name: ' '
+      hide-tooltip: true
   Q:
     display:
       material: BARRIER
@@ -67,5 +75,5 @@ icons:
       - '<lang:ui-menus.common.close-lore>'
     actions:
       all:
-      - 'sound: minecraft:ui.button.click'
+      - 'sound: preset:ui-click'
       - close

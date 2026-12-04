@@ -48,11 +48,13 @@ public final class AetherMinionsPlugin extends JavaPlugin {
         commandRegistrar.attachToLifecycle(this);
         runtime.start();
 
-        DeferredPluginHook.whenEnabled(this, "PlaceholderAPI", () -> {
-            if (runtime != null) {
-                this.papiUnregister = PapiBootstrap.register(runtime);
-            }
-        });
+        if (runtime.config().main().hooks().placeholderApiEnabled()) {
+            DeferredPluginHook.whenEnabled(this, "PlaceholderAPI", () -> {
+                if (runtime != null) {
+                    this.papiUnregister = PapiBootstrap.register(runtime);
+                }
+            });
+        }
     }
 
     @Override

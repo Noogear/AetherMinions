@@ -42,11 +42,10 @@ filter:
     - "COPPER_ORE"
     - "GOLD_ORE"
 
-exp-rewards:
-  default: 2
-  entries:
-    IRON_ORE: 3
-    GOLD_ORE: 4
+exp:
+  DEFAULT: 2
+  IRON_ORE: 3
+  GOLD_ORE: 4
 
 levels:
   "1":

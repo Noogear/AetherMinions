@@ -11,7 +11,7 @@ import com.aether.minions.api.model.MinionStorageEntry;
 import com.aether.minions.config.JobSpec;
 import com.aether.minions.config.MainConfig;
 import com.aether.minions.runtime.MinionRuntime;
-import com.aether.runtime.inventory.InventoryDrops;
+import com.aether.item.InventoryDrops;
 import net.momirealms.sparrow.ui.inventory.VirtualInventory;
 import net.momirealms.sparrow.ui.window.Window;
 import org.bukkit.Material;
@@ -39,16 +39,16 @@ final class MinionSubMenus {
     void sellOrTakeStorageEntry(Player player, MinionActor actor, MinionStorageEntry entry) {
         MinionSnapshot cur = actor.snapshot();
         JobSpec job = runtime.config().job(cur.jobId());
-        if (job != null && job.levelConfig(cur.level()).sellAbility()) {
+        if (JobSpec.hasSellAbility(job, cur)) {
             actor.shard().execute(() -> {
                 MinionActor.SellSummary summary = actor.sellSingleEntry(entry.entryId(), player.getUniqueId(), player.getName(), player);
                 runtime.scheduler().runForEntity(player, () -> {
                     if (summary.itemsSold() > 0) {
                         runtime.config().messages().send(
                             player,
-                            "storage-sold",
+                            "storage.sold",
                             MessageBundle.unparsed("count", String.valueOf(summary.itemsSold())),
-                            MessageBundle.unparsed("money", NumberFormatUtil.formatPattern(summary.netMoney(), runtime.config().main().gameplay().numberFormat())),
+                            MessageBundle.unparsed("money", runtime.config().formatMoney(summary.netMoney())),
                             MessageBundle.unparsed("tax", String.valueOf(summary.taxPercent()))
                         );
                         runtime.config().sounds().play(player, "storage-sold");
@@ -136,6 +136,10 @@ final class MinionSubMenus {
                 return spec.hungerRestore();
             }
         }
-        return item.getType().isEdible() ? 8 : 0;
+        MainConfig.GameplaySettings gameplay = runtime.config().main().gameplay();
+        if (gameplay.strictFeedFoods()) {
+            return 0;
+        }
+        return item.getType().isEdible() ? gameplay.fallbackEdibleRestore() : 0;
     }
 }

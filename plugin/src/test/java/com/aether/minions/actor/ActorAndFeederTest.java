@@ -20,8 +20,8 @@ import com.aether.packet.PacketDispatcher;
 import com.aether.packet.PacketInteractionRouter;
 import com.aether.minions.packet.StaticMinionSpatialIndex;
 import com.aether.runtime.OnlineOwnerRegistry;
-import com.aether.runtime.loop.ShardedEventLoop;
-import com.aether.runtime.loop.ShardedEventLoopGroup;
+import com.aether.loop.ShardedEventLoop;
+import com.aether.loop.ShardedEventLoopGroup;
 import com.aether.runtime.spatial.LoadedChunkRegistry;
 import com.aether.runtime.spatial.RegionWorkDispatcher;
 import com.aether.minions.storage.MinionStorage;
@@ -171,7 +171,7 @@ class ActorAndFeederTest {
             });
             assertTrue(paidFailLatch.await(3, TimeUnit.SECONDS));
             assertFalse(paidRes[0].success());
-            assertEquals("upgrade-no-money", paidRes[0].messageKey());
+            assertEquals("upgrade.no-money", paidRes[0].messageKey());
         } finally {
             shards.shutdownAll(1500L);
         }

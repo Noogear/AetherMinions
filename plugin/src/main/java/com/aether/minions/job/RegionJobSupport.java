@@ -184,13 +184,17 @@ public final class RegionJobSupport {
             return new ProcessedDrops(List.of(), false, 0, 0.0);
         }
 
-        if (level.autoSmelt() && gameplay.smeltBeforeChest()) {
+        boolean effectiveAutoSmelt = level.autoSmelt()
+            || UpgradeModuleService.hasActiveModule(snapshot, UpgradeModuleService.ModuleType.AUTO_SMELTER);
+        if (effectiveAutoSmelt && gameplay.smeltBeforeChest()) {
             working = applySmeltMapping(working, services.config().smeltMap());
         }
 
         int preSoldCount = 0;
         double preSoldGross = 0.0;
-        if (level.autoSell() && gameplay.sellBeforeChest() && services.economy().isAvailable() && Bukkit.getServer() != null) {
+        boolean effectiveAutoSell = level.autoSell()
+            || UpgradeModuleService.hasActiveModule(snapshot, UpgradeModuleService.ModuleType.AUTO_SELLER);
+        if (effectiveAutoSell && gameplay.sellBeforeChest() && services.economy().isAvailable() && Bukkit.getServer() != null) {
             OfflinePlayer seller = owner != null ? owner : Bukkit.getOfflinePlayer(snapshot.ownerId());
             WorthService worth = services.worth();
             List<ItemStack> unsold = new ArrayList<>();
@@ -222,7 +226,7 @@ public final class RegionJobSupport {
             services.appendLog(new com.aether.minions.api.model.MinionLogEntry(
                 snapshot.id(),
                 snapshot.ownerId(),
-                null,
+                snapshot.ownerId(),
                 "Storage",
                 com.aether.minions.api.model.MinionLogType.DEPOSIT_BLOCKED,
                 "blocked by " + (chestResult.denyReason() == null ? "protection" : chestResult.denyReason()),

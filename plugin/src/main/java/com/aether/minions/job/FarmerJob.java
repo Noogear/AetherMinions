@@ -72,7 +72,7 @@ public final class FarmerJob implements JobStrategy {
 
         JobSpec.JobExtras extras = job.extras();
         Player owner = Bukkit.getPlayer(snapshot.ownerId());
-        int range = level.range();
+        int range = level.range() + UpgradeModuleService.extraRange(snapshot);
         List<Block> cropsToHarvest = new ArrayList<>();
         List<Block> soilsToTill = new ArrayList<>();
 
@@ -91,7 +91,7 @@ public final class FarmerJob implements JobStrategy {
                 Material cropMat = cropBlock.getType();
                 if (!cropMat.isAir()) {
                     if (extras.harvestTallCrops() && isTallCropBase(cropMat)) {
-                        for (int dy = 3; dy >= 1; dy--) {
+                        for (int dy = extras.farmerTallCropMaxHeight(); dy >= 1; dy--) {
                             Block upper = world.getBlockAt(tx, origin.y() + dy, tz);
                             Material upMat = upper.getType();
                             if (upMat == cropMat
@@ -136,7 +136,7 @@ public final class FarmerJob implements JobStrategy {
 
         for (Block soil : soilsToTill) {
             soil.setType(Material.FARMLAND, false);
-            if (soil.getBlockData() instanceof Farmland farmland) {
+            if (extras.hydrateFarmland() && soil.getBlockData() instanceof Farmland farmland) {
                 farmland.setMoisture(farmland.getMaximumMoisture());
                 soil.setBlockData(farmland, false);
             }
@@ -149,7 +149,11 @@ public final class FarmerJob implements JobStrategy {
         for (Block crop : cropsToHarvest) {
             Material mat = crop.getType();
             if (mat == Material.SWEET_BERRY_BUSH) {
-                int berryCount = ThreadLocalRandom.current().nextInt(2, 4);
+                int minBerries = Math.max(1, extras.sweetBerryMin());
+                int maxBerries = Math.max(minBerries, extras.sweetBerryMax());
+                int berryCount = minBerries == maxBerries
+                    ? minBerries
+                    : ThreadLocalRandom.current().nextInt(minBerries, maxBerries + 1);
                 drops.add(new ItemStack(Material.SWEET_BERRIES, berryCount));
             } else {
                 drops.addAll(crop.getDrops(handTool));

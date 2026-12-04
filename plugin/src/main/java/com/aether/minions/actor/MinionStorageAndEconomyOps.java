@@ -16,7 +16,7 @@ import com.aether.minions.api.model.MinionSnapshot;
 import com.aether.minions.api.model.MinionStorageEntry;
 import com.aether.minions.api.model.MinionUpgradeEntry;
 import com.aether.minions.job.ToolSupport;
-import com.aether.common.metrics.SlidingSalesTracker;
+import com.aether.common.metrics.SlidingWindowCounter;
 import com.aether.common.format.NumberFormatUtil;
 import io.github.retrooper.packetevents.util.SpigotConversionUtil;
 import com.aether.packet.PacketItemFactory;
@@ -34,7 +34,7 @@ import com.aether.minions.packet.AnimationStyle;
 import com.aether.packet.EntityIdAllocator;
 import com.aether.minions.packet.MinionSceneNode;
 import com.aether.packet.PacketInteractionRouter;
-import com.aether.runtime.inventory.InventoryDrops;
+import com.aether.item.InventoryDrops;
 import com.aether.minions.storage.MinionStorage;
 import com.github.retrooper.packetevents.protocol.player.EquipmentSlot;
 import com.github.retrooper.packetevents.protocol.player.UserProfile;
@@ -186,12 +186,14 @@ final class MinionStorageAndEconomyOps {
             return MinionActor.SellSummary.EMPTY;
         }
         JobSpec.JobLevelSpec lv = job.levelConfig(actor.level);
+        boolean filterByMaterial = !"slayer".equalsIgnoreCase(job.strategy())
+            && !"spawner".equalsIgnoreCase(job.strategy());
         for (int i = 0; i < actor.storage.size(); i++) {
             MinionStorageEntry entry = actor.storage.get(i);
             if (!entry.entryId().equals(entryId)) {
                 continue;
             }
-            if (!job.isTargetAllowed(entry.prototype().getType().name())) {
+            if (filterByMaterial && !job.isTargetAllowed(entry.prototype().getType().name())) {
                 return MinionActor.SellSummary.EMPTY;
             }
             double unitPrice = actor.services.worth().unitPrice(entry.prototype(), seller);
@@ -224,8 +226,10 @@ final class MinionStorageAndEconomyOps {
         int itemsSold = 0;
         List<MinionStorageEntry> kept = new ArrayList<>();
 
+        boolean filterByMaterial = !"slayer".equalsIgnoreCase(job.strategy())
+            && !"spawner".equalsIgnoreCase(job.strategy());
         for (MinionStorageEntry entry : actor.storage) {
-            if (!job.isTargetAllowed(entry.prototype().getType().name())) {
+            if (filterByMaterial && !job.isTargetAllowed(entry.prototype().getType().name())) {
                 kept.add(entry);
                 continue;
             }
@@ -255,16 +259,16 @@ final class MinionStorageAndEconomyOps {
     public MinionActor.UpgradeResult upgrade(Player actorPlayer) {
         JobSpec job = actor.resolveJobSpec();
         if (job == null) {
-            return new MinionActor.UpgradeResult(false, "error-job-missing", actor.level, 0.0);
+            return new MinionActor.UpgradeResult(false, "common.job-missing", actor.level, 0.0);
         }
         JobSpec.JobLevelSpec next = job.nextLevelConfig(actor.level);
         if (next == null) {
-            return new MinionActor.UpgradeResult(false, "upgrade-max-level", actor.level, 0.0);
+            return new MinionActor.UpgradeResult(false, "upgrade.max-level", actor.level, 0.0);
         }
         double price = next.upgradePrice();
         if (price > 0.0) {
             if (!actor.services.economy().isAvailable() || !actor.services.economy().withdraw(actorPlayer, price)) {
-                return new MinionActor.UpgradeResult(false, "upgrade-no-money", actor.level, price);
+                return new MinionActor.UpgradeResult(false, "upgrade.no-money", actor.level, price);
             }
         }
         int previous = actor.level;

@@ -16,7 +16,7 @@ import com.aether.minions.api.model.MinionSnapshot;
 import com.aether.minions.api.model.MinionStorageEntry;
 import com.aether.minions.api.model.MinionUpgradeEntry;
 import com.aether.minions.job.ToolSupport;
-import com.aether.common.metrics.SlidingSalesTracker;
+import com.aether.common.metrics.SlidingWindowCounter;
 import com.aether.common.format.NumberFormatUtil;
 import io.github.retrooper.packetevents.util.SpigotConversionUtil;
 import com.aether.packet.PacketItemFactory;
@@ -135,6 +135,7 @@ final class MinionVisualController {
         } else if (lv != null
             && actor.strategy.requiresAvailableStorage()
             && !lv.autoSell()
+            && !actor.hasActiveUpgrade("auto_seller")
             && actor.settings.storageEnabled()
             && actor.linkedChest == null
             && actor.remainingStorageCapacity(lv) <= 0
@@ -234,10 +235,7 @@ final class MinionVisualController {
         GuiItemSpec legs = skin != null && skin.leggings() != null ? skin.leggings() : baseArmor.leggings();
         GuiItemSpec boots = skin != null && skin.boots() != null ? skin.boots() : baseArmor.boots();
 
-        EntityModelType targetModel = resolveDesiredModel();
-        if (targetModel == EntityModelType.ARMOR_STAND) {
-            putEquip(map, EquipmentSlot.HELMET, factory.toPacket(helmet, actor.ownerId, actor.ownerName));
-        }
+        putEquip(map, EquipmentSlot.HELMET, factory.toPacket(helmet, actor.ownerId, actor.ownerName));
         putEquip(map, EquipmentSlot.CHEST_PLATE, factory.toPacket(chest, actor.ownerId, actor.ownerName));
         putEquip(map, EquipmentSlot.LEGGINGS, factory.toPacket(legs, actor.ownerId, actor.ownerName));
         putEquip(map, EquipmentSlot.BOOTS, factory.toPacket(boots, actor.ownerId, actor.ownerName));
@@ -300,18 +298,22 @@ final class MinionVisualController {
         String statusText = cachedStatusLabel();
 
         String joined = String.join("<newline>", holoCfg.lines());
-        Component rendered = actor.services.config().messages().deserialize(
+        var cfg = actor.services.config();
+        Component rendered = cfg.messages().deserialize(
             joined,
             MessageBundle.unparsed("name", actor.customName),
             MessageBundle.unparsed("owner", actor.ownerName),
             MessageBundle.unparsed("job", job != null ? job.translatedName() : actor.jobId),
-            MessageBundle.unparsed("actor.level", String.valueOf(actor.level)),
+            MessageBundle.unparsed("level", String.valueOf(actor.level)),
             MessageBundle.parsed("status", statusText),
-            MessageBundle.unparsed("actor.hunger", String.valueOf(actor.hunger)),
+            MessageBundle.unparsed("hunger", String.valueOf(actor.hunger)),
             MessageBundle.unparsed("max_hunger", String.valueOf(maxHunger)),
             MessageBundle.unparsed("items", String.valueOf(actor.totalStoredItems())),
+            MessageBundle.unparsed("items_formatted", cfg.formatCompactLong(actor.totalStoredItems())),
             MessageBundle.unparsed("max_items", String.valueOf(maxStorage)),
-            MessageBundle.unparsed("stat", String.valueOf(actor.stats))
+            MessageBundle.unparsed("max_items_formatted", cfg.formatCompactLong(maxStorage)),
+            MessageBundle.unparsed("stat", String.valueOf(actor.stats)),
+            MessageBundle.unparsed("stat_formatted", cfg.formatCompactLong(actor.stats))
         );
         actor.sceneNode.setBaseHologramText(rendered);
         if (!skipSendIfClean) {
@@ -403,9 +405,6 @@ final class MinionVisualController {
     }
 
     String formatNumber(double value) {
-        if (actor.services.config().main().gameplay().compactNumberFormat()) {
-            return NumberFormatUtil.formatCompact(value);
-        }
-        return NumberFormatUtil.formatStandard(value, actor.services.config().main().gameplay().numberFormat());
+        return actor.services.config().formatMoney(value);
     }
 }

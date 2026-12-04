@@ -87,12 +87,12 @@ public record SkinsConfig(
             "<aqua>赛博骑士",
             EntityModelType.ARMOR_STAND,
             null,
-            new GuiItemSpec("PLAYER_HEAD", 1, null, List.of(), false, false, null, null, "mirror", null, List.of(), null, Map.of(), null, null),
-            new GuiItemSpec("LEATHER_CHESTPLATE", 1, null, List.of(), false, false, null, null, null, "#00D4FF", List.of(), null, Map.of(), null, null),
-            new GuiItemSpec("LEATHER_LEGGINGS", 1, null, List.of(), false, false, null, null, null, "#0088CC", List.of(), null, Map.of(), null, null),
-            new GuiItemSpec("LEATHER_BOOTS", 1, null, List.of(), false, false, null, null, null, "#004466", List.of(), null, Map.of(), null, null),
+            new GuiItemSpec("PLAYER_HEAD", 1, null, List.of(), false, false, null, null, "mirror", null, List.of(), null, Map.of(), null, null, null, null, null, false, null, null, null, List.of(), List.of(), List.of(), List.of(), List.of()),
+            new GuiItemSpec("LEATHER_CHESTPLATE", 1, null, List.of(), false, false, null, null, null, "#00D4FF", List.of(), null, Map.of(), null, null, null, null, null, false, null, null, null, List.of(), List.of(), List.of(), List.of(), List.of()),
+            new GuiItemSpec("LEATHER_LEGGINGS", 1, null, List.of(), false, false, null, null, null, "#0088CC", List.of(), null, Map.of(), null, null, null, null, null, false, null, null, null, List.of(), List.of(), List.of(), List.of(), List.of()),
+            new GuiItemSpec("LEATHER_BOOTS", 1, null, List.of(), false, false, null, null, null, "#004466", List.of(), null, Map.of(), null, null, null, null, null, false, null, null, null, List.of(), List.of(), List.of(), List.of(), List.of()),
             "aetherminions.skin.cyber_knight",
-            new GuiItemSpec("DIAMOND_HELMET", 1, "<aqua>赛博骑士皮肤", List.of("<gray>切换为赛博骑士盔甲外观"), false, false, null, null, null, null, List.of(), null, Map.of(), null, null)
+            new GuiItemSpec("DIAMOND_HELMET", 1, "<aqua>赛博骑士皮肤", List.of("<gray>切换为赛博骑士盔甲外观"), false, false, null, null, null, null, List.of(), null, Map.of(), null, null, null, null, null, false, null, null, null, List.of(), List.of(), List.of(), List.of(), List.of())
         ));
         map.put("owner-mirror", new SkinEntry(
             "<gold>分身傀儡（真人模型）",
@@ -103,18 +103,18 @@ public record SkinsConfig(
             null,
             GuiItemSpec.simple("IRON_BOOTS"),
             "aetherminions.skin.owner_mirror",
-            new GuiItemSpec("PLAYER_HEAD", 1, "<gold>主人分身（玩家模型）", List.of("<gray>以真人玩家实体形象出现", "<gray>实时镜像主人自身皮肤"), false, false, null, null, "mirror", null, List.of(), null, Map.of(), null, null)
+            new GuiItemSpec("PLAYER_HEAD", 1, "<gold>主人分身（玩家模型）", List.of("<gray>以真人玩家实体形象出现", "<gray>实时镜像主人自身皮肤"), false, false, null, null, "mirror", null, List.of(), null, Map.of(), null, null, null, null, null, false, null, null, null, List.of(), List.of(), List.of(), List.of(), List.of())
         ));
         map.put("crimson-mage", new SkinEntry(
             "<red>绯红术士",
             EntityModelType.ARMOR_STAND,
             null,
             GuiItemSpec.simple("REDSTONE_BLOCK"),
-            new GuiItemSpec("LEATHER_CHESTPLATE", 1, null, List.of(), false, false, null, null, null, "#D12828", List.of(), null, Map.of(), null, null),
-            new GuiItemSpec("LEATHER_LEGGINGS", 1, null, List.of(), false, false, null, null, null, "#8C1515", List.of(), null, Map.of(), null, null),
-            new GuiItemSpec("LEATHER_BOOTS", 1, null, List.of(), false, false, null, null, null, "#450808", List.of(), null, Map.of(), null, null),
+            new GuiItemSpec("LEATHER_CHESTPLATE", 1, null, List.of(), false, false, null, null, null, "#D12828", List.of(), null, Map.of(), null, null, null, null, null, false, null, null, null, List.of(), List.of(), List.of(), List.of(), List.of()),
+            new GuiItemSpec("LEATHER_LEGGINGS", 1, null, List.of(), false, false, null, null, null, "#8C1515", List.of(), null, Map.of(), null, null, null, null, null, false, null, null, null, List.of(), List.of(), List.of(), List.of(), List.of()),
+            new GuiItemSpec("LEATHER_BOOTS", 1, null, List.of(), false, false, null, null, null, "#450808", List.of(), null, Map.of(), null, null, null, null, null, false, null, null, null, List.of(), List.of(), List.of(), List.of(), List.of()),
             "aetherminions.skin.crimson_mage",
-            new GuiItemSpec("BLAZE_POWDER", 1, "<red>绯红术士皮肤", List.of("<gray>烈焰红主题装扮"), false, false, null, null, null, null, List.of(), null, Map.of(), null, null)
+            new GuiItemSpec("BLAZE_POWDER", 1, "<red>绯红术士皮肤", List.of("<gray>烈焰红主题装扮"), false, false, null, null, null, null, List.of(), null, Map.of(), null, null, null, null, null, false, null, null, null, List.of(), List.of(), List.of(), List.of(), List.of())
         ));
         return new SkinsConfig(map);
     }

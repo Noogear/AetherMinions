@@ -7,6 +7,8 @@ import org.bukkit.OfflinePlayer;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -33,22 +35,41 @@ public final class WorthService {
         if (item == null || item.getType() == Material.AIR) {
             return 0.0;
         }
-        for (PriceValuationProvider provider : providers) {
-            try {
-                double p = provider.unitSellPrice(item, seller);
-                if (p > 0.0) {
-                    return p;
+        List<String> priority = config.main().hooks().worthPriority();
+        for (String source : priority) {
+            if (source == null || source.isBlank()) {
+                continue;
+            }
+            switch (source.trim().toUpperCase(Locale.ROOT)) {
+                case "EXTERNAL" -> {
+                    for (PriceValuationProvider provider : providers) {
+                        try {
+                            double p = provider.unitSellPrice(item, seller);
+                            if (p > 0.0) {
+                                return p;
+                            }
+                        } catch (Throwable ignored) {
+                        }
+                    }
                 }
-            } catch (Throwable ignored) {
+                case "AETHER_CHESTS" -> {
+                    if (config.main().gameplay().useAetherChestsPriceProvider()) {
+                        double chestPrice = AetherChestsBridge.quoteUnitPrice(item, seller);
+                        if (chestPrice > 0.0) {
+                            return chestPrice;
+                        }
+                    }
+                }
+                case "LOCAL" -> {
+                    Map<Material, Double> worth = config.worthMap();
+                    double localPrice = worth.getOrDefault(item.getType(), 0.0);
+                    if (localPrice > 0.0) {
+                        return localPrice;
+                    }
+                }
+                default -> {}
             }
         }
-        if (config.main().gameplay().useAetherChestsPriceProvider()) {
-            double chestPrice = AetherChestsBridge.quoteUnitPrice(item, seller);
-            if (chestPrice > 0.0) {
-                return chestPrice;
-            }
-        }
-        Map<Material, Double> worth = config.worthMap();
-        return worth.getOrDefault(item.getType(), 0.0);
+        return 0.0;
     }
 }

@@ -1,4 +1,7 @@
-# 工偶食物喂食菜单
+# 工偶食物投喂
+# 虚拟容器: feed-tray (放置食物槽位，关闭时自动返还剩余食物)
+# 占位符: 无动态占位符
+# 动作: call: confirm-feed / back / close
 title: '<lang:ui-menus.feed-food.title>'
 title-update: 0
 options:
@@ -6,13 +9,13 @@ options:
   shared-pane: false
 events:
   open:
-  - 'sound: minecraft:block.chest.open'
+  - 'sound: preset:menu-open'
   close:
-  - 'sound: minecraft:block.chest.close'
+  - 'sound: preset:menu-close'
 layout:
-- '`#########`'
-- '`#.......#`'
-- '`###C#B###`'
+- '#########'
+- '#.......#'
+- '###C#B###'
 icons:
   '#':
     display:
@@ -30,7 +33,7 @@ icons:
       - '<lang:ui-menus.feed-food.confirm-lore>'
     actions:
       all:
-      - 'sound: minecraft:ui.button.click'
+      - 'sound: preset:ui-click'
       - 'call: confirm-feed'
   B:
     display:
@@ -38,5 +41,5 @@ icons:
       name: '<lang:ui-menus.feed-food.back-name>'
     actions:
       all:
-      - 'sound: minecraft:ui.button.click'
+      - 'sound: preset:ui-click'
       - back

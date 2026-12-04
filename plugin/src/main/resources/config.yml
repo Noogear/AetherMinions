@@ -2,11 +2,27 @@
 # AetherMinions 主配置文件
 # 专为 Paper & Folia 1.21.4+ ~ 26.3 打造的高性能分片异步纯发包工偶插件
 # ==============================================================================
-config-version: 2
+config-version: 3
 
 locale: "zh_CN"
 
-# 数据存储配置（支持 SQLITE WAL / MYSQL / MARIADB）
+# 命令名、别名与给予上限配置（修改主命令或别名后需重启服务器生效）
+commands:
+  player-command: "minion"
+  player-aliases:
+    - "minions"
+    - "am"
+  player-description: "Open AetherMinions control menu"
+  admin-command: "aetherminions"
+  admin-aliases:
+    - "aminion"
+    - "adminminion"
+    - "aminions"
+  admin-description: "AetherMinions admin command"
+  max-give-level: 100
+  max-give-amount: 64
+
+# 数据存储配置（支持 SQLITE WAL / MYSQL / MARIADB / POSTGRESQL）
 database:
   type: SQLITE
   file: "data/storage.db"
@@ -18,6 +34,11 @@ database:
   table-prefix: "aetherminions_"
   max-pool-size: 4
   auto-save-interval-ticks: 600
+  # 高级 HikariCP / SQLite 参数（通常保持默认即可）
+  # connection-timeout-ms: 10000
+  # sqlite-journal-mode: WAL
+  # sqlite-busy-timeout-ms: 5000
+  # ssl-mode: ""
 
 # 分片调度、Region预算、发包追踪与交互性能参数
 performance:
@@ -48,12 +69,40 @@ gameplay:
   keep-stats-on-pickup: true
   keep-hunger-on-pickup: true
   number-format: "#,##0.00"
-  allow-leader-break-other-minions: true
   sync-protection-check-on-work: true
   compact-number-format: true
   sell-notify-interval-ticks: 12000
   sales-window-seconds: 600
   max-pickup-delay: 32767
+  # 是否严格仅允许 feed-foods 中配置的食物（true=禁止未配置的原版食物）
+  strict-feed-foods: false
+  # strict-feed-foods=false 时，未配置的原版可食用物品默认恢复的饱食度
+  fallback-edible-restore: 8
+  # 是否允许直接投入原版煤炭块/岩浆桶作为燃料（false=仅允许带插件标签的专属燃料物品）
+  allow-vanilla-fuels: true
+  # 两个工偶之间的最小放置间距（单位：方块，0 表示仅禁止重叠在同格）
+  min-placement-distance: 0.0
+  # 审计操作日志保留天数与最大行数（启动时自动清理，0 表示不限）
+  audit-log-retention-days: 30
+  audit-log-max-rows: 0
+  # 是否优先使用 Paper 原生 Dialog 输入框（关闭则使用铁砧输入UI）
+  prefer-dialog: false
+  # 是否允许添加缓存过的离线玩家作为工偶信任成员
+  allow-offline-trust: true
+  # 全局最小工作间隔（tick）与每次有效作业消耗饱食度
+  min-action-interval-ticks: 4
+  hunger-cost-per-cycle: 1
+  # 离线收益补算单次最大周期上限
+  max-offline-cycles: 100000
+  # 各操作二次确认菜单开关及高额消费阈值（0 表示不按金额触发）
+  confirm:
+    pickup: true
+    sell-all: true
+    drop-all: true
+    remove-trust: true
+    buy-minion: false
+    upgrade: false
+    high-cost-threshold: 0.0
   # 玩家自带附魔工具槽与可选耐久消耗配置
   tools:
     enabled: true
@@ -63,6 +112,11 @@ gameplay:
     prevent-break: true
     allow-mending: true
     efficiency-speed-bonus-per-level: 0.06
+    max-speed-reduction: 0.55
+    mending-repair-per-exp: 2
+    lure-bonus-chance-per-level: 12
+    sharpness-base-damage: 0.5
+    sharpness-damage-per-level: 0.5
   # 离线收益补算（不强载区块，上线或区块加载时按饱食/存储/耐久上限折算）
   offline-catchup:
     enabled: false
@@ -104,6 +158,8 @@ gameplay:
     paused-crouch: true
     # 劳作后注视目标停留的 tick 数（之后恢复朝向）
     focus-look-hold-ticks: 30
+    # 闲置随机转头观望概率（0~100%）
+    idle-look-chance-percent: 35
 
 # 原生纯发包全息（TextDisplay）样式与内容配置
 hologram:
@@ -134,6 +190,19 @@ hologram:
     hungry-icon-material: "COOKED_BEEF"
     paused-icon-material: "BARRIER"
     full-icon-material: "CHEST"
+    alert-icon-transform: "FIXED"
+
+# 数字简化与货币格式配置（支持 locale / compact-step / compact-suffixes / currency-symbol 等）
+number-formatting:
+  locale: "en_US"
+  compact: true
+  precision: 2
+  rounding-mode: HALF_UP
+  compact-step: 1000
+  compact-suffixes: ["", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc"]
+  currency-symbol: ""
+  currency-prefix: true
+  currency-separator: ""
 
 # 新放置工偶的默认开关设置
 defaults:
@@ -152,6 +221,7 @@ world-filter:
 # 放置数量上限与权限组配置
 place-limits:
   per-job-type-limit: false
+  default-limit: 1
   max-per-region: 0
   max-per-chunk: 0
   groups:
@@ -161,6 +231,25 @@ place-limits:
       limit: 6
     - permission: "aetherminions.limit.mvp"
       limit: 12
+
+# 第三方钩子开关与领地/估值优先级配置
+hooks:
+  vault-enabled: true
+  rose-stacker-enabled: true
+  skins-restorer-enabled: true
+  placeholder-api-enabled: true
+  region-quota-priority:
+    - "SuperiorSkyblock2"
+    - "BentoBox"
+    - "Dominion"
+    - "Residence"
+    - "Lands"
+    - "PlotSquared"
+    - "WorldGuard"
+  worth-priority:
+    - "EXTERNAL"
+    - "AETHER_CHESTS"
+    - "LOCAL"
 
 # 默认工偶放置物品外观（单个工种也可在 jobs/*.yml 中覆盖）
 default-place-item:

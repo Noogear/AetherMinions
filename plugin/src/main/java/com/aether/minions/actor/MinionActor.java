@@ -17,7 +17,7 @@ import com.aether.minions.api.model.MinionSnapshot;
 import com.aether.minions.api.model.MinionStorageEntry;
 import com.aether.minions.api.model.MinionUpgradeEntry;
 import com.aether.minions.job.ToolSupport;
-import com.aether.common.metrics.SlidingSalesTracker;
+import com.aether.common.metrics.SlidingWindowCounter;
 import com.aether.common.format.NumberFormatUtil;
 import io.github.retrooper.packetevents.util.SpigotConversionUtil;
 import com.aether.packet.PacketItemFactory;
@@ -35,7 +35,7 @@ import com.aether.minions.packet.AnimationStyle;
 import com.aether.packet.EntityIdAllocator;
 import com.aether.minions.packet.MinionSceneNode;
 import com.aether.packet.PacketInteractionRouter;
-import com.aether.runtime.loop.ShardedEventLoop;
+import com.aether.loop.ShardedEventLoop;
 import com.aether.minions.storage.MinionStorage;
 import com.github.retrooper.packetevents.protocol.player.EquipmentSlot;
 import com.github.retrooper.packetevents.protocol.player.UserProfile;
@@ -106,7 +106,7 @@ public final class MinionActor {
     final Set<UUID> trustedPlayers = new LinkedHashSet<>();
     final List<MinionStorageEntry> storage = new ArrayList<>();
     final List<MinionUpgradeEntry> upgrades = new ArrayList<>();
-    final SlidingSalesTracker salesTracker = new SlidingSalesTracker();
+    final SlidingWindowCounter salesTracker = new SlidingWindowCounter();
     static final int FLAG_COMPACTOR = 1;
     static final int FLAG_AUTO_SMELTER = 1 << 1;
     static final int FLAG_AUTO_SELLER = 1 << 2;
@@ -118,7 +118,7 @@ public final class MinionActor {
     volatile boolean dormant = false;
 
     // Event-driven compiled tick state (zero per-tick NBT deserialization, zero map/list scans)
-    final boolean toolSupported;
+    boolean toolSupported;
     long compiledConfigRev = -1L;
     @Nullable JobSpec compiledJob;
     @Nullable JobSpec.JobLevelSpec compiledLevel;
@@ -171,7 +171,7 @@ public final class MinionActor {
         if (stored.storage() != null) {
             this.storage.addAll(stored.storage());
         }
-        this.toolSupported = ToolSupport.supportsTool(strategy.id());
+        this.toolSupported = false;
         this.customToolBytes = stored.customToolBytes();
         this.cachedCustomTool = ToolSupport.deserializeTool(this.customToolBytes);
         this.lastWorkAt = stored.lastWorkAt() > 0L ? stored.lastWorkAt() : System.currentTimeMillis();
@@ -236,18 +236,18 @@ public final class MinionActor {
         }
     }
 
-    public SlidingSalesTracker salesTracker() {
+    public SlidingWindowCounter salesTracker() {
         return salesTracker;
     }
 
     public double recentSalesRevenue() {
         long windowMs = services.config().main().gameplay().salesWindowSeconds() * 1000L;
-        return salesTracker.snapshot(System.currentTimeMillis(), windowMs).revenueDouble();
+        return salesTracker.snapshot(System.currentTimeMillis(), windowMs).valueDouble();
     }
 
     public long recentSalesItems() {
         long windowMs = services.config().main().gameplay().salesWindowSeconds() * 1000L;
-        return salesTracker.snapshot(System.currentTimeMillis(), windowMs).soldItems();
+        return salesTracker.snapshot(System.currentTimeMillis(), windowMs).count();
     }
 
     public @Nullable ItemStack customTool() {
@@ -313,6 +313,7 @@ public final class MinionActor {
         this.compiledConfigRev = cfg.revision();
         this.compiledJob = cfg.job(jobId);
         this.compiledLevel = compiledJob != null ? compiledJob.levelConfig(level) : null;
+        this.toolSupported = ToolSupport.supportsTool(compiledJob);
 
         int flags = 0;
         long earliestExpiry = Long.MAX_VALUE;
@@ -347,7 +348,8 @@ public final class MinionActor {
 
         int baseInterval = compiledLevel != null ? compiledLevel.actionIntervalTicks() : 40;
         double toolSpeedMul = ToolSupport.speedMultiplier(strategy.id(), cachedCustomTool, toolCfg);
-        this.compiledEffectiveInterval = Math.max(4, (int) Math.round(baseInterval * toolSpeedMul * fuelSpeedMul));
+        int minInterval = Math.max(1, cfg.main().gameplay().minActionIntervalTicks());
+        this.compiledEffectiveInterval = Math.max(minInterval, (int) Math.round(baseInterval * toolSpeedMul * fuelSpeedMul));
     }
 
     public @Nullable MinionUpgradeEntry installUpgrade(UUID actorId, String actorName, MinionUpgradeEntry next) {
@@ -527,6 +529,7 @@ public final class MinionActor {
             actionTicks = 0;
             boolean blockedByFullStorage = strategy.requiresAvailableStorage()
                 && !lv.autoSell()
+                && !hasActiveUpgrade("auto_seller")
                 && settings.storageEnabled()
                 && linkedChest == null
                 && remainingStorageCapacity(lv) <= 0
@@ -588,7 +591,8 @@ public final class MinionActor {
     }
 
     void advanceIdleHeadLook(MainConfig main, JobSpec.JobLevelSpec lv) {
-        if (focusHoldTicksRemaining > 0 || !strategy.allowsIdleHeadLook() || sceneNode == null) {
+        boolean idleLookAllowed = compiledJob != null ? compiledJob.allowsIdleHeadLook() : strategy.allowsIdleHeadLook();
+        if (focusHoldTicksRemaining > 0 || !idleLookAllowed || sceneNode == null) {
             return;
         }
         moveTicks++;
@@ -596,7 +600,8 @@ public final class MinionActor {
             return;
         }
         moveTicks = 0;
-        if (ThreadLocalRandom.current().nextInt(100) < 35) {
+        int chance = main.gameplay().visuals().idleLookChancePercent();
+        if (chance > 0 && ThreadLocalRandom.current().nextInt(100) < chance) {
             MinionFacing[] values = MinionFacing.values();
             MinionFacing look = values[ThreadLocalRandom.current().nextInt(values.length)];
             List<PacketWrapper<?>> rot = new ArrayList<>(2);
@@ -622,7 +627,8 @@ public final class MinionActor {
         Component rendered = services.config().messages().deserialize(
             raw,
             MessageBundle.unparsed("owner", ownerName),
-            MessageBundle.unparsed("name", customName)
+            MessageBundle.unparsed("name", customName),
+            MessageBundle.unparsed("stat", String.valueOf(stats))
         );
         sceneNode.setTalkOverlay(rendered);
         activeTalkTicksRemaining = main.gameplay().talkDurationSeconds() * 20;
@@ -642,8 +648,9 @@ public final class MinionActor {
         MainConfig main = services.config().main();
         boolean changed = false;
 
-        if (outcome.consumeHunger() && !main.gameplay().disableHunger() && hunger > 0) {
-            hunger = Math.max(0, hunger - 1);
+        int hungerCost = job.resolveHungerCost(main.gameplay().hungerCostPerCycle());
+        if (outcome.consumeHunger() && !main.gameplay().disableHunger() && hunger > 0 && hungerCost > 0) {
+            hunger = Math.max(0, hunger - hungerCost);
             changed = true;
         }
         if (outcome.workCount() > 0) {
@@ -652,7 +659,7 @@ public final class MinionActor {
             changed = true;
             MainConfig.ToolSettings toolCfg = main.gameplay().tools();
             if (toolCfg.enabled() && toolCfg.consumeDurability() && customToolBytes != null
-                && ToolSupport.supportsTool(strategy.id())) {
+                && ToolSupport.supportsTool(job)) {
                 ItemStack currentTool = this.cachedCustomTool;
                 ToolSupport.DurabilityOutcome dmg = ToolSupport.consumeDurability(
                     currentTool, outcome.workCount(), this.exp, toolCfg
@@ -668,10 +675,10 @@ public final class MinionActor {
                     if (dmg.status() == ToolSupport.DurabilityStatus.PAUSED_LOW_DURABILITY) {
                         this.settings = this.settings.withWorking(false);
                         log(id, customName, MinionLogType.TOOL_BREAK, "PAUSED_LOW_DURABILITY");
-                        services.notifyOwner(ownerId, "tool-paused-durability", MessageBundle.unparsed("name", customName));
+                        services.notifyOwner(ownerId, "tool.paused-durability", MessageBundle.unparsed("name", customName));
                     } else if (dmg.status() == ToolSupport.DurabilityStatus.BROKEN) {
                         log(id, customName, MinionLogType.TOOL_BREAK, "BROKEN");
-                        services.notifyOwner(ownerId, "tool-broken", MessageBundle.unparsed("name", customName));
+                        services.notifyOwner(ownerId, "tool.broken", MessageBundle.unparsed("name", customName));
                     }
                 }
             }
@@ -685,7 +692,7 @@ public final class MinionActor {
             this.linkedChest = null;
             changed = true;
             log(id, customName, MinionLogType.UNLINK_CHEST, "INVALIDATED");
-            services.notifyOwner(ownerId, "chest-invalidated", MessageBundle.unparsed("name", customName));
+            services.notifyOwner(ownerId, "chest.invalidated", MessageBundle.unparsed("name", customName));
         }
 
         if (outcome.preSoldCount() > 0 && outcome.preSoldGross() > 0.0) {
@@ -739,10 +746,11 @@ public final class MinionActor {
             }
         }
 
+        boolean trackLook = compiledJob != null ? compiledJob.allowsIdleHeadLook() : strategy.allowsIdleHeadLook();
         if (outcome.focusPoint() != null
             && sceneNode != null
             && main.gameplay().visuals().targetLookTracking()
-            && strategy.allowsIdleHeadLook()) {
+            && trackLook) {
             List<PacketWrapper<?>> look = sceneNode.buildLookAtPackets(outcome.focusPoint());
             if (!look.isEmpty()) {
                 services.sendNodeUpdatePackets(id, look);
@@ -812,7 +820,7 @@ public final class MinionActor {
             if (job.extras().sellerNotify() && summary.netMoney() >= job.extras().sellerMinNotifyMoney()) {
                 services.notifyOwner(
                     ownerId,
-                    "seller-auto-sold",
+                    "storage.seller-auto-sold",
                     MessageBundle.unparsed("name", customName),
                     MessageBundle.unparsed("amount", String.valueOf(summary.itemsSold())),
                     MessageBundle.unparsed("money", formatNumber(summary.netMoney())),

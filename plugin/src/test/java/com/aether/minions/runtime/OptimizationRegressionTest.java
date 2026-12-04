@@ -1,6 +1,6 @@
 package com.aether.minions.runtime;
 
-import com.aether.runtime.loop.TickWheel;
+import com.aether.loop.TickWheel;
 import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.atomic.AtomicInteger;

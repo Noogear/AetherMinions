@@ -11,7 +11,7 @@ import com.aether.minions.config.JobSpec;
 import com.aether.minions.config.MainConfig;
 import com.aether.minions.runtime.MinionRuntime;
 import com.aether.minions.service.MinionServiceImpl;
-import com.aether.runtime.inventory.InventoryDrops;
+import com.aether.item.InventoryDrops;
 import net.kyori.adventure.text.Component;
 import net.momirealms.sparrow.ui.window.Window;
 import org.bukkit.Location;
@@ -25,7 +25,7 @@ import java.util.UUID;
 import java.util.function.Predicate;
 
 /**
- * Declarative GUI facade powering all 13 AetherMinions menus via {@link DeclarativeMenuHost},
+ * Declarative GUI facade powering all 14 AetherMinions menus via {@link DeclarativeMenuHost},
  * {@link MinionMenuDataSources}, and {@link MinionMenuActions}.
  */
 public final class SparrowMenuEngine {
@@ -49,6 +49,14 @@ public final class SparrowMenuEngine {
             .install(new MinionMenuDataSources(runtime), this.actions)
             .build();
         this.menuRegistry = this.menuHost.registry();
+        this.menuRegistry.setSoundPresetPlayer((player, key) -> {
+            var sounds = runtime.config().sounds();
+            if (sounds != null && sounds.sounds().containsKey(key)) {
+                sounds.play(player, key);
+                return true;
+            }
+            return false;
+        });
         syncMenusIfNeeded();
     }
 
@@ -121,7 +129,8 @@ public final class SparrowMenuEngine {
                 actor.rotateClockwise(player.getUniqueId(), player.getName());
                 MinionSnapshot after = actor.snapshot();
                 runtime.scheduler().runForEntity(player, () -> {
-                    runtime.config().messages().send(player, "minion.rotated", MessageBundle.unparsed("facing", after.facing().name()));
+                    String facingLbl = MenuSupport.localizeFacing(runtime.config().messages(), player.locale(), after.facing());
+                    runtime.config().messages().send(player, "minion.rotated", MessageBundle.unparsed("facing", facingLbl));
                     runtime.config().sounds().play(player, "minion-rotated");
                 }, null);
             });
@@ -159,7 +168,7 @@ public final class SparrowMenuEngine {
             });
             case QUICK_SELL -> {
                 JobSpec job = runtime.config().job(snap.jobId());
-                if (job == null || !job.levelConfig(snap.level()).sellAbility()) {
+                if (!JobSpec.hasSellAbility(job, snap)) {
                     runtime.config().messages().send(player, "upgrade.requires-higher");
                     runtime.config().sounds().play(player, "error");
                     return;
@@ -170,9 +179,9 @@ public final class SparrowMenuEngine {
                         if (summary.itemsSold() > 0) {
                             runtime.config().messages().send(
                                 player,
-                                "storage-sold",
+                                "storage.sold",
                                 MessageBundle.unparsed("count", String.valueOf(summary.itemsSold())),
-                                MessageBundle.unparsed("money", NumberFormatUtil.formatPattern(summary.netMoney(), runtime.config().main().gameplay().numberFormat())),
+                                MessageBundle.unparsed("money", runtime.config().formatMoney(summary.netMoney())),
                                 MessageBundle.unparsed("tax", String.valueOf(summary.taxPercent()))
                             );
                             runtime.config().sounds().play(player, "storage-sold");
@@ -209,9 +218,11 @@ public final class SparrowMenuEngine {
     ) {
         MessageBundle msgs = runtime.config().messages();
         Locale loc = player.locale();
+        boolean preferDialog = runtime.config().main().gameplay().preferDialog();
         menuHost.openAnvilOrDialog(
             parent,
             player,
+            preferDialog,
             title,
             Component.empty(),
             initialText,
@@ -223,9 +234,44 @@ public final class SparrowMenuEngine {
         );
     }
 
+    boolean shouldConfirm(String action, double cost) {
+        var confirm = runtime.config().main().gameplay().confirm();
+        if (confirm.highCostThreshold() > 0.0 && cost >= confirm.highCostThreshold()) {
+            return true;
+        }
+        return switch (action) {
+            case "pickup" -> confirm.pickup();
+            case "sell-all" -> confirm.sellAll();
+            case "drop-all" -> confirm.dropAll();
+            case "remove-trust" -> confirm.removeTrust();
+            case "buy" -> confirm.buyMinion();
+            case "upgrade" -> confirm.upgrade();
+            default -> false;
+        };
+    }
+
     private void openDeclarative(String menuId, @Nullable Window parent, Player player, MenuSession session) {
         syncMenusIfNeeded();
         menuHost.openOrNavigate(menuId, parent, player, session);
+    }
+
+    void openConfirm(
+        @Nullable Window parent,
+        Player player,
+        String titleKey,
+        String bodyKey,
+        Runnable onConfirm,
+        net.kyori.adventure.text.minimessage.tag.resolver.TagResolver... resolvers
+    ) {
+        MessageBundle msgs = runtime.config().messages();
+        Locale loc = player.locale();
+        MenuSession session = MenuSession.builder()
+            .contextTag("confirm")
+            .attr(MenuSupport.CONFIRM_CALLBACK, onConfirm)
+            .componentVar("title", msgs.render(loc, titleKey, resolvers))
+            .componentVar("body", msgs.render(loc, bodyKey, resolvers))
+            .build();
+        openDeclarative("confirm", parent, player, session);
     }
 
     public void openMainMenu(Player player) {
@@ -311,11 +357,7 @@ public final class SparrowMenuEngine {
     void openParticlesMenu(Player player, UUID minionId, @Nullable Window parent) {
         MinionActor actor = runtime.actor(minionId);
         if (actor == null) return;
-        MenuSession session = MenuSession.builder()
-            .contextTag("particles")
-            .attr(MenuSupport.MINION_ACTOR, actor)
-            .build();
-        openDeclarative("particles", parent, player, session);
+        openDeclarative("particles", parent, player, MenuSupport.buildReactiveMinionSession(runtime, player, actor, "particles"));
     }
 
     public void openLogsMenu(Player player, boolean allServer) {

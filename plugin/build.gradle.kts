@@ -11,13 +11,18 @@ dependencies {
     implementation(libs.aether.config.yaml)
     implementation(libs.aether.config.paper)
     implementation(libs.aether.common)
+    implementation(libs.aether.loop)
     implementation(libs.aether.runtime)
     implementation(libs.aether.database)
+    implementation("com.zaxxer:HikariCP") {
+        exclude(group = "org.slf4j", module = "slf4j-api")
+    }
     implementation(libs.aether.packet)
     implementation(libs.aether.hook)
     implementation(libs.aether.item)
     implementation(libs.aether.gui)
     implementation(libs.aether.command)
+    implementation(libs.aether.math)
 
     compileOnly(libs.paper.api)
     compileOnly(libs.packetevents.spigot)
@@ -44,7 +49,7 @@ extra["aetherRelocatePrefix"] = "com.aether.minions"
 extra["aetherMainClass"] = "com.aether.minions.AetherMinionsPlugin"
 extra["aetherLoaderClass"] = "com.aether.minions.loader.AetherMinionsLoader"
 extra["aetherLoaderExclude"] = "com/aether/minions/loader/**"
-extra["aetherRelocatePackages"] = listOf("protection", "config", "common", "runtime", "database", "packet", "hook", "item", "gui", "command")
+extra["aetherRelocatePackages"] = listOf("protection", "config", "common", "loop", "runtime", "database", "packet", "hook", "item", "gui", "command", "math")
 extra["aetherIncludeSparrow"] = true
 extra["aetherSlimProjects"] = listOf(":api")
 

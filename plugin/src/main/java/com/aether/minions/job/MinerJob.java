@@ -105,10 +105,11 @@ public final class MinerJob implements JobStrategy {
             }
         } else if ("FRONT_PLANE".equals(scanMode)) {
             int halfH = Math.max(0, (extras.minerPlaneHeight() - 1) / 2);
+            int halfW = Math.max(0, (extras.minerPlaneWidth() - 1) / 2);
             int latX = facing.stepZ();
             int latZ = facing.stepX();
             for (int i = 1; i <= range; i++) {
-                for (int side = -1; side <= 1; side++) {
+                for (int side = -halfW; side <= halfW; side++) {
                     int tx = origin.x() + facing.stepX() * i + latX * side;
                     int tz = origin.z() + facing.stepZ() * i + latZ * side;
                     if (!RegionJobSupport.isBlockLoaded(world, tx, tz)) {
@@ -142,6 +143,10 @@ public final class MinerJob implements JobStrategy {
             }
         }
 
+        int maxBlocks = extras.minerMaxBlocksPerCycle();
+        if (maxBlocks > 0 && candidates.size() > maxBlocks) {
+            candidates = new ArrayList<>(candidates.subList(0, maxBlocks));
+        }
         if (candidates.isEmpty() || !RegionJobSupport.firePreWorkEvent(snapshot, candidates, List.of(), List.of())) {
             return;
         }

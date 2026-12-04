@@ -71,7 +71,9 @@ public final class WorldAndPlayerBridge implements Listener {
         runtime.onlineOwners().markOnline(player.getUniqueId());
         runtime.updateOwnerName(player.getUniqueId(), player.getName());
         runtime.triggerOfflineCatchupForOwner(player);
-        runtime.skinService().cachePlayerTextures(player);
+        if (runtime.skinService().refreshIfChanged(player)) {
+            runtime.handleOwnerSkinUpdate(player.getUniqueId());
+        }
         runtime.spatialIndex().trackPlayerJoinOrTeleport(player, player.getLocation(), runtime.shardGroup().primaryShard());
     }
 
@@ -84,6 +86,7 @@ public final class WorldAndPlayerBridge implements Listener {
         runtime.spatialIndex().untrackPlayer(uuid);
         runtime.interactionRouter().clearPlayerDebounce(uuid);
         runtime.limits().invalidate(uuid);
+        runtime.invalidatePlayerPapiCaches(uuid);
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -110,13 +113,20 @@ public final class WorldAndPlayerBridge implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onWorldChange(PlayerChangedWorldEvent event) {
         Player player = event.getPlayer();
+        if (runtime.skinService().refreshIfChanged(player)) {
+            runtime.handleOwnerSkinUpdate(player.getUniqueId());
+        }
         runtime.spatialIndex().trackPlayerJoinOrTeleport(player, player.getLocation(), runtime.shardGroup().primaryShard());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onPlayerRespawn(PlayerRespawnEvent event) {
+        Player player = event.getPlayer();
+        if (runtime.skinService().refreshIfChanged(player)) {
+            runtime.handleOwnerSkinUpdate(player.getUniqueId());
+        }
         runtime.spatialIndex().trackPlayerJoinOrTeleport(
-            event.getPlayer(),
+            player,
             event.getRespawnLocation(),
             runtime.shardGroup().primaryShard()
         );
@@ -307,9 +317,19 @@ public final class WorldAndPlayerBridge implements Listener {
                 return;
             }
         }
+        int maxArea = runtime.limits().maxPerArea(player);
+        if (maxArea != Integer.MAX_VALUE) {
+            int radiusChunks = runtime.config().main().placeLimits().areaLimitRadiusChunks();
+            int areaCount = runtime.countAreaMinions(targetPos.world(), targetPos.chunkX(), targetPos.chunkZ(), radiusChunks);
+            if (areaCount >= maxArea) {
+                runtime.config().messages().send(player, "minion.limit-area-reached", MessageBundle.unparsed("max", String.valueOf(maxArea)));
+                runtime.config().sounds().play(player, "error");
+                return;
+            }
+        }
         int maxRegion = runtime.limits().maxPerRegion(player);
         if (maxRegion != Integer.MAX_VALUE) {
-            var regionId = runtime.regionQuotaBridge().resolveRegion(targetBlock.getLocation());
+            var regionId = runtime.regionQuotaService().resolveRegion(targetBlock.getLocation());
             if (regionId != null) {
                 int regionCount = runtime.countRegionMinions(regionId, targetPos.world());
                 if (regionCount >= maxRegion) {

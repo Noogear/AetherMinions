@@ -6,11 +6,11 @@ import com.aether.protection.ProviderDecision;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
 
+import java.util.UUID;
+
 /**
- * Routes AetherChests-managed blocks through its own access rules instead of synthetic probes.
- * Returns {@link ProviderDecision#ABSTAIN} for non-AetherChest locations so external region/island
- * probes evaluate them normally, and authoritative {@link ProviderDecision#ALLOW} / {@link ProviderDecision#DENY}
- * for AetherChest carriers.
+ * Routes AetherChests-managed blocks through its own ownership/access rules instead of synthetic probes,
+ * supporting both online {@link Player} checks and offline {@link UUID} minion checks.
  */
 public final class AetherChestsProtectionProvider implements ProtectionProvider {
 
@@ -32,17 +32,14 @@ public final class AetherChestsProtectionProvider implements ProtectionProvider 
     }
 
     @Override
-    public boolean canPlace(Player player, Location location) {
-        return !AetherChestsBridge.isAetherChest(location);
-    }
-
-    @Override
-    public boolean canBreak(Player player, Location location) {
-        return !AetherChestsBridge.isAetherChest(location) || AetherChestsBridge.canAccess(player, location);
-    }
-
-    @Override
-    public boolean canOpenContainer(Player player, Location location) {
-        return !AetherChestsBridge.isAetherChest(location) || AetherChestsBridge.canAccess(player, location);
+    public ProviderDecision checkOffline(ProtectionAction action, UUID playerId, Location location) {
+        if (!AetherChestsBridge.isAetherChest(location)) {
+            return ProviderDecision.ABSTAIN;
+        }
+        return switch (action) {
+            case PLACE -> ProviderDecision.DENY;
+            case BREAK, OPEN_CONTAINER, INTERACT ->
+                AetherChestsBridge.canAccessOffline(playerId, location) ? ProviderDecision.ALLOW : ProviderDecision.DENY;
+        };
     }
 }

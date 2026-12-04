@@ -15,6 +15,7 @@ minion:
   limit-reached: "<red>你的工偶部署数量已达上限 (<yellow><max></yellow>)。"
   limit-region-reached: "<red>当前岛屿或领地内的工偶数量已达上限 (<gold><max></gold>)。"
   limit-chunk-reached: "<red>当前区块内的工偶数量已达上限 (<gold><max></gold>)。"
+  limit-area-reached: "<red>周边区域内的工偶数量已达上限 (<gold><max></gold>)。"
   protection-denied: "<red>你无权在此保护区域内部署或操作工偶。"
   nearby-exists: "<red>该位置或附近已存在工偶，请勿重叠放置。"
   too-close: "<red>距离附近其他工偶过近，至少需保持 <yellow><min></yellow> 格间距。"
@@ -106,6 +107,7 @@ tool:
   broken: "<red>工偶 <aqua><name></aqua> 装备的工具已损坏。"
 
 admin:
+  opened-shop: "<green>已为 <aqua><count></aqua> 名玩家打开工偶商店。"
   gave: "<green>已给予 <aqua><player></aqua> <yellow><amount>x <job> (Lv.<level>)</yellow>。"
   upgrade-unknown: "<red>未知的工偶升级模块: <white><module></white>。"
   upgrade-gave: "<green>已向 <aqua><count></aqua> 名玩家发放 <yellow><amount>x <module></yellow>。"
@@ -478,3 +480,37 @@ ui-menus:
     empty-name: "<gray>暂无操作记录"
     empty-lore:
       - "<gray>产生放置、升级或售卖记录后会显示在这里"
+
+command:
+  invalid-job: "<red>未知的工偶职业：<white><job></white>。"
+  module:
+    compactor: "<gold>压缩模块</gold>"
+    auto_smelter: "<gold>自动熔炼模块</gold>"
+    auto_seller: "<gold>自动售卖模块</gold>"
+    range_expander: "<aqua>范围扩展模块</aqua>"
+    fuel_coal: "<gray>煤炭燃料</gray>"
+    fuel_lava: "<gold>岩浆燃料</gold>"
+    fuel_plasma: "<light_purple>等离子燃料</light_purple>"
+  desc:
+    root: "打开工偶主菜单"
+    list: "打开我的工偶列表菜单"
+    shop: "打开工偶商店"
+    openinv: "按序号打开指定工偶仓库"
+    logs: "查看个人工偶操作记录"
+    admin-root: "打开工偶管理菜单"
+    admin-list: "查看全服或指定玩家的工偶"
+    admin-openshop: "为指定玩家打开工偶商店"
+    admin-logs: "查看全服工偶操作记录"
+    admin-give: "给予玩家指定职业与等级的工偶"
+    admin-giveupgrade: "给予玩家工偶升级模块或燃料"
+    admin-reload: "重载配置、语言、菜单、工种与皮肤"
+    admin-stats: "查看异步分片与在线工偶统计"
+  help-header: "<gradient:#38bdf8:#34d399><bold>═══ /<root> 命令帮助</bold></gradient> <gray>(<page>/<total_pages> · 共 <total> 条)</gray>"
+  help-entry: " <btn_suggest:'/<root> <literal> ':'<gray>点击自动填充命令</gray>'><aqua>/<root> <usage></aqua></btn_suggest> <dark_gray>[<category>]</dark_gray> <gray><desc></gray>"
+  help-empty: "<gray>当前没有可用的子命令。"
+  help-prev: "<btn_run:'/<root> help <prev_page><cat_suffix>':'<aqua>上一页</aqua>'><yellow>[◀ 上一页]</yellow></btn_run>"
+  help-next: "<btn_run:'/<root> help <next_page><cat_suffix>':'<aqua>下一页</aqua>'><yellow>[下一页 ▶]</yellow></btn_run>"
+  category:
+    minion: "工偶"
+    admin: "管理"
+    inspect: "查询"

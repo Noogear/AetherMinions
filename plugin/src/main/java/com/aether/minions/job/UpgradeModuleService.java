@@ -123,7 +123,7 @@ public final class UpgradeModuleService {
     }
 
     public static Map<String, ModuleSpec> allModules() {
-        return Map.copyOf(MODULES);
+        return MODULES;
     }
 
     public static @Nullable ModuleSpec find(@Nullable String id) {
@@ -145,15 +145,11 @@ public final class UpgradeModuleService {
     }
 
     /** Creates a localized, MiniMessage-rendered tagged module ItemStack. */
-    public static @Nullable ItemStack buildModuleItem(
-        String moduleId,
+    public static ItemStack buildModuleItem(
+        ModuleSpec spec,
         int amount,
         @Nullable com.aether.config.paper.MessageBundle messages
     ) {
-        ModuleSpec spec = find(moduleId);
-        if (spec == null) {
-            return null;
-        }
         ItemStack stack = new ItemStack(spec.icon(), Math.max(1, Math.min(64, amount)));
         ItemMeta meta = stack.getItemMeta();
         if (meta != null) {

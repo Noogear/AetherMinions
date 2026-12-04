@@ -1,5 +1,6 @@
 package com.aether.minions.job;
 
+import com.aether.hook.stacker.RoseStackerBridge;
 import com.aether.minions.actor.MinionActor;
 import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.MinionSnapshot;
@@ -166,12 +167,14 @@ public final class SlayerJob implements JobStrategy {
                 ? enchantLevel(level.handTool().enchantments(), "looting")
                 : 0);
 
+        boolean useRoseStacker = services.config().main().hooks().roseStackerEnabled();
         List<ItemStack> allDrops = new ArrayList<>();
         List<BlockPos> points = new ArrayList<>(targets.size());
         int kills = 0;
         int exp = 0;
 
         for (LivingEntity target : targets) {
+            int stackBefore = useRoseStacker ? RoseStackerBridge.getEntityStackSize(target) : 1;
             if (fireAspect > 0) {
                 target.setFireTicks(Math.max(target.getFireTicks(), fireAspect * 80));
             }
@@ -192,19 +195,27 @@ public final class SlayerJob implements JobStrategy {
             BlockPos pos = BlockPos.of(target.getLocation());
             points.add(pos);
 
-            if (capture.died || target.isDead()) {
-                kills++;
+            int stackAfter = target.isDead() ? 0 : (useRoseStacker ? RoseStackerBridge.getEntityStackSize(target) : 1);
+            boolean stackDecremented = useRoseStacker && stackBefore > 1 && stackAfter < stackBefore;
+            if (capture.died || target.isDead() || stackDecremented) {
+                int killedCount = (useRoseStacker && stackBefore > 1)
+                    ? Math.max(1, stackBefore - Math.max(0, stackAfter))
+                    : 1;
+                kills += killedCount;
                 if (looting > 0 && !capture.drops.isEmpty()) {
                     for (ItemStack drop : capture.drops) {
                         int bonus = java.util.concurrent.ThreadLocalRandom.current().nextInt(looting + 1);
                         if (bonus > 0) {
-                            drop.setAmount(Math.min(drop.getMaxStackSize(), drop.getAmount() + bonus));
+                            int cap = Math.max(drop.getAmount(), drop.getMaxStackSize());
+                            drop.setAmount(Math.min(cap, drop.getAmount() + bonus));
                         }
                     }
                 }
                 allDrops.addAll(capture.drops);
                 if (java.util.concurrent.ThreadLocalRandom.current().nextDouble(100.0) < level.dropExpChance()) {
-                    exp += capture.droppedExp > 0 ? capture.droppedExp : job.expFor(target.getType().name());
+                    exp += capture.droppedExp > 0
+                        ? capture.droppedExp
+                        : job.expFor(target.getType().name()) * killedCount;
                 }
             }
         }

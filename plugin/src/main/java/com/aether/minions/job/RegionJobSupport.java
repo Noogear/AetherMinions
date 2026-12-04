@@ -1,5 +1,6 @@
 package com.aether.minions.job;
 
+import com.aether.item.CustomBlockRegistry;
 import com.aether.minions.api.event.MinionWorkPreEvent;
 import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.MinionSnapshot;
@@ -29,6 +30,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * Shared Folia/Paper region-thread helper used by world-mutating {@link JobStrategy} classes
@@ -91,9 +93,15 @@ public final class RegionJobSupport {
         if (AetherChestsBridge.isAetherChest(block.getLocation())) {
             return false;
         }
-        if (owner != null && services.config().main().gameplay().syncProtectionCheckOnWork()) {
+        if (services.config().main().gameplay().syncProtectionCheckOnWork()) {
             ProtectionService protection = services.protection();
-            return protection == null || protection.canBreak(owner, block);
+            if (protection == null) {
+                return true;
+            }
+            if (owner != null) {
+                return protection.canBreak(owner, block);
+            }
+            return protection.canBreakOffline(snapshot.ownerId(), block.getLocation());
         }
         return true;
     }
@@ -105,11 +113,38 @@ public final class RegionJobSupport {
         if (AetherChestsBridge.isAetherChest(block.getLocation())) {
             return false;
         }
-        if (owner != null && services.config().main().gameplay().syncProtectionCheckOnWork()) {
+        if (services.config().main().gameplay().syncProtectionCheckOnWork()) {
             ProtectionService protection = services.protection();
-            return protection == null || protection.canPlace(owner, block, block.getLocation());
+            if (protection == null) {
+                return true;
+            }
+            if (owner != null) {
+                return protection.canPlace(owner, block, block.getLocation());
+            }
+            return protection.canPlaceOffline(snapshot.ownerId(), block.getLocation());
         }
         return true;
+    }
+
+    /**
+     * Breaks a vanilla or custom block (CraftEngine/ItemsAdder/Nexo/Oraxen) and collects its drops.
+     */
+    public static List<ItemStack> breakBlockAndCollectDrops(
+        Block block,
+        @Nullable String customBlockId,
+        ItemStack tool,
+        boolean applyPhysics
+    ) {
+        if (customBlockId != null) {
+            List<ItemStack> customDrops = CustomBlockRegistry.resolveDrops(block, tool);
+            if (!CustomBlockRegistry.remove(block)) {
+                block.setType(Material.AIR, applyPhysics);
+            }
+            return customDrops != null ? customDrops : List.of();
+        }
+        List<ItemStack> vanillaDrops = new ArrayList<>(block.getDrops(tool));
+        block.setType(Material.AIR, applyPhysics);
+        return vanillaDrops;
     }
 
     /** Resolves the effective Bukkit tool for a job: custom player tool if enabled & present, else level default hand tool. */
@@ -218,6 +253,7 @@ public final class RegionJobSupport {
             world,
             snapshot.linkedChest(),
             depositOwner,
+            snapshot.ownerId(),
             working
         );
         // 保护检查拒绝时必须有痕迹：否则玩家只看到「箱子永远不进货」，
@@ -253,6 +289,17 @@ public final class RegionJobSupport {
         @Nullable Player owner,
         List<ItemStack> drops
     ) {
+        return tryDepositLinkedChestWithStatus(services, world, chestPos, owner, owner != null ? owner.getUniqueId() : null, drops);
+    }
+
+    public static DepositResult tryDepositLinkedChestWithStatus(
+        JobServices services,
+        World world,
+        @Nullable BlockPos chestPos,
+        @Nullable Player owner,
+        @Nullable UUID ownerId,
+        List<ItemStack> drops
+    ) {
         if (chestPos == null || !world.getName().equalsIgnoreCase(chestPos.world())) {
             return new DepositResult(drops, false);
         }
@@ -272,14 +319,18 @@ public final class RegionJobSupport {
             return new DepositResult(drops, true);
         }
 
-        if (owner != null && services.config().main().gameplay().syncProtectionCheckOnWork()) {
+        if (services.config().main().gameplay().syncProtectionCheckOnWork()) {
             ProtectionService protection = services.protection();
             if (protection != null) {
-                com.aether.protection.Verdict verdict =
-                    protection.canOpenContainerDetailed(owner, chestBlock, BlockFace.UP);
-                if (!verdict.allowed()) {
-                    return new DepositResult(drops, false, true,
-                        verdict.culprit() != null ? verdict.culprit() : (verdict.reason() != null ? verdict.reason() : "protection"));
+                if (owner != null) {
+                    com.aether.protection.Verdict verdict =
+                        protection.canOpenContainerDetailed(owner, chestBlock, BlockFace.UP);
+                    if (!verdict.allowed()) {
+                        return new DepositResult(drops, false, true,
+                            verdict.culprit() != null ? verdict.culprit() : (verdict.reason() != null ? verdict.reason() : "protection"));
+                    }
+                } else if (ownerId != null && !protection.canOpenContainerOffline(ownerId, chestLoc)) {
+                    return new DepositResult(drops, false, true, "offline-protection");
                 }
             }
         }
@@ -338,10 +389,16 @@ public final class RegionJobSupport {
             return ChestSellResult.INVALIDATED;
         }
 
-        if (owner != null && services.config().main().gameplay().syncProtectionCheckOnWork()) {
+        if (services.config().main().gameplay().syncProtectionCheckOnWork()) {
             ProtectionService protection = services.protection();
-            if (protection != null && !protection.canOpenContainer(owner, chestBlock, BlockFace.UP)) {
-                return ChestSellResult.EMPTY;
+            if (protection != null) {
+                if (owner != null) {
+                    if (!protection.canOpenContainer(owner, chestBlock, BlockFace.UP)) {
+                        return ChestSellResult.EMPTY;
+                    }
+                } else if (seller != null && !protection.canOpenContainerOffline(seller.getUniqueId(), chestLoc)) {
+                    return ChestSellResult.EMPTY;
+                }
             }
         }
 

@@ -40,7 +40,7 @@ import java.util.stream.Collectors;
     "专为 Paper & Folia 1.21.4+ ~ 26.3 打造的高性能分片异步纯发包工偶插件",
     "支持 ARMOR_STAND 与 PLAYER 双模型、原生 TEXT_DISPLAY 全息、SparrowUI 响应式界面"
 })
-@Version(value = 3, key = "config-version", autoBackup = true)
+@Version(value = 4, key = "config-version", autoBackup = true)
 public record MainConfig(
     @Default("zh_CN")
     String locale,
@@ -67,10 +67,10 @@ public record MainConfig(
     @Comment("世界过滤列表（黑白名单）")
     WorldFilterSettings worldFilter,
 
-    @Comment("放置数量上限与权限组配置（支持 LuckPerms 缓存）")
+    @Comment("放置数量上限与权限组配置")
     PlaceLimitSettings placeLimits,
 
-    @Comment("第三方钩子开关与估值/领地优先级配置")
+    @Comment("第三方钩子开关与估值优先级配置")
     HooksSettings hooks,
 
     @Comment("默认工偶放置物品外观（单个工种也可在 jobs/*.yml 中覆盖）")
@@ -157,25 +157,18 @@ public record MainConfig(
     public record HooksSettings(
         @Default("true") boolean vaultEnabled,
         @Default("true") boolean roseStackerEnabled,
-        @Default("true") boolean skinsRestorerEnabled,
         @Default("true") boolean placeholderApiEnabled,
-        List<String> regionQuotaPriority,
+        @Default("true") boolean parseExternalPlaceholders,
         List<String> worthPriority
     ) {
-        public static final List<String> DEFAULT_REGION_PRIORITY = List.of(
-            "SuperiorSkyblock2", "BentoBox", "Dominion", "Residence", "Lands", "PlotSquared", "WorldGuard"
-        );
         public static final List<String> DEFAULT_WORTH_PRIORITY = List.of(
             "EXTERNAL", "AETHER_CHESTS", "LOCAL"
         );
         public static final HooksSettings DEFAULT = new HooksSettings(
-            true, true, true, true, DEFAULT_REGION_PRIORITY, DEFAULT_WORTH_PRIORITY
+            true, true, true, true, DEFAULT_WORTH_PRIORITY
         );
 
         public HooksSettings {
-            regionQuotaPriority = (regionQuotaPriority == null || regionQuotaPriority.isEmpty())
-                ? DEFAULT_REGION_PRIORITY
-                : List.copyOf(regionQuotaPriority);
             worthPriority = (worthPriority == null || worthPriority.isEmpty())
                 ? DEFAULT_WORTH_PRIORITY
                 : List.copyOf(worthPriority);
@@ -254,10 +247,9 @@ public record MainConfig(
         @Comment("头顶全息渲染视距（方块）")
         @Range(min = 4, max = 64) int hologramViewDistance,
         @Comment("Netty 点击实体防抖时间（毫秒）")
-        @Range(min = 50, max = 2000) long interactionDebounceMs,
-        @Comment("是否优先使用 LuckPerms CachedPermissionData 检查限额与权限") boolean useLuckpermsCache
+        @Range(min = 50, max = 2000) long interactionDebounceMs
     ) {
-        public static final PerformanceSettings DEFAULT = new PerformanceSettings(0, 12, 40, 12, 200L, true);
+        public static final PerformanceSettings DEFAULT = new PerformanceSettings(0, 12, 40, 12, 200L);
     }
 
     public enum OverflowPolicy {
@@ -716,15 +708,10 @@ public record MainConfig(
     }
 
 
-    /**
-     * Protection probe settings, converted to {@code ProtectionConfig} for the protection module.
-     * Defaults use {@link Default} because the binder zero-fills absent record components; the flag is
-     * {@code disabled} so that a missing section still means "protection on".
-     */
     public record ProtectionSettings(
-        @Comment("是否关闭保护检查（true=关闭后全部放行，不建议在生产环境开启）")
-        @Default("false")
-        boolean disabled,
+        @Comment("是否启用保护检查（false=关闭后全部放行，不建议在生产环境关闭）")
+        @Default("true")
+        boolean enabled,
         @Comment("容器探针类型：BREAK=按位置破坏权限（推荐，覆盖绝大多数领地插件）"
             + " / INTERACT=按右键交互判定 / BOTH=两者都探再按 probe-policy 合并")
         @Default("BREAK")
@@ -744,7 +731,7 @@ public record MainConfig(
         @Range(min = 0, max = 3600) int cacheSeconds
     ) {
         public static final ProtectionSettings DEFAULT = new ProtectionSettings(
-            false,
+            true,
             ProbeMode.BREAK,
             ProbePolicy.ANY_ALLOW,
             List.of(),
@@ -764,8 +751,8 @@ public record MainConfig(
         /** Converts to the framework-agnostic settings consumed by the protection module. */
         public com.aether.protection.ProtectionConfig toProtectionConfig() {
             return new com.aether.protection.ProtectionConfig(
-                disabled, probeMode, probePolicy, ignoredWorlds, ignoredListeners, reportCulprit, cacheSeconds,
-                reportCulprit, List.of());
+                enabled, probeMode, probePolicy, ignoredWorlds, ignoredListeners, reportCulprit, cacheSeconds,
+                reportCulprit, List.of("CraftEngine", "AetherChests"));
         }
     }
 
@@ -780,10 +767,14 @@ public record MainConfig(
         @Default("1") @Range(min = 0, max = 10000) int defaultLimit,
         @Comment("上限权限组：玩家同时拥有多个权限时取最大上限")
         List<LimitGroup> groups,
-        @Comment("单个岛屿/领地内所有玩家共享的最大工偶总数（0=不限制，防止多小号堆满工偶）")
+        @Comment("单个岛屿/领地内所有玩家共享的最大工偶总数（0=不限制；由 aether-protection RegionQuotaService 提供）")
         @Default("0") @Range(min = 0, max = 10000) int maxPerRegion,
         @Comment("单个区块内允许放置的最大工偶数量（0=不限制，防止农场扎堆拖慢 Folia 区域线程）")
-        @Default("0") @Range(min = 0, max = 1000) int maxPerChunk
+        @Default("0") @Range(min = 0, max = 1000) int maxPerChunk,
+        @Comment("零钩子空间区域限额半径（单位：区块，0=禁用）")
+        @Default("0") @Range(min = 0, max = 32) int areaLimitRadiusChunks,
+        @Comment("以目标区块为中心、半径 area-limit-radius-chunks 区块范围内的最大工偶总数（0=不限制）")
+        @Default("0") @Range(min = 0, max = 10000) int maxPerArea
     ) {
         public static final PlaceLimitSettings DEFAULT = new PlaceLimitSettings(
             false,
@@ -794,12 +785,16 @@ public record MainConfig(
                 new LimitGroup("aetherminions.limit.mvp", 12)
             ),
             0,
+            0,
+            0,
             0
         );
 
         public PlaceLimitSettings {
             if (defaultLimit < 0) defaultLimit = 0;
             if (groups == null) groups = List.of();
+            if (areaLimitRadiusChunks < 0) areaLimitRadiusChunks = 0;
+            if (maxPerArea < 0) maxPerArea = 0;
         }
     }
 

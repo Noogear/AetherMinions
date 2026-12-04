@@ -2,7 +2,7 @@ package com.aether.minions.config;
 
 import com.aether.config.annotation.Header;
 import com.aether.config.annotation.Version;
-import com.aether.config.paper.SoundSpec;
+import com.aether.text.SoundSpec;
 import org.bukkit.entity.Player;
 
 import java.util.LinkedHashMap;

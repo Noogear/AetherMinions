@@ -1,5 +1,6 @@
 package com.aether.minions.job;
 
+import com.aether.item.CustomBlockRegistry;
 import com.aether.minions.actor.MinionActor;
 import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.MinionFacing;
@@ -96,9 +97,12 @@ public final class MinerJob implements JobStrategy {
                         }
                         Block target = world.getBlockAt(tx, origin.y() + dy, tz);
                         Material mat = target.getType();
-                        if (!mat.isAir() && job.isTargetAllowed(mat.name())
-                            && RegionJobSupport.canBreakBlock(services, snapshot, owner, target)) {
-                            candidates.add(target);
+                        if (!mat.isAir()) {
+                            String customId = CustomBlockRegistry.identify(target);
+                            if (job.isBlockAllowed(mat, customId)
+                                && RegionJobSupport.canBreakBlock(services, snapshot, owner, target)) {
+                                candidates.add(target);
+                            }
                         }
                     }
                 }
@@ -118,9 +122,12 @@ public final class MinerJob implements JobStrategy {
                     for (int dy = yOff - halfH; dy <= yOff + halfH; dy++) {
                         Block target = world.getBlockAt(tx, origin.y() + dy, tz);
                         Material mat = target.getType();
-                        if (!mat.isAir() && job.isTargetAllowed(mat.name())
-                            && RegionJobSupport.canBreakBlock(services, snapshot, owner, target)) {
-                            candidates.add(target);
+                        if (!mat.isAir()) {
+                            String customId = CustomBlockRegistry.identify(target);
+                            if (job.isBlockAllowed(mat, customId)
+                                && RegionJobSupport.canBreakBlock(services, snapshot, owner, target)) {
+                                candidates.add(target);
+                            }
                         }
                     }
                 }
@@ -134,7 +141,11 @@ public final class MinerJob implements JobStrategy {
                 }
                 Block target = world.getBlockAt(tx, origin.y() + yOff, tz);
                 Material mat = target.getType();
-                if (mat.isAir() || !job.isTargetAllowed(mat.name())) {
+                if (mat.isAir()) {
+                    continue;
+                }
+                String customId = CustomBlockRegistry.identify(target);
+                if (!job.isBlockAllowed(mat, customId)) {
                     continue;
                 }
                 if (RegionJobSupport.canBreakBlock(services, snapshot, owner, target)) {
@@ -157,13 +168,13 @@ public final class MinerJob implements JobStrategy {
 
         for (Block block : candidates) {
             Material mat = block.getType();
-            drops.addAll(block.getDrops(handTool));
-            block.setType(Material.AIR, true);
+            String customId = CustomBlockRegistry.identify(block);
+            drops.addAll(RegionJobSupport.breakBlockAndCollectDrops(block, customId, handTool, true));
             if (points.size() < 24) {
                 points.add(new BlockPos(origin.world(), block.getX(), block.getY(), block.getZ()));
             }
             if (ThreadLocalRandom.current().nextDouble(100.0) < level.dropExpChance()) {
-                exp += job.expFor(mat.name());
+                exp += job.expFor(customId != null ? customId : mat.name(), mat.name());
             }
         }
 

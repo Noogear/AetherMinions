@@ -26,11 +26,10 @@ dependencies {
 
     compileOnly(libs.paper.api)
     compileOnly(libs.packetevents.spigot)
-    compileOnly("me.clip:placeholderapi:2.11.6")
 
     testImplementation(libs.paper.api)
+    testImplementation("org.mockito:mockito-core:5.14.2")
     testImplementation(libs.packetevents.spigot)
-    testImplementation("me.clip:placeholderapi:2.11.6")
     testImplementation("io.netty:netty-buffer:4.1.115.Final")
     testImplementation(libs.sqlite.jdbc)
 }
@@ -49,7 +48,7 @@ extra["aetherRelocatePrefix"] = "com.aether.minions"
 extra["aetherMainClass"] = "com.aether.minions.AetherMinionsPlugin"
 extra["aetherLoaderClass"] = "com.aether.minions.loader.AetherMinionsLoader"
 extra["aetherLoaderExclude"] = "com/aether/minions/loader/**"
-extra["aetherRelocatePackages"] = listOf("protection", "config", "common", "loop", "runtime", "database", "packet", "hook", "item", "gui", "command", "math")
+extra["aetherRelocatePackages"] = listOf("protection", "config", "text", "prompt", "action", "common", "loop", "runtime", "database", "packet", "hook", "item", "gui", "command", "math")
 extra["aetherIncludeSparrow"] = true
 extra["aetherSlimProjects"] = listOf(":api")
 

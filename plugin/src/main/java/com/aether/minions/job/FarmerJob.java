@@ -1,5 +1,6 @@
 package com.aether.minions.job;
 
+import com.aether.item.CustomBlockRegistry;
 import com.aether.minions.actor.MinionActor;
 import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.MinionSnapshot;
@@ -75,6 +76,7 @@ public final class FarmerJob implements JobStrategy {
         int range = level.range() + UpgradeModuleService.extraRange(snapshot);
         List<Block> cropsToHarvest = new ArrayList<>();
         List<Block> soilsToTill = new ArrayList<>();
+        boolean checkCustomCrops = job.hasCustomFilterTargets();
 
         for (int dx = -range; dx <= range; dx++) {
             for (int dz = -range; dz <= range; dz++) {
@@ -90,6 +92,16 @@ public final class FarmerJob implements JobStrategy {
                 Block cropBlock = world.getBlockAt(tx, origin.y(), tz);
                 Material cropMat = cropBlock.getType();
                 if (!cropMat.isAir()) {
+                    if (checkCustomCrops) {
+                        String customId = CustomBlockRegistry.identify(cropBlock);
+                        if (customId != null) {
+                            if (job.isBlockAllowed(cropMat, customId)
+                                && RegionJobSupport.canBreakBlock(services, snapshot, owner, cropBlock)) {
+                                cropsToHarvest.add(cropBlock);
+                            }
+                            continue;
+                        }
+                    }
                     if (extras.harvestTallCrops() && isTallCropBase(cropMat)) {
                         for (int dy = extras.farmerTallCropMaxHeight(); dy >= 1; dy--) {
                             Block upper = world.getBlockAt(tx, origin.y() + dy, tz);
@@ -148,22 +160,27 @@ public final class FarmerJob implements JobStrategy {
 
         for (Block crop : cropsToHarvest) {
             Material mat = crop.getType();
-            if (mat == Material.SWEET_BERRY_BUSH) {
-                int minBerries = Math.max(1, extras.sweetBerryMin());
-                int maxBerries = Math.max(minBerries, extras.sweetBerryMax());
-                int berryCount = minBerries == maxBerries
-                    ? minBerries
-                    : ThreadLocalRandom.current().nextInt(minBerries, maxBerries + 1);
-                drops.add(new ItemStack(Material.SWEET_BERRIES, berryCount));
+            String customId = checkCustomCrops ? CustomBlockRegistry.identify(crop) : null;
+            if (customId != null) {
+                drops.addAll(RegionJobSupport.breakBlockAndCollectDrops(crop, customId, handTool, true));
             } else {
-                drops.addAll(crop.getDrops(handTool));
+                if (mat == Material.SWEET_BERRY_BUSH) {
+                    int minBerries = Math.max(1, extras.sweetBerryMin());
+                    int maxBerries = Math.max(minBerries, extras.sweetBerryMax());
+                    int berryCount = minBerries == maxBerries
+                        ? minBerries
+                        : ThreadLocalRandom.current().nextInt(minBerries, maxBerries + 1);
+                    drops.add(new ItemStack(Material.SWEET_BERRIES, berryCount));
+                } else {
+                    drops.addAll(crop.getDrops(handTool));
+                }
+                resetOrClearCrop(crop, mat, extras.replantCrops());
             }
-            resetOrClearCrop(crop, mat, extras.replantCrops());
             if (points.size() < 24) {
                 points.add(new BlockPos(origin.world(), crop.getX(), crop.getY(), crop.getZ()));
             }
             if (ThreadLocalRandom.current().nextDouble(100.0) < level.dropExpChance()) {
-                exp += job.expFor(mat.name());
+                exp += job.expFor(customId != null ? customId : mat.name(), mat.name());
             }
         }
 

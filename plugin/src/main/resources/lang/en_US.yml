@@ -15,6 +15,7 @@ minion:
   limit-reached: "<red>You have reached your minion limit (<yellow><max></yellow>)."
   limit-region-reached: "<red>Region minion limit reached (<gold><max></gold>)."
   limit-chunk-reached: "<red>Chunk minion limit reached (<gold><max></gold>)."
+  limit-area-reached: "<red>Nearby area minion limit reached (<gold><max></gold>)."
   protection-denied: "<red>You do not have permission to place or manage minions here."
   nearby-exists: "<red>Another minion already exists nearby."
   too-close: "<red>Too close to another minion; keep at least <yellow><min></yellow> blocks apart."
@@ -106,6 +107,7 @@ tool:
   broken: "<red>Minion <aqua><name></aqua>'s tool broke."
 
 admin:
+  opened-shop: "<green>Opened the minion shop for <aqua><count></aqua> player(s)."
   gave: "<green>Gave <aqua><player></aqua> <yellow><amount>x <job> (Lv.<level>)</yellow>."
   upgrade-unknown: "<red>Unknown upgrade module: <white><module></white>."
   upgrade-gave: "<green>Gave <yellow><amount>x <module></yellow> to <aqua><count></aqua> player(s)."
@@ -478,3 +480,37 @@ ui-menus:
     empty-name: "<gray>No activity logs"
     empty-lore:
       - "<gray>Placement, upgrade, and sale logs appear here"
+
+command:
+  invalid-job: "<red>Unknown minion job: <white><job></white>."
+  module:
+    compactor: "<gold>Compactor</gold>"
+    auto_smelter: "<gold>Auto Smelter</gold>"
+    auto_seller: "<gold>Auto Seller</gold>"
+    range_expander: "<aqua>Range Expander</aqua>"
+    fuel_coal: "<gray>Coal Fuel</gray>"
+    fuel_lava: "<gold>Lava Fuel</gold>"
+    fuel_plasma: "<light_purple>Plasma Fuel</light_purple>"
+  desc:
+    root: "Open the minion menu"
+    list: "Open your minions menu"
+    shop: "Open the minion shop"
+    openinv: "Open minion storage by index"
+    logs: "View personal minion activity logs"
+    admin-root: "Open the minion administration menu"
+    admin-list: "Inspect all or a specific player's minions"
+    admin-openshop: "Open minion shop for target players"
+    admin-logs: "Open global admin minion logs"
+    admin-give: "Give minion items to players"
+    admin-giveupgrade: "Give upgrade modules to players"
+    admin-reload: "Reload configuration, languages, menus, jobs, and skins"
+    admin-stats: "Inspect runtime shard and minion metrics"
+  help-header: "<gradient:#38bdf8:#34d399><bold>═══ /<root> Help</bold></gradient> <gray>(<page>/<total_pages> · <total> commands)</gray>"
+  help-entry: " <btn_suggest:'/<root> <literal> ':'<gray>Click to fill command</gray>'><aqua>/<root> <usage></aqua></btn_suggest> <dark_gray>[<category>]</dark_gray> <gray><desc></gray>"
+  help-empty: "<gray>No available subcommands."
+  help-prev: "<btn_run:'/<root> help <prev_page><cat_suffix>':'<aqua>Previous page</aqua>'><yellow>[◀ Previous page]</yellow></btn_run>"
+  help-next: "<btn_run:'/<root> help <next_page><cat_suffix>':'<aqua>Next page</aqua>'><yellow>[Next page ▶]</yellow></btn_run>"
+  category:
+    minion: "Minions"
+    admin: "Administration"
+    inspect: "Inspection"

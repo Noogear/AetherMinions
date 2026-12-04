@@ -1,6 +1,5 @@
 package com.aether.minions.hook;
 
-import com.aether.hook.permission.LuckPermsBridge;
 import com.aether.hook.permission.PermissionLimitResolver;
 import com.aether.minions.config.MainConfig;
 import com.aether.minions.config.PluginConfig;
@@ -12,33 +11,23 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Computes maximum minion placement quotas using {@link PermissionLimitResolver} and {@link LuckPermsBridge}.
+ * Computes maximum minion placement quotas using pure Bukkit permissions backed by
+ * {@link PermissionLimitResolver}'s short-TTL per-player cache.
  */
 public final class LimitService {
 
     private static final String BYPASS_PERMISSION = "aetherminions.bypass.limit";
 
     private final PluginConfig config;
-    private final PermissionLimitResolver resolver;
+    private final PermissionLimitResolver resolver = new PermissionLimitResolver(3_000L);
     private volatile long lastRevision = -1L;
 
-    public LimitService(PluginConfig config, @Nullable LuckPermsBridge luckPerms) {
+    public LimitService(PluginConfig config) {
         this.config = config;
-        this.resolver = new PermissionLimitResolver(luckPerms, 3_000L);
-    }
-
-    public void attachLuckPerms(@Nullable LuckPermsBridge luckPerms) {
-        this.resolver.attachLuckPerms(luckPerms);
     }
 
     public boolean hasPermission(Player player, String permission) {
-        if (permission == null || permission.isBlank()) {
-            return true;
-        }
-        if (config.main().performance().useLuckpermsCache()) {
-            return resolver.hasPermission(player, permission);
-        }
-        return player.hasPermission(permission);
+        return resolver.hasPermission(player, permission);
     }
 
     public int maxPlaceable(Player player) {
@@ -79,6 +68,17 @@ public final class LimitService {
         }
         int max = config.main().placeLimits().maxPerChunk();
         return max <= 0 ? Integer.MAX_VALUE : max;
+    }
+
+    public int maxPerArea(Player player) {
+        if (hasPermission(player, BYPASS_PERMISSION)) {
+            return Integer.MAX_VALUE;
+        }
+        MainConfig.PlaceLimitSettings limits = config.main().placeLimits();
+        if (limits.areaLimitRadiusChunks() <= 0 || limits.maxPerArea() <= 0) {
+            return Integer.MAX_VALUE;
+        }
+        return limits.maxPerArea();
     }
 
     public void invalidate(@Nullable UUID playerId) {

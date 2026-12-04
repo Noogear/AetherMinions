@@ -2,18 +2,21 @@ package com.aether.minions.runtime;
 
 import com.aether.database.WriteBehindBatcher;
 import com.aether.hook.economy.VaultEconomyBridge;
-import com.aether.hook.permission.LuckPermsBridge;
+import com.aether.hook.placeholder.ModularPlaceholderBridge;
 import com.aether.hook.skin.SkinService;
-import com.aether.hook.skin.SkinsRestorerBridge;
 import com.aether.hook.stacker.RoseStackerBridge;
+import com.aether.item.CustomBlockRegistry;
+import com.aether.item.CustomItemRegistry;
+import com.aether.item.GuiItems;
 import com.aether.packet.EntityIdAllocator;
 import com.aether.packet.MetadataSchemaRegistry;
 import com.aether.packet.PacketDispatcher;
 import com.aether.packet.PacketInteractionRouter;
 import com.aether.packet.PacketItemFactory;
 import com.aether.packet.ParticleEmitter;
-import com.aether.protection.CraftEngineAntiGriefProvider;
 import com.aether.protection.ProtectionService;
+import com.aether.protection.RegionIdentity;
+import com.aether.protection.RegionQuotaService;
 import com.aether.runtime.OnlineOwnerRegistry;
 import com.aether.loop.BackgroundIoExecutor;
 import com.aether.loop.ShardedEventLoop;
@@ -34,6 +37,7 @@ import com.aether.minions.api.model.MinionSnapshot;
 import com.aether.minions.config.JobSpec;
 import com.aether.minions.config.MainConfig;
 import com.aether.config.paper.MessageBundle;
+import com.aether.text.placeholder.ExternalPlaceholderBackend;
 import com.aether.minions.config.PluginConfig;
 import com.aether.minions.hook.AetherChestsBridge;
 import com.aether.minions.hook.AetherChestsProtectionProvider;
@@ -54,6 +58,7 @@ import com.github.retrooper.packetevents.wrapper.PacketWrapper;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
 import org.bukkit.plugin.Plugin;
@@ -98,15 +103,16 @@ public final class MinionRuntime implements JobServices {
     private final StaticMinionSpatialIndex spatialIndex;
     private final PacketInteractionRouter<UUID> interactionRouter;
 
-    private final SkinsRestorerBridge skinsRestorer;
     private final SkinService skinService;
     private final PacketItemFactory itemFactory;
     private final VaultEconomyBridge economyBridge;
     private volatile @Nullable AutoCloseable economyListenerHandle;
     private final WorthService worthService;
     private final ProtectionService protectionService;
-    private final LuckPermsBridge luckPermsBridge;
+    private final RegionQuotaService regionQuotaService;
     private final LimitService limitService;
+    private final ModularPlaceholderBridge placeholderBridge;
+    private volatile @Nullable AutoCloseable placeholderHandle;
     private final JobRegistry jobRegistry;
     private final ShardedEventLoopGroup shardGroup;
 
@@ -115,13 +121,16 @@ public final class MinionRuntime implements JobServices {
     private final ConcurrentHashMap<String, Set<UUID>> actorIdsByWorld = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<ChunkKey, Set<UUID>> actorIdsByChunk = new ConcurrentHashMap<>();
     private final SellNotifierService sellNotifier;
-    private final com.aether.minions.hook.RegionQuotaBridge regionQuotaBridge;
     private final ConcurrentHashMap<BlockPos, UUID> actorIdByPos = new ConcurrentHashMap<>();
     private final WriteBehindBatcher<UUID, UUID> dirtyActors = new WriteBehindBatcher<>();
     private final ConcurrentLinkedQueue<MinionLogEntry> pendingLogs = new ConcurrentLinkedQueue<>();
     private final ConcurrentHashMap<UUID, PendingChestLink> pendingChestLinks = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<UUID, SortedPapiEntry> sortedPapiCache = new ConcurrentHashMap<>();
 
     private record PendingChestLink(UUID minionId, long expiresAtMs) {
+    }
+
+    private record SortedPapiEntry(List<MinionSnapshot> sorted, long expiresAtMs) {
     }
 
     private final AtomicBoolean running = new AtomicBoolean(false);
@@ -155,8 +164,7 @@ public final class MinionRuntime implements JobServices {
             (player, minionId, sneak, action) -> clickOpenHandler.onInteract(player, minionId, sneak, action)
         );
 
-        this.skinsRestorer = new SkinsRestorerBridge();
-        this.skinService = new SkinService(skinsRestorer, ioExecutor);
+        this.skinService = new SkinService(ioExecutor);
         this.itemFactory = new PacketItemFactory(skinService);
         this.economyBridge = new VaultEconomyBridge();
         this.worthService = new WorthService(config);
@@ -164,14 +172,12 @@ public final class MinionRuntime implements JobServices {
         this.protectionService.configure(main.protection().toProtectionConfig());
         this.protectionService.excludePlugin("CraftEngine");
         this.protectionService.excludePlugin(AetherChestsBridge.PLUGIN_NAME);
-        this.protectionService.addProvider(new CraftEngineAntiGriefProvider());
         this.protectionService.addProvider(new AetherChestsProtectionProvider());
-        this.limitService = new LimitService(config, null);
-        this.luckPermsBridge = new LuckPermsBridge(plugin, plugin.getSLF4JLogger(), this.limitService::invalidate);
-        this.limitService.attachLuckPerms(this.luckPermsBridge);
+        this.regionQuotaService = new RegionQuotaService();
+        this.limitService = new LimitService(config);
+        this.placeholderBridge = createPlaceholderBridge();
         this.jobRegistry = new JobRegistry();
         this.sellNotifier = new SellNotifierService(plugin, config);
-        this.regionQuotaBridge = new com.aether.minions.hook.RegionQuotaBridge(() -> config.main().hooks().regionQuotaPriority());
 
         this.shardGroup = new ShardedEventLoopGroup(
             "AetherMinions",
@@ -191,13 +197,7 @@ public final class MinionRuntime implements JobServices {
         }
         loadedChunks.seedFromLoadedWorlds();
         onlineOwners.seedOnlinePlayers();
-        MainConfig.HooksSettings hooks = config.main().hooks();
-        if (hooks.vaultEnabled()) {
-            this.economyListenerHandle = economyBridge.bindDynamic(plugin, plugin.getSLF4JLogger());
-        }
-        if (hooks.skinsRestorerEnabled()) {
-            skinsRestorer.init(plugin, plugin.getSLF4JLogger(), this::handleOwnerSkinUpdate);
-        }
+        reconcileHooks();
         if (PacketEvents.getAPI() != null) {
             this.interactionListenerHandle = PacketEvents.getAPI().getEventManager().registerListener(interactionRouter);
         }
@@ -314,6 +314,10 @@ public final class MinionRuntime implements JobServices {
             }
             economyListenerHandle = null;
         }
+        closePlaceholderHandle();
+        GuiItems.setExternalPlaceholderBackend(null);
+        config.messages().setExternalPlaceholderBackend(null);
+        ModularPlaceholderBridge.detachExternalEngine(plugin);
         if (interactionListenerHandle != null && PacketEvents.getAPI() != null) {
             PacketEvents.getAPI().getEventManager().unregisterListener(interactionListenerHandle);
             interactionListenerHandle = null;
@@ -325,7 +329,6 @@ public final class MinionRuntime implements JobServices {
         actorIdsByWorld.clear();
         actorIdByPos.clear();
         dirtyActors.clear();
-        luckPermsBridge.close();
         storage.close();
         ioExecutor.shutdownAndAwait(3000L);
     }
@@ -460,11 +463,15 @@ public final class MinionRuntime implements JobServices {
 
     public void reloadAll() {
         config.reload();
-        CraftEngineAntiGriefProvider.invalidateCache();
-        com.aether.minions.hook.AetherChestsBridge.invalidateCache();
+        CustomItemRegistry.invalidateCache();
+        CustomBlockRegistry.invalidateCache();
+        AetherChestsBridge.invalidateCache();
         RoseStackerBridge.invalidateCache();
         MainConfig main = config.main();
         protectionService.configure(main.protection().toProtectionConfig());
+        protectionService.excludePlugin("CraftEngine");
+        protectionService.excludePlugin(AetherChestsBridge.PLUGIN_NAME);
+        reconcileHooks();
         regionDispatcher.setMaxActionsPerChunkDrain(main.performance().regionBudgetPerChunk());
         spatialIndex.setViewDistances(main.performance().viewDistance(), main.performance().hologramViewDistance());
         interactionRouter.setDebounceMs(main.performance().interactionDebounceMs());
@@ -477,6 +484,311 @@ public final class MinionRuntime implements JobServices {
         for (MinionActor actor : actorsById.values()) {
             actor.shard().execute(actor::refreshAppearanceOnReload);
         }
+    }
+
+    public synchronized void reconcileHooks() {
+        MainConfig.HooksSettings hooks = config.main().hooks();
+        if (hooks.vaultEnabled()) {
+            if (economyListenerHandle == null) {
+                economyListenerHandle = economyBridge.bindDynamic(plugin, plugin.getSLF4JLogger());
+            }
+        } else {
+            if (economyListenerHandle != null) {
+                try {
+                    economyListenerHandle.close();
+                } catch (Exception ignored) {
+                }
+                economyListenerHandle = null;
+            }
+            economyBridge.reset();
+        }
+
+        ExternalPlaceholderBackend extBackend = hooks.parseExternalPlaceholders()
+            ? ModularPlaceholderBridge.attachExternalEngine(plugin)
+            : null;
+        config.messages().setExternalPlaceholderBackend(extBackend);
+        GuiItems.setExternalPlaceholderBackend(extBackend);
+        if (!hooks.parseExternalPlaceholders()) {
+            ModularPlaceholderBridge.detachExternalEngine(plugin);
+        }
+
+        if (hooks.placeholderApiEnabled()) {
+            if (placeholderHandle == null) {
+                placeholderHandle = placeholderBridge.attachToPlugin(plugin);
+            }
+        } else {
+            closePlaceholderHandle();
+        }
+    }
+
+    private synchronized void closePlaceholderHandle() {
+        AutoCloseable handle = placeholderHandle;
+        placeholderHandle = null;
+        if (handle != null) {
+            try {
+                handle.close();
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    private static final java.util.Comparator<MinionSnapshot> INDEXED_PAPI_ORDER = java.util.Comparator
+        .comparing(MinionSnapshot::jobId)
+        .thenComparing(MinionSnapshot::displayName)
+        .thenComparing(MinionSnapshot::id);
+
+    private ModularPlaceholderBridge createPlaceholderBridge() {
+        ModularPlaceholderBridge bridge = new ModularPlaceholderBridge(
+            "aetherminions", "AetherMinions", plugin.getPluginMeta().getVersion());
+        bridge.setRootResolver(this::resolvePlaceholder);
+        bridge.setOutboundCacheTtlMs(500L);
+        bridge.registerPlaceholderDocs(List.of(
+            "%aetherminions_total_count%",
+            "%aetherminions_total_stats%",
+            "%aetherminions_total_stored%",
+            "%aetherminions_limit%",
+            "%aetherminions_remaining_limit%",
+            "%aetherminions_count_<job>%",
+            "%aetherminions_minion_<index>_<field>%",
+            "%aetherminions_nearest_<field>%"
+        ));
+        return bridge;
+    }
+
+    public void invalidatePlayerPapiCaches(UUID playerId) {
+        if (playerId == null) {
+            return;
+        }
+        sortedPapiCache.remove(playerId);
+        placeholderBridge.invalidatePlayerCache(playerId);
+    }
+
+    public @Nullable String resolvePlaceholder(@Nullable OfflinePlayer offlinePlayer, String params) {
+        if (offlinePlayer == null || params == null || params.isEmpty()) {
+            return "";
+        }
+        String key = normalizePapiKey(params);
+        if (key.isEmpty()) {
+            return "";
+        }
+        UUID ownerId = offlinePlayer.getUniqueId();
+
+        if ("total_count".equals(key)) {
+            return String.valueOf(countOwnerMinions(ownerId, null));
+        }
+        if ("total_stats".equals(key)) {
+            Set<UUID> ids = actorIdsByOwner.get(ownerId);
+            if (ids == null || ids.isEmpty()) {
+                return "0";
+            }
+            long sum = 0L;
+            for (UUID id : ids) {
+                MinionActor actor = actorsById.get(id);
+                if (actor != null) {
+                    sum += actor.snapshot().stats();
+                }
+            }
+            return String.valueOf(sum);
+        }
+        if ("total_stored".equals(key)) {
+            Set<UUID> ids = actorIdsByOwner.get(ownerId);
+            if (ids == null || ids.isEmpty()) {
+                return "0";
+            }
+            int sum = 0;
+            for (UUID id : ids) {
+                MinionActor actor = actorsById.get(id);
+                if (actor != null) {
+                    sum += actor.snapshot().totalStoredItems();
+                }
+            }
+            return String.valueOf(sum);
+        }
+        if ("limit".equals(key)) {
+            Player online = offlinePlayer.getPlayer();
+            if (online == null) {
+                return String.valueOf(config.main().placeLimits().defaultLimit());
+            }
+            int max = limitService.maxPlaceable(online);
+            return max == Integer.MAX_VALUE ? config.messages().raw("ui-labels.infinity-text") : String.valueOf(max);
+        }
+        if ("remaining_limit".equals(key)) {
+            Player online = offlinePlayer.getPlayer();
+            if (online == null) {
+                return "0";
+            }
+            int max = limitService.maxPlaceable(online);
+            if (max == Integer.MAX_VALUE) {
+                return config.messages().raw("ui-labels.infinity-text");
+            }
+            return String.valueOf(Math.max(0, max - countOwnerMinions(ownerId, null)));
+        }
+        if (key.startsWith("count_")) {
+            return String.valueOf(countOwnerMinions(ownerId, key.substring("count_".length())));
+        }
+        if (key.startsWith("minion_")) {
+            String rest = key.substring("minion_".length());
+            int sep = rest.indexOf('_');
+            if (sep > 0 && sep + 1 < rest.length()) {
+                try {
+                    int index = Integer.parseInt(rest.substring(0, sep));
+                    String field = rest.substring(sep + 1);
+                    if (index >= 1) {
+                        List<MinionSnapshot> sorted = sortedSnapshotsByOwnerCached(ownerId);
+                        if (index <= sorted.size()) {
+                            return resolveSnapshotField(sorted.get(index - 1), field);
+                        }
+                    }
+                    return papiEmptySentinel();
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        }
+        if (key.startsWith("nearest_")) {
+            Player online = offlinePlayer.getPlayer();
+            BlockPos origin = resolvePlayerPosSafely(ownerId, online);
+            if (origin == null) {
+                return papiEmptySentinel();
+            }
+            MinionSnapshot nearest = findNearestSnapshotForOwner(ownerId, origin);
+            return nearest == null ? papiEmptySentinel() : resolveSnapshotField(nearest, key.substring("nearest_".length()));
+        }
+        return null;
+    }
+
+    private List<MinionSnapshot> sortedSnapshotsByOwnerCached(UUID ownerId) {
+        long nowMs = System.currentTimeMillis();
+        SortedPapiEntry cached = sortedPapiCache.get(ownerId);
+        if (cached != null && nowMs < cached.expiresAtMs()) {
+            return cached.sorted();
+        }
+        List<MinionSnapshot> snapshots = snapshotsByOwner(ownerId);
+        List<MinionSnapshot> sorted;
+        if (snapshots.size() <= 1) {
+            sorted = snapshots;
+        } else {
+            List<MinionSnapshot> mutable = new ArrayList<>(snapshots);
+            mutable.sort(INDEXED_PAPI_ORDER);
+            sorted = List.copyOf(mutable);
+        }
+        sortedPapiCache.put(ownerId, new SortedPapiEntry(sorted, nowMs + 500L));
+        return sorted;
+    }
+
+    private @Nullable BlockPos resolvePlayerPosSafely(UUID ownerId, @Nullable Player online) {
+        BlockPos tracked = spatialIndex.trackedPlayerPos(ownerId);
+        if (tracked != null) {
+            return tracked;
+        }
+        if (online == null) {
+            return null;
+        }
+        if (Bukkit.getServer() == null) {
+            return BlockPos.of(online.getLocation());
+        }
+        boolean safe;
+        try {
+            safe = Bukkit.isOwnedByCurrentRegion(online);
+        } catch (Throwable ignored) {
+            safe = Bukkit.isPrimaryThread();
+        }
+        return safe ? BlockPos.of(online.getLocation()) : null;
+    }
+
+    private @Nullable MinionSnapshot findNearestSnapshotForOwner(UUID ownerId, BlockPos origin) {
+        Set<UUID> ids = actorIdsByOwner.get(ownerId);
+        if (ids == null || ids.isEmpty()) {
+            return null;
+        }
+        MinionSnapshot best = null;
+        double bestDistSq = Double.MAX_VALUE;
+        for (UUID id : ids) {
+            MinionActor actor = actorsById.get(id);
+            if (actor == null) {
+                continue;
+            }
+            MinionSnapshot s = actor.snapshot();
+            if (!s.position().isSameWorld(origin)) {
+                continue;
+            }
+            double distSq = s.position().distanceSquared(origin);
+            if (distSq < bestDistSq) {
+                bestDistSq = distSq;
+                best = s;
+            }
+        }
+        return best;
+    }
+
+    private static String normalizePapiKey(String raw) {
+        int len = raw.length();
+        int start = 0;
+        int end = len;
+        while (start < end && raw.charAt(start) <= ' ') {
+            start++;
+        }
+        while (end > start && raw.charAt(end - 1) <= ' ') {
+            end--;
+        }
+        if (start == end) {
+            return "";
+        }
+        boolean needsLower = false;
+        for (int i = start; i < end; i++) {
+            char c = raw.charAt(i);
+            if ((c >= 'A' && c <= 'Z') || c > 127) {
+                needsLower = true;
+                break;
+            }
+        }
+        if (!needsLower) {
+            return (start == 0 && end == len) ? raw : raw.substring(start, end);
+        }
+        String trimmed = (start == 0 && end == len) ? raw : raw.substring(start, end);
+        return trimmed.toLowerCase(Locale.ROOT);
+    }
+
+    private @Nullable String resolveSnapshotField(MinionSnapshot snap, String field) {
+        return switch (field) {
+            case "name" -> snap.displayName();
+            case "job", "job_id" -> {
+                var job = config.job(snap.jobId());
+                yield "job".equals(field) && job != null ? job.translatedName() : snap.jobId();
+            }
+            case "level" -> String.valueOf(snap.level());
+            case "hunger" -> String.valueOf(snap.hunger());
+            case "max_hunger" -> String.valueOf(snap.maxHunger());
+            case "stats" -> String.valueOf(snap.stats());
+            case "recent_sales" -> {
+                var a = actor(snap.id());
+                yield a != null ? config.main().gameplay().formatMoney(a.recentSalesRevenue()) : "0";
+            }
+            case "recent_items" -> {
+                var a = actor(snap.id());
+                yield a != null ? String.valueOf(a.recentSalesItems()) : "0";
+            }
+            case "exp" -> String.valueOf(snap.exp());
+            case "items" -> String.valueOf(snap.totalStoredItems());
+            case "max_items" -> String.valueOf(snap.maxStorageItems());
+            case "working" -> {
+                String k = snap.settings().working() ? "ui-labels.papi-true" : "ui-labels.papi-false";
+                String v = config.messages().raw(k);
+                yield v.isEmpty() ? String.valueOf(snap.settings().working()) : v;
+            }
+            case "world" -> snap.position().world();
+            case "x" -> String.valueOf(snap.position().x());
+            case "y" -> String.valueOf(snap.position().y());
+            case "z" -> String.valueOf(snap.position().z());
+            case "chest" -> snap.linkedChest() != null
+                ? snap.linkedChest().x() + "," + snap.linkedChest().y() + "," + snap.linkedChest().z()
+                : papiEmptySentinel();
+            default -> null;
+        };
+    }
+
+    private String papiEmptySentinel() {
+        String s = config.messages().raw("ui-labels.papi-empty");
+        return s.isEmpty() ? "-" : s;
     }
 
     public void startChestLink(UUID playerId, UUID minionId) {
@@ -693,10 +1005,6 @@ public final class MinionRuntime implements JobServices {
         return limitService;
     }
 
-    public LuckPermsBridge luckPerms() {
-        return luckPermsBridge;
-    }
-
     public ShardedEventLoopGroup shardGroup() {
         return shardGroup;
     }
@@ -758,20 +1066,36 @@ public final class MinionRuntime implements JobServices {
         return list;
     }
 
-    public com.aether.minions.hook.RegionQuotaBridge regionQuotaBridge() {
-        return regionQuotaBridge;
+    public RegionQuotaService regionQuotaService() {
+        return regionQuotaService;
     }
 
-    public int countRegionMinions(com.aether.minions.api.port.RegionQuotaProvider.RegionIdentity targetRegion, String worldName) {
+    public int countAreaMinions(String worldName, int centerChunkX, int centerChunkZ, int radiusChunks) {
+        if (worldName == null || radiusChunks < 0) {
+            return 0;
+        }
+        int total = 0;
+        for (int dx = -radiusChunks; dx <= radiusChunks; dx++) {
+            for (int dz = -radiusChunks; dz <= radiusChunks; dz++) {
+                Set<UUID> ids = actorIdsByChunk.get(new ChunkKey(worldName, centerChunkX + dx, centerChunkZ + dz));
+                if (ids != null) {
+                    total += ids.size();
+                }
+            }
+        }
+        return total;
+    }
+
+    public int countRegionMinions(RegionIdentity targetRegion, String worldName) {
         if (targetRegion == null || worldName == null) {
             return 0;
         }
         String targetKey = targetRegion.compositeKey();
         int count = 0;
         for (MinionActor actor : worldMinions(worldName)) {
-            org.bukkit.Location loc = actor.snapshot().position().toCenterLocation();
+            Location loc = actor.snapshot().position().toCenterLocation();
             if (loc == null) continue;
-            var resolved = regionQuotaBridge.resolveRegion(loc);
+            RegionIdentity resolved = regionQuotaService.resolveRegion(loc);
             if (resolved != null && targetKey.equals(resolved.compositeKey())) {
                 count++;
             }

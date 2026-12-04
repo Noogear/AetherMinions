@@ -10,22 +10,21 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
-import java.lang.reflect.Method;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.math.RoundingMode;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Zero-hard-dependency reflection bridge for {@code AetherChestsAPI} supporting
+ * Zero-hard-dependency {@link MethodHandle} bridge for {@code AetherChestsAPI} supporting
  * {@code RegularChest}, {@code StorageChest} ({@link BigInteger}-backed units),
- * {@code LinkedChest} proxies, and shared {@code PriceProvider} quotes without touching
- * decorative GUI slots or triggering chest GUI listeners.
+ * {@code LinkedChest} proxies, offline UUID ownership checks, and shared {@code PriceProvider} quotes.
  */
 public final class AetherChestsBridge {
 
@@ -75,12 +74,19 @@ public final class AetherChestsBridge {
         if (accessor == null || location == null) {
             return true;
         }
+        if (accessor instanceof Player online && online.hasPermission(BYPASS_OWNER_PERMISSION)) {
+            return true;
+        }
+        return canAccessOffline(accessor.getUniqueId(), location);
+    }
+
+    public static boolean canAccessOffline(@Nullable UUID playerId, @Nullable Location location) {
+        if (playerId == null || location == null) {
+            return false;
+        }
         Handles h = resolveHandles();
         Object chest = resolveRawChest(h, location);
         if (h == null || chest == null) {
-            return true;
-        }
-        if (accessor instanceof Player online && online.hasPermission(BYPASS_OWNER_PERMISSION)) {
             return true;
         }
         Object target = resolveValidBacking(h, chest);
@@ -88,15 +94,12 @@ public final class AetherChestsBridge {
             target = chest;
         }
         try {
-            if (h.isOwnedByMethod != null) {
-                Object own = h.isOwnedByMethod.invoke(target, accessor.getUniqueId());
-                if (own instanceof Boolean b) {
-                    return b;
-                }
+            if (h.isOwnedBy != null && h.abstractChestClass != null && h.abstractChestClass.isInstance(target)) {
+                return (boolean) h.isOwnedBy.invoke(target, playerId);
             }
-            Object placer = h.getPlacerMethod.invoke(target);
+            Object placer = h.getPlacer.invoke(target);
             if (placer instanceof UUID placerId) {
-                return placerId.equals(accessor.getUniqueId());
+                return placerId.equals(playerId);
             }
             return true;
         } catch (Throwable ignored) {
@@ -115,7 +118,6 @@ public final class AetherChestsBridge {
         }
         Object backing = resolveValidBacking(h, chest);
         if (backing == null) {
-            // Chest or its linked host was removed/invalidated; signal handled=false so caller sees unplaced drops.
             return new DepositOutcome(true, drops);
         }
         List<ItemStack> sanitized = new ArrayList<>(drops.size());
@@ -130,8 +132,8 @@ public final class AetherChestsBridge {
         try {
             ItemStack[] payload = sanitized.toArray(ItemStack[]::new);
             @SuppressWarnings("unchecked")
-            Map<Integer, ItemStack> overflowMap = (Map<Integer, ItemStack>) h.addItemsMethod.invoke(backing, (Object) payload);
-            h.markDirtyMethod.invoke(backing);
+            Map<Integer, ItemStack> overflowMap = (Map<Integer, ItemStack>) h.addItems.invoke(backing, payload);
+            h.markDirty.invoke(backing);
             if (overflowMap == null || overflowMap.isEmpty()) {
                 return new DepositOutcome(true, List.of());
             }
@@ -167,10 +169,9 @@ public final class AetherChestsBridge {
         }
 
         try {
-            // Handle StorageChest first so decorative display GUI slots are never read or sold.
             if (h.storageChestClass != null && h.storageChestClass.isInstance(backing)) {
-                ItemStack stored = (ItemStack) h.storageGetStoredItemMethod.invoke(backing);
-                BigInteger amount = (BigInteger) h.storageGetAmountMethod.invoke(backing);
+                ItemStack stored = (ItemStack) h.storageGetStoredItem.invoke(backing);
+                BigInteger amount = (BigInteger) h.storageGetAmount.invoke(backing);
                 if (stored == null || stored.getType() == Material.AIR || amount == null || amount.signum() <= 0) {
                     return new SellOutcome(true, 0, 0.0);
                 }
@@ -187,12 +188,12 @@ public final class AetherChestsBridge {
                 if (batch <= 0) {
                     return new SellOutcome(true, 0, 0.0);
                 }
-                h.removeItemMethod.invoke(backing, batch, quoteProbe);
-                h.markDirtyMethod.invoke(backing);
+                h.removeItem.invoke(backing, batch, quoteProbe);
+                h.markDirty.invoke(backing);
                 return new SellOutcome(true, batch, unitPrice * batch);
             }
 
-            Inventory[] pages = (Inventory[]) h.getPagesMethod.invoke(backing);
+            Inventory[] pages = (Inventory[]) h.getPages.invoke(backing);
             if (pages == null || pages.length == 0) {
                 return new SellOutcome(true, 0, 0.0);
             }
@@ -221,7 +222,7 @@ public final class AetherChestsBridge {
                 }
             }
             if (sold > 0) {
-                h.markDirtyMethod.invoke(backing);
+                h.markDirty.invoke(backing);
             }
             return new SellOutcome(true, sold, gross);
         } catch (Throwable ignored) {
@@ -234,24 +235,24 @@ public final class AetherChestsBridge {
             return 0.0;
         }
         Handles h = resolveHandles();
-        if (h == null || h.getPriceProviderMethod == null || h.quoteSellMethod == null) {
+        if (h == null || h.getPriceProvider == null || h.quoteSell == null) {
             return 0.0;
         }
         try {
-            Object provider = h.getPriceProviderMethod.invoke(null);
+            Object provider = h.getPriceProvider.invoke();
             if (provider == null) {
                 return 0.0;
             }
             ItemStack single = item.clone();
             single.setAmount(1);
             @SuppressWarnings("unchecked")
-            Optional<?> quoteOpt = (Optional<?>) h.quoteSellMethod.invoke(provider, seller, single);
+            Optional<?> quoteOpt = (Optional<?>) h.quoteSell.invoke(provider, seller, single);
             if (quoteOpt == null || quoteOpt.isEmpty()) {
                 return 0.0;
             }
             Object quote = quoteOpt.get();
-            BigDecimal total = (BigDecimal) h.saleQuoteTotalPriceMethod.invoke(quote);
-            int consumed = (Integer) h.saleQuoteConsumedMethod.invoke(quote);
+            BigDecimal total = (BigDecimal) h.saleQuoteTotalPrice.invoke(quote);
+            int consumed = (int) h.saleQuoteConsumed.invoke(quote);
             if (total == null || total.signum() <= 0 || consumed <= 0) {
                 return 0.0;
             }
@@ -273,7 +274,7 @@ public final class AetherChestsBridge {
             return null;
         }
         try {
-            return h.getChestMethod.invoke(null, location);
+            return h.getChest.invoke(location);
         } catch (IllegalStateException notInitialized) {
             return null;
         } catch (Throwable ignored) {
@@ -283,14 +284,17 @@ public final class AetherChestsBridge {
 
     private static @Nullable Object resolveValidBacking(Handles h, Object chest) {
         try {
-            if (Boolean.TRUE.equals(h.isRemovedMethod.invoke(chest))) {
+            if ((boolean) h.isRemoved.invoke(chest)) {
                 return null;
             }
-            Object typeObj = h.getChestTypeMethod.invoke(chest);
+            Object typeObj = h.getChestType.invoke(chest);
             String typeName = typeObj != null ? typeObj.toString() : "";
-            if ("LINKED_CHEST".equals(typeName) && h.resolveBackingChestMethod != null && h.resolveBackingChestMethod.isInstanceOf(chest)) {
-                Object backing = h.resolveBackingChestMethod.invoke(chest);
-                if (backing == null || backing == chest || Boolean.TRUE.equals(h.isRemovedMethod.invoke(backing))) {
+            if ("LINKED_CHEST".equals(typeName)
+                && h.linkedChestClass != null
+                && h.resolveBackingChest != null
+                && h.linkedChestClass.isInstance(chest)) {
+                Object backing = h.resolveBackingChest.invoke(chest);
+                if (backing == null || backing == chest || (boolean) h.isRemoved.invoke(backing)) {
                     return null;
                 }
                 return backing;
@@ -313,61 +317,64 @@ public final class AetherChestsBridge {
             return null;
         }
         try {
+            MethodHandles.Lookup lookup = MethodHandles.publicLookup();
             Class<?> apiClass = Class.forName("com.aether.chests.api.AetherChestsAPI");
-            Method getChestMethod = apiClass.getMethod("getChest", Location.class);
-            Method getPriceProviderMethod = apiClass.getMethod("getPriceProvider");
+            MethodHandle getChest = lookup.unreflect(apiClass.getMethod("getChest", Location.class));
+            MethodHandle getPriceProvider = lookup.unreflect(apiClass.getMethod("getPriceProvider"));
 
             Class<?> chestClass = Class.forName("com.aether.chests.api.chest.AetherChest");
-            Method isRemovedMethod = chestClass.getMethod("isRemoved");
-            Method getChestTypeMethod = chestClass.getMethod("getChestType");
-            Method getPlacerMethod = chestClass.getMethod("getPlacer");
-            Method addItemsMethod = chestClass.getMethod("addItems", ItemStack[].class);
-            Method removeItemMethod = chestClass.getMethod("removeItem", int.class, ItemStack.class);
-            Method getPagesMethod = chestClass.getMethod("getPages");
-            Method markDirtyMethod = chestClass.getMethod("markDirty");
+            MethodHandle isRemoved = lookup.unreflect(chestClass.getMethod("isRemoved"));
+            MethodHandle getChestType = lookup.unreflect(chestClass.getMethod("getChestType"));
+            MethodHandle getPlacer = lookup.unreflect(chestClass.getMethod("getPlacer"));
+            MethodHandle addItems = lookup.unreflect(chestClass.getMethod("addItems", ItemStack[].class));
+            MethodHandle removeItem = lookup.unreflect(chestClass.getMethod("removeItem", int.class, ItemStack.class));
+            MethodHandle getPages = lookup.unreflect(chestClass.getMethod("getPages"));
+            MethodHandle markDirty = lookup.unreflect(chestClass.getMethod("markDirty"));
 
             Class<?> abstractChestClass = tryClass("com.aether.chests.chest.AbstractAetherChest");
-            Method isOwnedByMethod = abstractChestClass != null
-                ? abstractChestClass.getMethod("isOwnedBy", UUID.class)
+            MethodHandle isOwnedBy = abstractChestClass != null
+                ? lookup.unreflect(abstractChestClass.getMethod("isOwnedBy", UUID.class))
                 : null;
 
             Class<?> storageChestClass = tryClass("com.aether.chests.api.chest.StorageChest");
-            Method storageGetStoredItemMethod = storageChestClass != null
-                ? storageChestClass.getMethod("getStoredItem") : null;
-            Method storageGetAmountMethod = storageChestClass != null
-                ? storageChestClass.getMethod("getAmount") : null;
+            MethodHandle storageGetStoredItem = storageChestClass != null
+                ? lookup.unreflect(storageChestClass.getMethod("getStoredItem")) : null;
+            MethodHandle storageGetAmount = storageChestClass != null
+                ? lookup.unreflect(storageChestClass.getMethod("getAmount")) : null;
 
             Class<?> linkedChestClass = tryClass("com.aether.chests.chest.LinkedAetherChest");
-            Method resolveBackingRaw = linkedChestClass != null
-                ? linkedChestClass.getMethod("resolveBackingChest") : null;
-            TypedMethod resolveBacking = (linkedChestClass != null && resolveBackingRaw != null)
-                ? new TypedMethod(linkedChestClass, resolveBackingRaw) : null;
+            MethodHandle resolveBacking = linkedChestClass != null
+                ? lookup.unreflect(linkedChestClass.getMethod("resolveBackingChest")) : null;
 
             Class<?> priceProviderClass = tryClass("com.aether.chests.api.sell.PriceProvider");
-            Method quoteSellMethod = priceProviderClass != null
-                ? priceProviderClass.getMethod("quoteSell", OfflinePlayer.class, ItemStack.class) : null;
+            MethodHandle quoteSell = priceProviderClass != null
+                ? lookup.unreflect(priceProviderClass.getMethod("quoteSell", OfflinePlayer.class, ItemStack.class)) : null;
             Class<?> saleQuoteClass = tryClass("com.aether.chests.api.sell.PriceProvider$SaleQuote");
-            Method totalPriceMethod = saleQuoteClass != null ? saleQuoteClass.getMethod("totalPrice") : null;
-            Method consumedMethod = saleQuoteClass != null ? saleQuoteClass.getMethod("consumedAmount") : null;
+            MethodHandle totalPrice = saleQuoteClass != null
+                ? lookup.unreflect(saleQuoteClass.getMethod("totalPrice")) : null;
+            MethodHandle consumed = saleQuoteClass != null
+                ? lookup.unreflect(saleQuoteClass.getMethod("consumedAmount")) : null;
 
             Handles h = new Handles(
-                getChestMethod,
-                getPriceProviderMethod,
-                isRemovedMethod,
-                getChestTypeMethod,
-                getPlacerMethod,
-                isOwnedByMethod,
-                addItemsMethod,
-                removeItemMethod,
-                getPagesMethod,
-                markDirtyMethod,
+                getChest,
+                getPriceProvider,
+                isRemoved,
+                getChestType,
+                getPlacer,
+                abstractChestClass,
+                isOwnedBy,
+                addItems,
+                removeItem,
+                getPages,
+                markDirty,
                 storageChestClass,
-                storageGetStoredItemMethod,
-                storageGetAmountMethod,
+                storageGetStoredItem,
+                storageGetAmount,
+                linkedChestClass,
                 resolveBacking,
-                quoteSellMethod,
-                totalPriceMethod,
-                consumedMethod
+                quoteSell,
+                totalPrice,
+                consumed
             );
             cachedHandles = h;
             return h;
@@ -385,34 +392,26 @@ public final class AetherChestsBridge {
         }
     }
 
-    private record TypedMethod(Class<?> owner, Method method) {
-        boolean isInstanceOf(Object target) {
-            return owner.isInstance(target);
-        }
-
-        Object invoke(Object target) throws Exception {
-            return method.invoke(target);
-        }
-    }
-
     private record Handles(
-        Method getChestMethod,
-        Method getPriceProviderMethod,
-        Method isRemovedMethod,
-        Method getChestTypeMethod,
-        Method getPlacerMethod,
-        @Nullable Method isOwnedByMethod,
-        Method addItemsMethod,
-        Method removeItemMethod,
-        Method getPagesMethod,
-        Method markDirtyMethod,
+        MethodHandle getChest,
+        MethodHandle getPriceProvider,
+        MethodHandle isRemoved,
+        MethodHandle getChestType,
+        MethodHandle getPlacer,
+        @Nullable Class<?> abstractChestClass,
+        @Nullable MethodHandle isOwnedBy,
+        MethodHandle addItems,
+        MethodHandle removeItem,
+        MethodHandle getPages,
+        MethodHandle markDirty,
         @Nullable Class<?> storageChestClass,
-        @Nullable Method storageGetStoredItemMethod,
-        @Nullable Method storageGetAmountMethod,
-        @Nullable TypedMethod resolveBackingChestMethod,
-        @Nullable Method quoteSellMethod,
-        @Nullable Method saleQuoteTotalPriceMethod,
-        @Nullable Method saleQuoteConsumedMethod
+        @Nullable MethodHandle storageGetStoredItem,
+        @Nullable MethodHandle storageGetAmount,
+        @Nullable Class<?> linkedChestClass,
+        @Nullable MethodHandle resolveBackingChest,
+        @Nullable MethodHandle quoteSell,
+        @Nullable MethodHandle saleQuoteTotalPrice,
+        @Nullable MethodHandle saleQuoteConsumed
     ) {
     }
 }

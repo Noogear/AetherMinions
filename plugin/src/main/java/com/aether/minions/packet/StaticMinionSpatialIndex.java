@@ -243,6 +243,26 @@ public final class StaticMinionSpatialIndex {
         }
     }
 
+    /**
+     * Lock-free, Folia-async-safe lookup of the last tracked block position for {@code playerId}.
+     */
+    public @Nullable BlockPos trackedPlayerPos(UUID playerId) {
+        PlayerViewSession session = sessions.get(playerId);
+        if (session == null) {
+            return null;
+        }
+        String world = session.worldName;
+        if (world == null || world.isEmpty()) {
+            return null;
+        }
+        return new BlockPos(
+            world,
+            (int) Math.floor(session.x),
+            (int) Math.floor(session.y),
+            (int) Math.floor(session.z)
+        );
+    }
+
     public Collection<User> viewersOf(UUID minionId) {
         Set<User> set = nodeViewers.get(minionId);
         return set == null ? List.of() : set;

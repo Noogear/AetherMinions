@@ -21,15 +21,19 @@ dependencies:
       load: BEFORE
       required: false
       join-classpath: true
-    SkinsRestorer:
-      load: BEFORE
-      required: false
-      join-classpath: true
-    LuckPerms:
-      load: BEFORE
-      required: false
-      join-classpath: true
     CraftEngine:
+      load: BEFORE
+      required: false
+      join-classpath: true
+    ItemsAdder:
+      load: BEFORE
+      required: false
+      join-classpath: true
+    Nexo:
+      load: BEFORE
+      required: false
+      join-classpath: true
+    Oraxen:
       load: BEFORE
       required: false
       join-classpath: true

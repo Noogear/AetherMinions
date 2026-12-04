@@ -1,6 +1,7 @@
 package com.aether.minions.config;
 
 import com.aether.config.view.ConfigSection;
+import com.aether.item.CustomBlockRegistry;
 import com.aether.item.GuiItemSpec;
 import com.aether.gui.menu.MenuParser;
 import com.aether.hook.skin.SkinSource;
@@ -42,7 +43,14 @@ public final class JobSpec {
     public record FishLoot(Material material, double weight, int minAmount, int maxAmount, boolean treasure) {
     }
 
-    public record GeneratorLoot(Material material, double weight) {
+    public record GeneratorLoot(@Nullable Material material, @Nullable String customBlockSpec, double weight) {
+        public GeneratorLoot(Material material, double weight) {
+            this(material, null, weight);
+        }
+
+        public boolean isCustomBlock() {
+            return customBlockSpec != null && !customBlockSpec.isBlank();
+        }
     }
 
     public record HealerEffectSpec(String potionEffect, int minLevel, int durationTicks, int amplifier) {
@@ -131,6 +139,9 @@ public final class JobSpec {
         int minerPlaneWidth,
         int minerMaxBlocksPerCycle,
         Map<Material, Material> extraSaplings,
+        Set<String> extraCustomLogs,
+        Set<String> extraCustomLeaves,
+        Map<String, String> extraCustomSaplings,
         boolean slayerProtectNamed,
         boolean slayerProtectTamed,
         boolean slayerProtectVillagers
@@ -173,6 +184,7 @@ public final class JobSpec {
             true, 2, 3,
             3, 0,
             Map.of(),
+            Set.of(), Set.of(), Map.of(),
             false, false, false
         );
     }
@@ -191,6 +203,7 @@ public final class JobSpec {
     private final ParticleSpec particle;
     private final FilterMode filterMode;
     private final Set<String> filterTargetsUpper;
+    private final boolean hasCustomFilterTargets;
     private final Map<String, Integer> expTableUpper;
     private final NavigableMap<Integer, JobLevelSpec> levels;
     private final JobExtras extras;
@@ -237,8 +250,27 @@ public final class JobSpec {
         this.armor = armor;
         this.particle = particle;
         this.filterMode = filterMode;
-        this.filterTargetsUpper = Set.copyOf(filterTargetsUpper);
-        this.expTableUpper = Map.copyOf(expTableUpper);
+        Set<String> normalizedTargets = new HashSet<>(filterTargetsUpper.size());
+        boolean anyCustom = false;
+        for (String target : filterTargetsUpper) {
+            if (target == null || target.isBlank()) {
+                continue;
+            }
+            String norm = normalizeTargetKey(target);
+            normalizedTargets.add(norm);
+            if (norm.indexOf(':') > 0) {
+                anyCustom = true;
+            }
+        }
+        this.filterTargetsUpper = Set.copyOf(normalizedTargets);
+        this.hasCustomFilterTargets = anyCustom;
+        Map<String, Integer> normalizedExp = new HashMap<>(expTableUpper.size());
+        for (Map.Entry<String, Integer> entry : expTableUpper.entrySet()) {
+            if (entry.getKey() != null && !entry.getKey().isBlank() && entry.getValue() != null) {
+                normalizedExp.put(normalizeTargetKey(entry.getKey()), entry.getValue());
+            }
+        }
+        this.expTableUpper = Map.copyOf(normalizedExp);
         this.levels = Collections.unmodifiableNavigableMap(new TreeMap<>(levels));
         this.extras = extras;
         this.animationStyle = animationStyle != null
@@ -343,9 +375,36 @@ public final class JobSpec {
         return filterTargetsUpper;
     }
 
+    public boolean hasCustomFilterTargets() {
+        return hasCustomFilterTargets;
+    }
+
+    public static String normalizeTargetKey(String raw) {
+        String trimmed = raw.trim();
+        if (trimmed.regionMatches(true, 0, "ce:", 0, 3)) {
+            return "CRAFTENGINE:" + trimmed.substring(3).trim().toUpperCase(Locale.ROOT);
+        }
+        if (trimmed.regionMatches(true, 0, "ia:", 0, 3)) {
+            return "ITEMSADDER:" + trimmed.substring(3).trim().toUpperCase(Locale.ROOT);
+        }
+        return trimmed.toUpperCase(Locale.ROOT);
+    }
+
     public boolean isTargetAllowed(String targetName) {
-        boolean matched = filterTargetsUpper.contains(targetName.toUpperCase(Locale.ROOT));
+        boolean matched = filterTargetsUpper.contains(normalizeTargetKey(targetName));
         return filterMode.allows(matched);
+    }
+
+    public boolean isBlockAllowed(Material material, @Nullable String customBlockId) {
+        if (customBlockId != null && !customBlockId.isBlank()) {
+            String normCustom = normalizeTargetKey(customBlockId);
+            boolean customMatched = filterTargetsUpper.contains(normCustom);
+            if (filterMode == FilterMode.WHITE_LIST) {
+                return customMatched;
+            }
+            return !customMatched && !filterTargetsUpper.contains(material.name());
+        }
+        return isTargetAllowed(material.name());
     }
 
     public int expFor(String key) {
@@ -354,13 +413,13 @@ public final class JobSpec {
 
     public int expFor(@Nullable String key, @Nullable String fallbackKey) {
         if (key != null) {
-            Integer specific = expTableUpper.get(key.toUpperCase(Locale.ROOT));
+            Integer specific = expTableUpper.get(normalizeTargetKey(key));
             if (specific != null) {
                 return specific;
             }
         }
         if (fallbackKey != null) {
-            Integer fallback = expTableUpper.get(fallbackKey.toUpperCase(Locale.ROOT));
+            Integer fallback = expTableUpper.get(normalizeTargetKey(fallbackKey));
             if (fallback != null) {
                 return fallback;
             }
@@ -557,14 +616,26 @@ public final class JobSpec {
             return JobExtras.DEFAULTS;
         }
         EnumSet<Material> extraLogs = EnumSet.noneOf(Material.class);
+        Set<String> extraCustomLogs = new HashSet<>();
         for (String name : sec.getStringList("extra-logs")) {
-            Material m = Material.matchMaterial(name.trim());
-            if (m != null) extraLogs.add(m);
+            String trimmed = name.trim();
+            if (CustomBlockRegistry.hasPrefix(trimmed)) {
+                extraCustomLogs.add(normalizeTargetKey(trimmed));
+            } else {
+                Material m = Material.matchMaterial(trimmed);
+                if (m != null) extraLogs.add(m);
+            }
         }
         EnumSet<Material> extraLeaves = EnumSet.noneOf(Material.class);
+        Set<String> extraCustomLeaves = new HashSet<>();
         for (String name : sec.getStringList("extra-leaves")) {
-            Material m = Material.matchMaterial(name.trim());
-            if (m != null) extraLeaves.add(m);
+            String trimmed = name.trim();
+            if (CustomBlockRegistry.hasPrefix(trimmed)) {
+                extraCustomLeaves.add(normalizeTargetKey(trimmed));
+            } else {
+                Material m = Material.matchMaterial(trimmed);
+                if (m != null) extraLeaves.add(m);
+            }
         }
 
         ConfigSection soilSec = sec.section("soil-filter");
@@ -597,15 +668,23 @@ public final class JobSpec {
 
         List<GeneratorLoot> generatorLoot = new ArrayList<>();
         for (ConfigSection itemSec : sec.getSectionList("generator-loot")) {
-            Material mat = Material.matchMaterial(itemSec.getString("material", "").trim());
+            String rawMat = itemSec.getString("material", "").trim();
+            if (rawMat.isEmpty()) {
+                continue;
+            }
+            double weight = itemSec.has("weight")
+                ? itemSec.getDouble("weight", 1.0)
+                : itemSec.getDouble("chance", 1.0);
+            if (CustomBlockRegistry.hasPrefix(rawMat)) {
+                generatorLoot.add(new GeneratorLoot(null, rawMat, Math.max(0.01, weight)));
+                continue;
+            }
+            Material mat = Material.matchMaterial(rawMat);
             if (mat != null
                 && mat != Material.AIR
                 && mat != Material.CAVE_AIR
                 && mat != Material.VOID_AIR
                 && (org.bukkit.Bukkit.getServer() == null || mat.isBlock())) {
-                double weight = itemSec.has("weight")
-                    ? itemSec.getDouble("weight", 1.0)
-                    : itemSec.getDouble("chance", 1.0);
                 generatorLoot.add(new GeneratorLoot(mat, Math.max(0.01, weight)));
             }
         }
@@ -655,11 +734,20 @@ public final class JobSpec {
         int sweetBerryMax = Math.max(sweetBerryMin, sec.getInt("sweet-berry-max", Math.max(3, sweetBerryMin)));
 
         Map<Material, Material> extraSaplings = new HashMap<>();
+        Map<String, String> extraCustomSaplings = new HashMap<>();
         ConfigSection sapSec = sec.section("extra-saplings");
         for (String key : sapSec.keys()) {
-            Material logMat = Material.matchMaterial(key.trim());
+            String trimmedKey = key.trim();
             String rawVal = sapSec.getString(key, "").trim();
-            Material sapMat = rawVal.isEmpty() ? null : Material.matchMaterial(rawVal);
+            if (rawVal.isEmpty()) {
+                continue;
+            }
+            if (CustomBlockRegistry.hasPrefix(trimmedKey) || CustomBlockRegistry.hasPrefix(rawVal)) {
+                extraCustomSaplings.put(normalizeTargetKey(trimmedKey), rawVal);
+                continue;
+            }
+            Material logMat = Material.matchMaterial(trimmedKey);
+            Material sapMat = Material.matchMaterial(rawVal);
             if (logMat != null && sapMat != null
                 && sapMat != Material.AIR && sapMat != Material.CAVE_AIR && sapMat != Material.VOID_AIR) {
                 extraSaplings.put(logMat, sapMat);
@@ -726,6 +814,9 @@ public final class JobSpec {
             Math.max(1, Math.min(7, sec.getInt("miner-plane-width", 3))),
             Math.max(0, sec.getInt("miner-max-blocks-per-cycle", 0)),
             Map.copyOf(extraSaplings),
+            Set.copyOf(extraCustomLogs),
+            Set.copyOf(extraCustomLeaves),
+            Map.copyOf(extraCustomSaplings),
             sec.getBoolean("slayer-protect-named", false),
             sec.getBoolean("slayer-protect-tamed", false),
             sec.getBoolean("slayer-protect-villagers", false)

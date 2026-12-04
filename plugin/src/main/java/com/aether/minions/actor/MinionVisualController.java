@@ -24,6 +24,9 @@ import com.aether.hook.skin.SkinService;
 import com.aether.minions.config.JobSpec;
 import com.aether.minions.config.MainConfig;
 import com.aether.config.paper.MessageBundle;
+import com.aether.text.placeholder.CompiledPlaceholderTemplate;
+import com.aether.text.placeholder.ExternalPlaceholderBackend;
+import com.aether.text.placeholder.PlaceholderEvalScope;
 import com.aether.minions.config.MinionPoseSpec;
 import com.aether.minions.config.PluginConfig;
 import com.aether.minions.config.SkinsConfig;
@@ -282,39 +285,161 @@ final class MinionVisualController {
         return job != null ? job.playerSkin() : null;
     }
 
+    private long compiledHoloRev = -1L;
+    private CompiledPlaceholderTemplate compiledHoloTemplate = CompiledPlaceholderTemplate.EMPTY;
+    private volatile @Nullable OfflinePlayer cachedOwner;
+    private volatile @Nullable String[] lastExternalValues;
+    private volatile @Nullable String lastLocalFingerprint;
+    private final AtomicBoolean extEvalInFlight = new AtomicBoolean(false);
+
     void refreshHologram(boolean skipSendIfClean) {
         if (actor.sceneNode == null) {
             return;
         }
-        MainConfig.HologramSettings holoCfg = actor.services.config().main().hologram();
+        var cfg = actor.services.config();
+        MainConfig.HologramSettings holoCfg = cfg.main().hologram();
         actor.sceneNode.applyHologramSettings(holoCfg);
         if (!actor.settings.hologramEnabled() || !holoCfg.enabled()) {
             return;
         }
+        ensureHoloTemplateCompiled(cfg, holoCfg);
+        CompiledPlaceholderTemplate tpl = this.compiledHoloTemplate;
+        ExternalPlaceholderBackend extBackend = cfg.main().hooks().parseExternalPlaceholders()
+            ? cfg.messages().externalPlaceholderBackend()
+            : null;
+        boolean hasExternal = !tpl.isStatic() && extBackend != null && extBackend.isAvailable();
+
+        String localFingerprint = buildLocalFingerprint(cfg);
+        boolean localChanged = !localFingerprint.equals(this.lastLocalFingerprint);
+
+        if (!hasExternal) {
+            if (!localChanged && skipSendIfClean) {
+                return;
+            }
+            if (localChanged || !skipSendIfClean) {
+                renderHologramOnShard(cfg, tpl, null, null, localFingerprint, skipSendIfClean);
+            }
+            return;
+        }
+
+        // If local minion state changed, update immediately using last cached external values
+        // without blocking or calling third-party PAPI expansions off-thread.
+        if (localChanged) {
+            renderHologramOnShard(cfg, tpl, extBackend, this.lastExternalValues, localFingerprint, skipSendIfClean);
+        }
+
+        // Evaluate external PAPI strictly on the Folia/Paper region thread and only when viewed!
+        if (Bukkit.getServer() == null || !actor.services.hasHologramViewers(actor.id)) {
+            return;
+        }
+        var dispatcher = actor.services.regionDispatcher();
+        if (dispatcher == null || !extEvalInFlight.compareAndSet(false, true)) {
+            return;
+        }
+        boolean submitted = dispatcher.submitChunkTask(actor.position, () -> {
+            try (PlaceholderEvalScope ignored = PlaceholderEvalScope.open()) {
+                OfflinePlayer owner = resolveOwnerCached();
+                String[] nextVals = tpl.evaluateTokenValues(extBackend, owner, null);
+                boolean unchanged = this.lastExternalValues != null
+                    && CompiledPlaceholderTemplate.valuesEqual(this.lastExternalValues, nextVals);
+                if (unchanged && !localChanged) {
+                    return;
+                }
+                this.lastExternalValues = nextVals;
+                actor.shard().execute(() -> {
+                    if (actor.sceneNode == null || !actor.settings.hologramEnabled()) {
+                        return;
+                    }
+                    String curFingerprint = buildLocalFingerprint(actor.services.config());
+                    renderHologramOnShard(actor.services.config(), tpl, extBackend, nextVals, curFingerprint, false);
+                });
+            } finally {
+                extEvalInFlight.set(false);
+            }
+        });
+        if (!submitted) {
+            extEvalInFlight.set(false);
+        }
+    }
+
+    private void ensureHoloTemplateCompiled(PluginConfig cfg, MainConfig.HologramSettings holoCfg) {
+        long rev = cfg.revision();
+        if (this.compiledHoloRev == rev) {
+            return;
+        }
+        String joined = String.join("<newline>", holoCfg.lines());
+        this.compiledHoloTemplate = CompiledPlaceholderTemplate.compile(
+            MessageBundle.normalizePlaceholders(joined, net.kyori.adventure.text.minimessage.tag.resolver.TagResolver.empty())
+        );
+        this.compiledHoloRev = rev;
+        this.lastLocalFingerprint = null;
+        this.lastExternalValues = null;
+    }
+
+    private OfflinePlayer resolveOwnerCached() {
+        Player online = Bukkit.getPlayer(actor.ownerId);
+        if (online != null) {
+            return online;
+        }
+        OfflinePlayer cached = this.cachedOwner;
+        if (cached != null) {
+            return cached;
+        }
+        OfflinePlayer resolved = Bukkit.getOfflinePlayer(actor.ownerId);
+        this.cachedOwner = resolved;
+        return resolved;
+    }
+
+    private String buildLocalFingerprint(PluginConfig cfg) {
+        return cfg.revision() + "|" + actor.customName + "|" + actor.jobId + "|" + actor.level
+            + "|" + cachedStatusLabel() + "|" + actor.hunger + "|" + actor.totalStoredItems() + "|" + actor.stats;
+    }
+
+    private void renderHologramOnShard(
+        PluginConfig cfg,
+        CompiledPlaceholderTemplate tpl,
+        @Nullable ExternalPlaceholderBackend extBackend,
+        @Nullable String[] preEvaluatedExtVals,
+        String localFingerprint,
+        boolean skipSendIfClean
+    ) {
         JobSpec job = resolveJobSpec();
         JobSpec.JobLevelSpec lv = job != null ? job.levelConfig(actor.level) : null;
         int maxHunger = lv != null ? lv.maxHunger() : 100;
         int maxStorage = lv != null ? lv.maxStorage() : 64;
         String statusText = cachedStatusLabel();
 
-        String joined = String.join("<newline>", holoCfg.lines());
-        var cfg = actor.services.config();
-        Component rendered = cfg.messages().deserialize(
-            joined,
-            MessageBundle.unparsed("name", actor.customName),
-            MessageBundle.unparsed("owner", actor.ownerName),
-            MessageBundle.unparsed("job", job != null ? job.translatedName() : actor.jobId),
-            MessageBundle.unparsed("level", String.valueOf(actor.level)),
-            MessageBundle.parsed("status", statusText),
-            MessageBundle.unparsed("hunger", String.valueOf(actor.hunger)),
-            MessageBundle.unparsed("max_hunger", String.valueOf(maxHunger)),
-            MessageBundle.unparsed("items", String.valueOf(actor.totalStoredItems())),
-            MessageBundle.unparsed("items_formatted", cfg.formatCompactLong(actor.totalStoredItems())),
-            MessageBundle.unparsed("max_items", String.valueOf(maxStorage)),
-            MessageBundle.unparsed("max_items_formatted", cfg.formatCompactLong(maxStorage)),
-            MessageBundle.unparsed("stat", String.valueOf(actor.stats)),
-            MessageBundle.unparsed("stat_formatted", cfg.formatCompactLong(actor.stats))
-        );
+        net.kyori.adventure.text.minimessage.tag.resolver.TagResolver localResolver =
+            net.kyori.adventure.text.minimessage.tag.resolver.TagResolver.resolver(
+                MessageBundle.unparsed("name", actor.customName),
+                MessageBundle.unparsed("owner", actor.ownerName),
+                MessageBundle.unparsed("job", job != null ? job.translatedName() : actor.jobId),
+                MessageBundle.unparsed("level", String.valueOf(actor.level)),
+                MessageBundle.parsed("status", statusText),
+                MessageBundle.unparsed("hunger", String.valueOf(actor.hunger)),
+                MessageBundle.unparsed("max_hunger", String.valueOf(maxHunger)),
+                MessageBundle.unparsed("items", String.valueOf(actor.totalStoredItems())),
+                MessageBundle.unparsed("items_formatted", cfg.formatCompactLong(actor.totalStoredItems())),
+                MessageBundle.unparsed("max_items", String.valueOf(maxStorage)),
+                MessageBundle.unparsed("max_items_formatted", cfg.formatCompactLong(maxStorage)),
+                MessageBundle.unparsed("stat", String.valueOf(actor.stats)),
+                MessageBundle.unparsed("stat_formatted", cfg.formatCompactLong(actor.stats))
+            );
+
+        Component rendered;
+        if (extBackend != null && preEvaluatedExtVals != null && !tpl.isStatic()) {
+            rendered = tpl.renderComponentFromValues(
+                preEvaluatedExtVals,
+                extBackend,
+                null,
+                null,
+                net.kyori.adventure.text.minimessage.MiniMessage.miniMessage(),
+                localResolver
+            );
+        } else {
+            rendered = cfg.messages().deserialize(tpl.raw(), localResolver);
+        }
+        this.lastLocalFingerprint = localFingerprint;
         actor.sceneNode.setBaseHologramText(rendered);
         if (!skipSendIfClean) {
             actor.services.refreshHologramViewers(actor.sceneNode);

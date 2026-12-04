@@ -1,31 +1,37 @@
 package com.aether.minions.command;
 
-import com.aether.command.AetherCommandRegistrar;
-import com.aether.command.CommandHelpers;
-import com.aether.config.paper.MessageBundle;
+import com.aether.command.AetherCommands;
+import com.aether.command.CommandContext;
+import com.aether.command.Reply;
+import com.aether.command.annotation.Arg;
+import com.aether.command.annotation.Command;
+import com.aether.command.annotation.Perm;
+import com.aether.command.annotation.Sub;
+import com.aether.command.argument.ArgumentTypeAdapter;
+import com.aether.command.argument.Suggest;
+import com.aether.item.InventoryDrops;
+import com.aether.minions.api.model.MinionSnapshot;
 import com.aether.minions.config.JobSpec;
 import com.aether.minions.gui.SparrowMenuEngine;
+import com.aether.minions.job.UpgradeModuleService;
 import com.aether.minions.runtime.MinionRuntime;
 import com.aether.minions.service.MinionServiceImpl;
-import com.aether.item.InventoryDrops;
-import com.mojang.brigadier.Command;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
-import io.papermc.paper.command.brigadier.Commands;
-import io.papermc.paper.command.brigadier.argument.ArgumentTypes;
-import org.bukkit.Bukkit;
+import net.kyori.adventure.text.Component;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
 /**
- * Paper 1.21.4+ native Brigadier command registrar for {@code /minion} and {@code /aminion}.
+ * Declarative {@code aether-command} v2 trees for {@code /minion} and {@code /aetherminions},
+ * with strongly-typed {@link JobSpec} Tooltip tab-completion, auto-aggregated root permissions,
+ * optional-argument expansion, and interactive {@code help}.
  */
 public final class MinionCommands {
 
@@ -46,254 +52,181 @@ public final class MinionCommands {
         this.menuEngine = menuEngine;
     }
 
-    public void register(AetherCommandRegistrar registrar) {
+    public void registerInto(AetherCommands commands) {
         var cmdCfg = runtime.config().main().commands();
-        var playerRoot = Commands.literal(cmdCfg.playerCommand())
-            .requires(CommandHelpers.permission("aetherminions.use"))
-            .executes(ctx -> {
-                Player p = requirePlayer(ctx);
-                if (p != null) menuEngine.openMainMenu(p);
-                return Command.SINGLE_SUCCESS;
-            })
-            .then(Commands.literal("list").executes(ctx -> {
-                Player p = requirePlayer(ctx);
-                if (p != null) menuEngine.openMyMinionsMenu(p);
-                return Command.SINGLE_SUCCESS;
-            }))
-            .then(Commands.literal("menu").executes(ctx -> {
-                Player p = requirePlayer(ctx);
-                if (p != null) menuEngine.openMyMinionsMenu(p);
-                return Command.SINGLE_SUCCESS;
-            }))
-            .then(Commands.literal("shop").executes(ctx -> {
-                Player p = requirePlayer(ctx);
-                if (p != null) menuEngine.openShopMenu(p);
-                return Command.SINGLE_SUCCESS;
-            }))
-            .then(Commands.literal("openinv")
-                .requires(CommandHelpers.permission("aetherminions.command.openinv"))
-                .then(Commands.argument("index", IntegerArgumentType.integer(1, 1000))
-                    .executes(ctx -> {
-                        Player p = requirePlayer(ctx);
-                        if (p == null) {
-                            return 0;
-                        }
-                        int index = IntegerArgumentType.getInteger(ctx, "index");
-                        var owned = new ArrayList<>(runtime.snapshotsByOwner(p.getUniqueId()));
-                        owned.sort(Comparator.comparing(com.aether.minions.api.model.MinionSnapshot::jobId)
-                            .thenComparing(com.aether.minions.api.model.MinionSnapshot::displayName)
-                            .thenComparing(com.aether.minions.api.model.MinionSnapshot::id));
-                        if (index < 1 || index > owned.size()) {
-                            runtime.config().messages().send(p, "minion.not-found");
-                            return 0;
-                        }
-                        menuEngine.openStorageDirect(p, owned.get(index - 1).id());
-                        return Command.SINGLE_SUCCESS;
-                    })))
-            .then(Commands.literal("logs").executes(ctx -> {
-                Player p = requirePlayer(ctx);
-                if (p != null) menuEngine.openLogsMenu(p, false);
-                return Command.SINGLE_SUCCESS;
-            }));
+        commands.property("cmd.player", cmdCfg.playerCommand())
+            .listProperty("cmd.playerAliases", cmdCfg.playerAliases())
+            .property("cmd.playerDesc", cmdCfg.playerDescription())
+            .property("cmd.admin", cmdCfg.adminCommand())
+            .listProperty("cmd.adminAliases", cmdCfg.adminAliases())
+            .property("cmd.adminDesc", cmdCfg.adminDescription());
 
-        registrar.register(playerRoot, cmdCfg.playerDescription(), cmdCfg.playerAliases());
-
-        var adminRoot = Commands.literal(cmdCfg.adminCommand())
-            .requires(src -> src.getSender().hasPermission("aetherminions.admin")
-                || src.getSender().hasPermission("aetherminions.admin.list")
-                || src.getSender().hasPermission("aetherminions.admin.openshop")
-                || src.getSender().hasPermission("aetherminions.admin.logs")
-                || src.getSender().hasPermission("aetherminions.admin.give")
-                || src.getSender().hasPermission("aetherminions.admin.reload")
-                || src.getSender().hasPermission("aetherminions.admin.inspect"))
-            .executes(ctx -> {
-                Player p = requirePlayer(ctx);
-                if (p != null) menuEngine.openAdminMinionsMenu(p);
-                return Command.SINGLE_SUCCESS;
-            })
-            .then(Commands.literal("list")
-                .requires(CommandHelpers.permission("aetherminions.admin.list"))
-                .executes(ctx -> {
-                    Player p = requirePlayer(ctx);
-                    if (p != null) menuEngine.openAdminMinionsMenu(p);
-                    return Command.SINGLE_SUCCESS;
-                })
-                .then(Commands.argument("player", StringArgumentType.word())
-                    .suggests((ctx, builder) -> CommandHelpers.suggestOnlinePlayers(builder))
-                    .executes(ctx -> {
-                        Player p = requirePlayer(ctx);
-                        if (p == null) {
-                            return 0;
-                        }
-                        String targetName = StringArgumentType.getString(ctx, "player");
-                        Player onlineTarget = Bukkit.getPlayerExact(targetName);
-                        OfflinePlayer target = onlineTarget != null
-                            ? onlineTarget
-                            : Bukkit.getOfflinePlayerIfCached(targetName);
-                        if (target == null) {
-                            runtime.config().messages().send(p, "common.player-not-found",
-                                MessageBundle.unparsed("player", targetName));
-                            return 0;
-                        }
-                        menuEngine.openAdminPlayerMinionsMenu(p, target.getUniqueId(),
-                            target.getName() != null ? target.getName() : targetName);
-                        return Command.SINGLE_SUCCESS;
-                    })))
-            .then(Commands.literal("openshop")
-                .requires(CommandHelpers.permission("aetherminions.admin.openshop"))
-                .then(Commands.argument("target", ArgumentTypes.players())
-                    .executes(ctx -> {
-                        List<Player> targets = CommandHelpers.resolvePlayers(ctx, "target");
-                        for (Player target : targets) {
-                            menuEngine.openShopMenu(target);
-                        }
-                        return targets.size();
-                    })))
-            .then(Commands.literal("logs")
-                .requires(CommandHelpers.permission("aetherminions.admin.logs"))
-                .executes(ctx -> {
-                    Player p = requirePlayer(ctx);
-                    if (p != null) menuEngine.openLogsMenu(p, true);
-                    return Command.SINGLE_SUCCESS;
-                }))
-            .then(Commands.literal("giveupgrade")
-                .requires(CommandHelpers.permission("aetherminions.admin.give"))
-                .then(Commands.argument("target", ArgumentTypes.player())
-                    .then(Commands.argument("module", StringArgumentType.word())
-                        .suggests((ctx, builder) -> CommandHelpers.suggestMatching(
-                            com.aether.minions.job.UpgradeModuleService.allModules().keySet(), builder))
-                        .executes(ctx -> executeGiveUpgrade(ctx.getSource().getSender(),
-                            CommandHelpers.resolvePlayers(ctx, "target"),
-                            StringArgumentType.getString(ctx, "module"), 1))
-                        .then(Commands.argument("amount", IntegerArgumentType.integer(1, cmdCfg.maxGiveAmount()))
-                            .executes(ctx -> executeGiveUpgrade(ctx.getSource().getSender(),
-                                CommandHelpers.resolvePlayers(ctx, "target"),
-                                StringArgumentType.getString(ctx, "module"),
-                                IntegerArgumentType.getInteger(ctx, "amount")))))))
-            .then(Commands.literal("reload")
-                .requires(CommandHelpers.permission("aetherminions.admin.reload"))
-                .executes(ctx -> {
-                    runtime.reloadAll();
-                    runtime.config().messages().send(
-                        ctx.getSource().getSender(),
-                        "admin.reloaded",
-                        MessageBundle.unparsed("jobs", String.valueOf(runtime.config().jobs().size())),
-                        MessageBundle.unparsed("skins", String.valueOf(runtime.config().skins().size()))
-                    );
-                    return Command.SINGLE_SUCCESS;
-                }))
-            .then(Commands.literal("stats")
-                .requires(CommandHelpers.permission("aetherminions.admin.inspect"))
-                .executes(ctx -> {
-                    runtime.config().messages().send(
-                        ctx.getSource().getSender(),
-                        "admin.about",
-                        MessageBundle.unparsed("version", plugin.getPluginMeta().getVersion()),
-                        MessageBundle.unparsed("shards", String.valueOf(runtime.shardGroup().shardCount())),
-                        MessageBundle.unparsed("minions", String.valueOf(runtime.allSnapshots().size()))
-                    );
-                    return Command.SINGLE_SUCCESS;
-                }))
-            .then(Commands.literal("give")
-                .requires(CommandHelpers.permission("aetherminions.admin.give"))
-                .then(Commands.argument("target", ArgumentTypes.players())
-                    .then(Commands.argument("job", StringArgumentType.word())
-                        .suggests((ctx, builder) -> CommandHelpers.suggestMatching(
-                            runtime.config().jobs().keySet(), builder))
-                        .executes(ctx -> giveMinion(
-                            ctx.getSource().getSender(),
-                            CommandHelpers.resolvePlayers(ctx, "target"),
-                            StringArgumentType.getString(ctx, "job"),
-                            1,
-                            1
-                        ))
-                        .then(Commands.argument("level", IntegerArgumentType.integer(1, cmdCfg.maxGiveLevel()))
-                            .executes(ctx -> giveMinion(
-                                ctx.getSource().getSender(),
-                                CommandHelpers.resolvePlayers(ctx, "target"),
-                                StringArgumentType.getString(ctx, "job"),
-                                IntegerArgumentType.getInteger(ctx, "level"),
-                                1
-                            ))
-                            .then(Commands.argument("amount", IntegerArgumentType.integer(1, cmdCfg.maxGiveAmount()))
-                                .executes(ctx -> giveMinion(
-                                    ctx.getSource().getSender(),
-                                    CommandHelpers.resolvePlayers(ctx, "target"),
-                                    StringArgumentType.getString(ctx, "job"),
-                                    IntegerArgumentType.getInteger(ctx, "level"),
-                                    IntegerArgumentType.getInteger(ctx, "amount")
-                                )))))));
-
-        registrar.register(adminRoot, cmdCfg.adminDescription(), cmdCfg.adminAliases());
-    }
-
-    private int giveMinion(
-        CommandSender sender,
-        List<Player> targets,
-        String jobId,
-        int level,
-        int amount
-    ) {
-        JobSpec job = runtime.config().job(jobId);
-        if (job == null) {
-            runtime.config().messages().send(sender, "minion.not-found");
-            return 0;
-        }
-        int clampedLevel = Math.max(1, Math.min(job.maxLevel(), level));
-        for (Player target : targets) {
-            List<ItemStack> items = new ArrayList<>(amount);
-            for (int i = 0; i < amount; i++) {
-                items.add(service.buildMinionItem(
-                    job.id(),
-                    clampedLevel,
-                    -1,
-                    0L,
-                    0,
-                    null,
-                    null,
-                    target.getUniqueId(),
-                    target.getName()
-                ));
-            }
-            runtime.scheduler().runForEntity(target, () -> InventoryDrops.giveOrDropAtPlayer(target, items), null);
-            runtime.config().messages().send(
-                sender,
-                "admin.gave",
-                MessageBundle.unparsed("player", target.getName()),
-                MessageBundle.unparsed("amount", String.valueOf(amount)),
-                MessageBundle.unparsed("job", job.translatedName()),
-                MessageBundle.unparsed("level", String.valueOf(clampedLevel))
-            );
-        }
-        return targets.size();
-    }
-
-    private Player requirePlayer(com.mojang.brigadier.context.CommandContext<io.papermc.paper.command.brigadier.CommandSourceStack> ctx) {
-        return CommandHelpers.requirePlayer(ctx, sender -> runtime.config().messages().send(sender, "common.player-only"));
-    }
-
-    private int executeGiveUpgrade(CommandSender sender, List<Player> targets, String moduleId, int amount) {
-        ItemStack stack = com.aether.minions.job.UpgradeModuleService.buildModuleItem(
-            moduleId, amount, runtime.config().messages());
-        if (stack == null) {
-            runtime.config().messages().send(sender, "admin.upgrade-unknown",
-                MessageBundle.unparsed("module", moduleId));
-            return 0;
-        }
-        for (Player target : targets) {
-            runtime.scheduler().runForEntity(
-                target,
-                () -> InventoryDrops.giveOrDropAtPlayer(target, List.of(stack.clone())),
-                null
-            );
-        }
-        runtime.config().messages().send(
-            sender,
-            "admin.upgrade-gave",
-            MessageBundle.unparsed("amount", String.valueOf(amount)),
-            MessageBundle.unparsed("module", moduleId),
-            MessageBundle.unparsed("count", String.valueOf(targets.size()))
+        commands.types().register(
+            JobSpec.class,
+            ArgumentTypeAdapter.wordBuilder(JobSpec.class)
+                .parse(id -> runtime.config().job(id))
+                .suggestItems(ctx -> runtime.config().jobs().values().stream()
+                    .map(job -> Suggest.mm(job.id(), job.translatedName()))
+                    .toList())
+                .onInvalidKey("command.invalid-job", "job")
+                .build()
         );
-        return Command.SINGLE_SUCCESS;
+        commands.types().register(
+            UpgradeModuleService.ModuleSpec.class,
+            ArgumentTypeAdapter.wordBuilder(UpgradeModuleService.ModuleSpec.class)
+                .parse(UpgradeModuleService::find)
+                .suggestItems(ctx -> {
+                    var messages = runtime.config().messages();
+                    var locale = ctx.locale();
+                    return UpgradeModuleService.allModules().values().stream().map(module -> {
+                        var name = messages.render(locale, "command.module." + module.id());
+                        return name.equals(Component.empty())
+                            ? Suggest.mm(module.id(), module.displayName()) : Suggest.item(module.id(), name);
+                    }).toList();
+                })
+                .onInvalidKey("admin.upgrade-unknown", "module")
+                .build()
+        );
+
+        commands.register("core", new PlayerCommands());
+        commands.register("core", new AdminCommands());
+    }
+
+    @Command(name = "${cmd.player}", aliases = {"${cmd.playerAliases}"}, desc = "${cmd.playerDesc}", permission = "aetherminions.use", autoHelp = true)
+    final class PlayerCommands {
+
+        @Sub(value = "", desc = "command.desc.root")
+        public void root(Player player) {
+            menuEngine.openMainMenu(player);
+        }
+
+        @Sub(value = "list|menu", category = "minion", desc = "command.desc.list")
+        public void list(Player player) {
+            menuEngine.openMyMinionsMenu(player);
+        }
+
+        @Sub(value = "shop", category = "minion", desc = "command.desc.shop")
+        public void shop(Player player) {
+            menuEngine.openShopMenu(player);
+        }
+
+        @Sub(value = "openinv <index>", category = "minion", desc = "command.desc.openinv")
+        @Perm("aetherminions.command.openinv")
+        public Reply openInv(Player player, @Arg(min = 1, max = 1000) int index) {
+            var owned = new ArrayList<>(runtime.snapshotsByOwner(player.getUniqueId()));
+            owned.sort(Comparator.comparing(MinionSnapshot::jobId)
+                .thenComparing(MinionSnapshot::displayName)
+                .thenComparing(MinionSnapshot::id));
+            if (index < 1 || index > owned.size()) {
+                return Reply.error("minion.not-found");
+            }
+            menuEngine.openStorageDirect(player, owned.get(index - 1).id());
+            return Reply.silent();
+        }
+
+        @Sub(value = "logs", category = "minion", desc = "command.desc.logs")
+        public void logs(Player player) {
+            menuEngine.openLogsMenu(player, false);
+        }
+    }
+
+    @Command(name = "${cmd.admin}", aliases = {"${cmd.adminAliases}"}, desc = "${cmd.adminDesc}", autoHelp = true)
+    final class AdminCommands {
+
+        @Sub(value = "", desc = "command.desc.admin-root")
+        @Perm("aetherminions.admin.list")
+        public void root(Player player) {
+            menuEngine.openAdminMinionsMenu(player);
+        }
+
+        @Sub(value = "list [target]", category = "inspect", desc = "command.desc.admin-list")
+        @Perm("aetherminions.admin.list")
+        public void list(Player player, @Nullable OfflinePlayer target) {
+            if (target == null) {
+                menuEngine.openAdminMinionsMenu(player);
+                return;
+            }
+            menuEngine.openAdminPlayerMinionsMenu(player, target.getUniqueId(),
+                target.getName() != null ? target.getName() : target.getUniqueId().toString());
+        }
+
+        @Sub(value = "openshop <targets>", category = "admin", desc = "command.desc.admin-openshop")
+        @Perm("aetherminions.admin.openshop")
+        public Reply openShop(List<Player> targets) {
+            for (Player target : targets) {
+                menuEngine.openShopMenu(target);
+            }
+            return Reply.of("admin.opened-shop", "count", targets.size());
+        }
+
+        @Sub(value = "logs", category = "inspect", desc = "command.desc.admin-logs")
+        @Perm("aetherminions.admin.logs")
+        public void logs(Player player) {
+            menuEngine.openLogsMenu(player, true);
+        }
+
+        @Sub(value = "give <targets> <job> [level] [amount]", category = "admin", desc = "command.desc.admin-give")
+        @Perm("aetherminions.admin.give")
+        public int give(
+            CommandContext ctx,
+            List<Player> targets,
+            JobSpec job,
+            @Arg(def = "1", min = 1, max = 1000) int level,
+            @Arg(def = "1", min = 1, max = 2304) int amount
+        ) {
+            var cmdCfg = runtime.config().main().commands();
+            int clampedLevel = Math.max(1, Math.min(Math.min(job.maxLevel(), cmdCfg.maxGiveLevel()), level));
+            int clampedAmount = Math.max(1, Math.min(cmdCfg.maxGiveAmount(), amount));
+            for (Player target : targets) {
+                List<ItemStack> items = new ArrayList<>(clampedAmount);
+                for (int i = 0; i < clampedAmount; i++) {
+                    items.add(service.buildMinionItem(
+                        job.id(), clampedLevel, -1, 0L, 0, null, null, target.getUniqueId(), target.getName()
+                    ));
+                }
+                runtime.scheduler().runForEntity(target, () -> InventoryDrops.giveOrDropAtPlayer(target, items), null);
+                ctx.sendKey("admin.gave",
+                    "player", target.getName(),
+                    "amount", clampedAmount,
+                    "job", job.translatedName(),
+                    "level", clampedLevel);
+            }
+            return targets.size();
+        }
+
+        @Sub(value = "giveupgrade <targets> <module> [amount]", category = "admin", desc = "command.desc.admin-giveupgrade")
+        @Perm("aetherminions.admin.give")
+        public Reply giveUpgrade(
+            List<Player> targets,
+            UpgradeModuleService.ModuleSpec module,
+            @Arg(def = "1", min = 1, max = 2304) int amount
+        ) {
+            int clampedAmount = Math.max(1, Math.min(runtime.config().main().commands().maxGiveAmount(), amount));
+            ItemStack stack = UpgradeModuleService.buildModuleItem(module, clampedAmount, runtime.config().messages());
+            for (Player target : targets) {
+                runtime.scheduler().runForEntity(
+                    target, () -> InventoryDrops.giveOrDropAtPlayer(target, List.of(stack.clone())), null
+                );
+            }
+            return Reply.of("admin.upgrade-gave", "amount", clampedAmount, "module", module.id(), "count", targets.size());
+        }
+
+        @Sub(value = "reload", category = "admin", desc = "command.desc.admin-reload")
+        @Perm("aetherminions.admin.reload")
+        public Reply reload(CommandSender sender) {
+            runtime.reloadAll();
+            return Reply.of("admin.reloaded",
+                "jobs", runtime.config().jobs().size(),
+                "skins", runtime.config().skins().size());
+        }
+
+        @Sub(value = "stats", category = "inspect", desc = "command.desc.admin-stats")
+        @Perm("aetherminions.admin.inspect")
+        public Reply stats(CommandSender sender) {
+            return Reply.of("admin.about",
+                "version", plugin.getPluginMeta().getVersion(),
+                "shards", runtime.shardGroup().shardCount(),
+                "minions", runtime.allSnapshots().size());
+        }
     }
 }

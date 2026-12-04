@@ -1,5 +1,6 @@
 package com.aether.minions.job;
 
+import com.aether.item.CustomBlockRegistry;
 import com.aether.minions.actor.MinionActor;
 import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.MinionSnapshot;
@@ -79,6 +80,10 @@ public final class LumberjackJob implements JobStrategy {
         List<Block> harvestBlocks = new ArrayList<>();
         List<Block> logBasesToReplant = new ArrayList<>();
         List<Material> baseLogMaterials = new ArrayList<>();
+        List<@Nullable String> baseCustomLogIds = new ArrayList<>();
+        boolean checkCustomBlocks = !extras.extraCustomLogs().isEmpty()
+            || !extras.extraCustomLeaves().isEmpty()
+            || job.hasCustomFilterTargets();
 
         for (int dx = -leafRange; dx <= leafRange; dx++) {
             for (int dz = -leafRange; dz <= leafRange; dz++) {
@@ -97,12 +102,16 @@ public final class LumberjackJob implements JobStrategy {
                     if (mat == Material.DIRT) {
                         break;
                     }
-                    boolean isLog = insideLogRange && isLogMaterial(mat, extras);
-                    boolean isLeaf = !isLog && isLeafMaterial(mat, extras);
+                    String customId = (checkCustomBlocks && !mat.isAir()) ? CustomBlockRegistry.identify(block) : null;
+                    String normCustom = customId != null ? JobSpec.normalizeTargetKey(customId) : null;
+                    boolean isLog = insideLogRange
+                        && (isLogMaterial(mat, extras) || (normCustom != null && extras.extraCustomLogs().contains(normCustom)));
+                    boolean isLeaf = !isLog
+                        && (isLeafMaterial(mat, extras) || (normCustom != null && extras.extraCustomLeaves().contains(normCustom)));
                     if (!isLog && !isLeaf) {
                         continue;
                     }
-                    if (!job.isTargetAllowed(mat.name())) {
+                    if (!job.isBlockAllowed(mat, customId)) {
                         continue;
                     }
                     if (!RegionJobSupport.canBreakBlock(services, snapshot, owner, block)) {
@@ -112,6 +121,7 @@ public final class LumberjackJob implements JobStrategy {
                     if (isLog && isSoilAllowed(block.getRelative(BlockFace.DOWN).getType(), extras)) {
                         logBasesToReplant.add(block);
                         baseLogMaterials.add(mat);
+                        baseCustomLogIds.add(normCustom);
                     }
                 }
             }
@@ -128,21 +138,33 @@ public final class LumberjackJob implements JobStrategy {
 
         for (Block block : harvestBlocks) {
             Material mat = block.getType();
-            boolean isLog = isLogMaterial(mat, extras);
+            String customId = checkCustomBlocks ? CustomBlockRegistry.identify(block) : null;
+            String normCustom = customId != null ? JobSpec.normalizeTargetKey(customId) : null;
+            boolean isLog = isLogMaterial(mat, extras) || (normCustom != null && extras.extraCustomLogs().contains(normCustom));
             if (isLog) {
                 felledWorkCount++;
                 if (extras.collectLogs()) {
-                    drops.addAll(block.getDrops(handTool));
+                    drops.addAll(RegionJobSupport.breakBlockAndCollectDrops(block, customId, handTool, true));
+                } else if (customId == null || !CustomBlockRegistry.remove(block)) {
+                    block.setType(Material.AIR, true);
                 }
-            } else if (extras.collectLeaves()) {
-                collectLeafDrop(block, mat, handTool, drops);
+            } else {
+                if (extras.collectLeaves()) {
+                    if (customId != null) {
+                        drops.addAll(RegionJobSupport.breakBlockAndCollectDrops(block, customId, handTool, true));
+                    } else {
+                        collectLeafDrop(block, mat, handTool, drops);
+                        block.setType(Material.AIR, true);
+                    }
+                } else if (customId == null || !CustomBlockRegistry.remove(block)) {
+                    block.setType(Material.AIR, true);
+                }
             }
-            block.setType(Material.AIR, true);
             if (isLog && points.size() < 24) {
                 points.add(new BlockPos(origin.world(), block.getX(), block.getY(), block.getZ()));
             }
             if (isLog && ThreadLocalRandom.current().nextDouble(100.0) < level.dropExpChance()) {
-                exp += job.expFor(mat.name());
+                exp += job.expFor(customId != null ? customId : mat.name(), mat.name());
             }
         }
 
@@ -151,6 +173,21 @@ public final class LumberjackJob implements JobStrategy {
                 Block base = logBasesToReplant.get(i);
                 Block soil = base.getRelative(BlockFace.DOWN);
                 if (isSoilAllowed(soil.getType(), extras) && RegionJobSupport.canPlaceBlock(services, snapshot, owner, base)) {
+                    String customLogKey = baseCustomLogIds.get(i);
+                    String customSapling = customLogKey != null
+                        ? extras.extraCustomSaplings().get(customLogKey)
+                        : extras.extraCustomSaplings().get(baseLogMaterials.get(i).name());
+                    if (customSapling != null) {
+                        if (CustomBlockRegistry.hasPrefix(customSapling)) {
+                            CustomBlockRegistry.place(base.getLocation(), customSapling);
+                        } else {
+                            Material sapMat = Material.matchMaterial(customSapling);
+                            if (sapMat != null) {
+                                base.setType(sapMat, true);
+                            }
+                        }
+                        continue;
+                    }
                     Material sapling = mapSapling(baseLogMaterials.get(i), extras);
                     if (sapling != null) {
                         base.setType(sapling, true);

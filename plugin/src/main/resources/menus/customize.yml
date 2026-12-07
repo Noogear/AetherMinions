@@ -1,0 +1,178 @@
+# 工偶外观与特效（多 Tab 合并：外观皮肤 + 工作粒子，支持右键临时预览粒子）
+# Tab 列表: skins（默认） / particles
+# 列表数据绑定: minions:skins / minions:particles（均由 settings/cosmetics.yml 驱动）
+# 编辑提示: 两个 Tab 均固定 5 行 × 9 列；sound: preset:... 对应 settings/cosmetics.yml
+title: '<lang:ui-menus.customize.title>'
+title-update: 0
+options:
+  min-click-delay: 100
+  default-layout: skins
+events:
+  open:
+  - 'sound: preset:menu-open'
+  close:
+  - 'sound: preset:menu-close'
+layout:
+  skins:
+  - '##1###2##'
+  - '#.......#'
+  - '#.......#'
+  - '#.......#'
+  - '<#R#B#Q#>'
+  particles:
+  - '##1###2##'
+  - '#,,,,,,,#'
+  - '#,,,,,,,#'
+  - '#,,,,,,,#'
+  - '<##B#Q##>'
+icons:
+  '#':
+    display:
+      material: GRAY_STAINED_GLASS_PANE
+      name: ' '
+      hide-tooltip: true
+  '1':
+    icons:
+    - condition: '{tab} == skins'
+      display:
+        material: LEATHER_CHESTPLATE
+        glow: true
+        name: '<lang:ui-menus.customize.tab-skins-active>'
+        lore:
+        - '<lang:ui-menus.customize.tab-skins-lore>'
+    display:
+      material: LEATHER_CHESTPLATE
+      name: '<lang:ui-menus.customize.tab-skins>'
+      lore:
+      - '<lang:ui-menus.customize.tab-skins-lore>'
+    actions:
+      all:
+      - 'sound: preset:ui-click'
+      - 'tab: skins'
+  '2':
+    icons:
+    - condition: '{tab} == particles'
+      display:
+        material: BLAZE_POWDER
+        glow: true
+        name: '<lang:ui-menus.customize.tab-particles-active>'
+        lore:
+        - '<lang:ui-menus.customize.tab-particles-lore>'
+    display:
+      material: BLAZE_POWDER
+      name: '<lang:ui-menus.customize.tab-particles>'
+      lore:
+      - '<lang:ui-menus.customize.tab-particles-lore>'
+    actions:
+      all:
+      - 'sound: preset:ui-click'
+      - 'tab: particles'
+  '.':
+    source: 'minions:skins'
+    empty-icon: 'X'
+    lore-mode: replace
+    display:
+      name: '<lang:ui-menus.customize.skin-entry-name>'
+      lore:
+      - '{skin_description}'
+      - '<lang:ui-menus.customize.skin-entry-lore>'
+    icons:
+    - condition: '{selected} == true'
+      display:
+        glow: true
+        name: '<lang:ui-menus.customize.skin-entry-name>'
+        lore:
+        - '{skin_description}'
+        - '<lang:ui-menus.customize.skin-selected-lore>'
+    actions:
+      all:
+      - 'sound: preset:ui-click'
+      - 'call: select-skin'
+  ',':
+    source: 'minions:particles'
+    empty-icon: 'Y'
+    display:
+      name: '<lang:ui-menus.customize.particle-entry-name>'
+      lore:
+      - '{particle_description}'
+      - '<lang:ui-menus.customize.particle-entry-lore>'
+    icons:
+    - condition: '{selected} == true'
+      display:
+        glow: true
+        name: '<lang:ui-menus.customize.particle-entry-name>'
+        lore:
+        - '{particle_description}'
+        - '<lang:ui-menus.customize.particle-selected-lore>'
+    actions:
+      left:
+      - 'sound: preset:ui-click'
+      - 'call: select-particle'
+      right:
+      - 'call: preview-particle'
+  X:
+    display:
+      material: BARRIER
+      name: '<lang:ui-menus.customize.skin-empty-name>'
+      lore:
+      - '<lang:ui-menus.customize.skin-empty-lore>'
+  Y:
+    display:
+      material: BARRIER
+      name: '<lang:ui-menus.customize.particle-empty-name>'
+      lore:
+      - '<lang:ui-menus.customize.particle-empty-lore>'
+  R:
+    display:
+      material: MILK_BUCKET
+      name: '<lang:ui-menus.customize.skin-reset-name>'
+      lore:
+      - '<lang:ui-menus.customize.skin-reset-lore>'
+    actions:
+      all:
+      - 'sound: preset:ui-click'
+      - 'call: reset-skin'
+  '<':
+    icons:
+    - condition: '{page.has_prev} == false'
+      display:
+        material: GRAY_STAINED_GLASS_PANE
+        name: ' '
+        hide-tooltip: true
+    display:
+      material: ARROW
+      name: '<lang:ui-menus.common.prev-page>'
+    actions:
+      all:
+      - 'sound: preset:ui-click'
+      - 'page: prev'
+  '>':
+    icons:
+    - condition: '{page.has_next} == false'
+      display:
+        material: GRAY_STAINED_GLASS_PANE
+        name: ' '
+        hide-tooltip: true
+    display:
+      material: ARROW
+      name: '<lang:ui-menus.common.next-page>'
+    actions:
+      all:
+      - 'sound: preset:ui-click'
+      - 'page: next'
+  B:
+    display:
+      material: DARK_OAK_DOOR
+      name: '<lang:ui-menus.common.back-minion>'
+    actions:
+      all:
+      - 'sound: preset:ui-click'
+      - back
+  Q:
+    display:
+      material: BARRIER
+      name: '<lang:ui-menus.common.close>'
+    actions:
+      all:
+      - 'sound: preset:ui-click'
+      - close

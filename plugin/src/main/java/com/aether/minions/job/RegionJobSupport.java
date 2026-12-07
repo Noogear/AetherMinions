@@ -42,9 +42,34 @@ public final class RegionJobSupport {
     public static final NamespacedKey NOT_COLLECT_KEY = new NamespacedKey("aetherminions", "not_collect");
     public static final NamespacedKey NOT_COLLECT_UNTIL_MS_KEY = new NamespacedKey("aetherminions", "not_collect_until");
 
-    public record ChestSellResult(int itemsSold, double grossMoney, boolean chestInvalidated) {
-        public static final ChestSellResult EMPTY = new ChestSellResult(0, 0.0, false);
-        public static final ChestSellResult INVALIDATED = new ChestSellResult(0, 0.0, true);
+    public record ChestSellResult(int itemsSold, double grossMoney, boolean chestInvalidated, List<ItemStack> items) {
+        public static final ChestSellResult EMPTY = new ChestSellResult(0, 0.0, false, List.of());
+        public static final ChestSellResult INVALIDATED = new ChestSellResult(0, 0.0, true, List.of());
+    }
+
+    public record SaleEntry(ItemStack item, double gross, java.util.function.BooleanSupplier consume) {}
+
+    public record ChestSalePlan(List<SaleEntry> entries, boolean invalidated, java.util.function.BooleanSupplier stillLinked) {
+        public static final ChestSalePlan EMPTY = new ChestSalePlan(List.of(), false, () -> false);
+        public static final ChestSalePlan INVALIDATED = new ChestSalePlan(List.of(), true, () -> false);
+
+        public double gross() {
+            return entries.stream().mapToDouble(SaleEntry::gross).sum();
+        }
+
+        public ChestSellResult consume() {
+            if (!stillLinked.getAsBoolean()) return invalidated ? ChestSellResult.INVALIDATED : ChestSellResult.EMPTY;
+            List<ItemStack> removed = new ArrayList<>();
+            int count = 0;
+            double gross = 0;
+            for (SaleEntry entry : entries) {
+                if (!entry.consume().getAsBoolean()) continue;
+                removed.add(entry.item());
+                count += entry.item().getAmount();
+                gross += entry.gross();
+            }
+            return new ChestSellResult(count, gross, false, List.copyOf(removed));
+        }
     }
 
     public record DepositResult(
@@ -63,7 +88,8 @@ public final class RegionJobSupport {
         List<ItemStack> remainingDrops,
         boolean chestInvalidated,
         int preSoldCount,
-        double preSoldGross
+        double preSoldGross,
+        List<ItemStack> preSaleItems
     ) {
     }
 
@@ -206,7 +232,7 @@ public final class RegionJobSupport {
         List<ItemStack> rawDrops
     ) {
         if (rawDrops == null || rawDrops.isEmpty()) {
-            return new ProcessedDrops(List.of(), false, 0, 0.0);
+            return new ProcessedDrops(List.of(), false, 0, 0.0, List.of());
         }
         MainConfig.GameplaySettings gameplay = services.config().main().gameplay();
         List<ItemStack> working = new ArrayList<>(rawDrops.size());
@@ -216,19 +242,20 @@ public final class RegionJobSupport {
             }
         }
         if (working.isEmpty()) {
-            return new ProcessedDrops(List.of(), false, 0, 0.0);
+            return new ProcessedDrops(List.of(), false, 0, 0.0, List.of());
         }
 
         boolean effectiveAutoSmelt = level.autoSmelt()
-            || UpgradeModuleService.hasActiveModule(snapshot, UpgradeModuleService.ModuleType.AUTO_SMELTER);
+            || UpgradeModuleService.hasAutoSmelt(snapshot);
         if (effectiveAutoSmelt && gameplay.smeltBeforeChest()) {
             working = applySmeltMapping(working, services.config().smeltMap());
         }
 
+        List<ItemStack> preSaleItems = new ArrayList<>();
         int preSoldCount = 0;
         double preSoldGross = 0.0;
         boolean effectiveAutoSell = level.autoSell()
-            || UpgradeModuleService.hasActiveModule(snapshot, UpgradeModuleService.ModuleType.AUTO_SELLER);
+            || UpgradeModuleService.hasAutoSell(snapshot);
         if (effectiveAutoSell && gameplay.sellBeforeChest() && services.economy().isAvailable() && Bukkit.getServer() != null) {
             OfflinePlayer seller = owner != null ? owner : Bukkit.getOfflinePlayer(snapshot.ownerId());
             WorthService worth = services.worth();
@@ -236,6 +263,7 @@ public final class RegionJobSupport {
             for (ItemStack stack : working) {
                 double unit = worth.unitPrice(stack, seller);
                 if (unit > 0.0) {
+                    preSaleItems.add(stack);
                     preSoldCount += stack.getAmount();
                     preSoldGross += unit * stack.getAmount();
                 } else {
@@ -269,7 +297,7 @@ public final class RegionJobSupport {
                 System.currentTimeMillis()
             ));
         }
-        return new ProcessedDrops(chestResult.overflow(), chestResult.chestInvalidated(), preSoldCount, preSoldGross);
+        return new ProcessedDrops(chestResult.overflow(), chestResult.chestInvalidated(), preSoldCount, preSoldGross, preSaleItems);
     }
 
     public static List<ItemStack> tryDepositLinkedChest(
@@ -363,7 +391,7 @@ public final class RegionJobSupport {
         return new DepositResult(overflow, false);
     }
 
-    public static ChestSellResult sellLinkedChestContents(
+    public static ChestSalePlan quoteLinkedChest(
         JobServices services,
         World world,
         @Nullable BlockPos chestPos,
@@ -372,10 +400,10 @@ public final class RegionJobSupport {
         OfflinePlayer seller
     ) {
         if (chestPos == null || !world.getName().equalsIgnoreCase(chestPos.world())) {
-            return ChestSellResult.EMPTY;
+            return ChestSalePlan.EMPTY;
         }
         if (!world.isChunkLoaded(chestPos.chunkX(), chestPos.chunkZ())) {
-            return ChestSellResult.EMPTY;
+            return ChestSalePlan.EMPTY;
         }
         Block chestBlock = world.getBlockAt(chestPos.x(), chestPos.y(), chestPos.z());
         Location chestLoc = chestBlock.getLocation();
@@ -383,10 +411,10 @@ public final class RegionJobSupport {
         boolean isAetherChest = AetherChestsBridge.isAetherChest(chestLoc);
         boolean isVanillaContainer = !isAetherChest && chestBlock.getState(false) instanceof Container;
         if (!isAetherChest && !isVanillaContainer) {
-            return ChestSellResult.INVALIDATED;
+            return ChestSalePlan.INVALIDATED;
         }
         if (isAetherChest && !AetherChestsBridge.isUsableChest(chestLoc)) {
-            return ChestSellResult.INVALIDATED;
+            return ChestSalePlan.INVALIDATED;
         }
 
         if (services.config().main().gameplay().syncProtectionCheckOnWork()) {
@@ -394,47 +422,42 @@ public final class RegionJobSupport {
             if (protection != null) {
                 if (owner != null) {
                     if (!protection.canOpenContainer(owner, chestBlock, BlockFace.UP)) {
-                        return ChestSellResult.EMPTY;
+                        return ChestSalePlan.EMPTY;
                     }
                 } else if (seller != null && !protection.canOpenContainerOffline(seller.getUniqueId(), chestLoc)) {
-                    return ChestSellResult.EMPTY;
+                    return ChestSalePlan.EMPTY;
                 }
             }
         }
 
         WorthService worth = services.worth();
         if (isAetherChest) {
-            AetherChestsBridge.SellOutcome outcome = AetherChestsBridge.sellContents(chestLoc, job, seller, worth);
-            if (outcome.handled()) {
-                return new ChestSellResult(outcome.itemsSold(), outcome.grossMoney(), false);
-            }
+            return AetherChestsBridge.quoteContents(chestLoc, job, seller, worth);
         }
 
         if (!(chestBlock.getState(false) instanceof Container container)) {
-            return ChestSellResult.INVALIDATED;
+            return ChestSalePlan.INVALIDATED;
         }
         Inventory inv = container.getInventory();
-        int itemsSold = 0;
-        double gross = 0.0;
-
-        for (int i = 0; i < inv.getSize(); i++) {
-            ItemStack stack = inv.getItem(i);
-            if (stack == null || stack.getType() == Material.AIR || stack.getAmount() <= 0) {
-                continue;
-            }
-            if (!job.isTargetAllowed(stack.getType().name())) {
-                continue;
-            }
-            double unitPrice = worth.unitPrice(stack, seller);
-            if (unitPrice <= 0.0) {
-                continue;
-            }
-            int amt = stack.getAmount();
-            itemsSold += amt;
-            gross += unitPrice * amt;
-            inv.setItem(i, null);
+        List<SaleEntry> entries = new ArrayList<>();
+        for (int index = 0; index < inv.getSize(); index++) {
+            ItemStack stack = inv.getItem(index);
+            if (stack == null || stack.getType().isAir() || stack.getAmount() <= 0
+                    || !job.isTargetAllowed(stack.getType().name())) continue;
+            double gross = worth.unitPrice(stack, seller) * stack.getAmount();
+            if (gross <= 0 || !Double.isFinite(gross)) continue;
+            int slot = index;
+            ItemStack expected = stack.clone();
+            entries.add(new SaleEntry(expected, gross, () -> {
+                if (!(chestBlock.getState(false) instanceof Container live)) return false;
+                Inventory inventory = live.getInventory();
+                if (slot >= inventory.getSize() || !expected.equals(inventory.getItem(slot))) return false;
+                inventory.setItem(slot, null);
+                return true;
+            }));
         }
-        return itemsSold > 0 ? new ChestSellResult(itemsSold, gross, false) : ChestSellResult.EMPTY;
+        return new ChestSalePlan(List.copyOf(entries), false,
+                () -> world.isChunkLoaded(chestPos.chunkX(), chestPos.chunkZ()));
     }
 
     public static void dropItemsAtPosition(BlockPos pos, List<ItemStack> items, long collectCooldownMs) {
@@ -474,7 +497,7 @@ public final class RegionJobSupport {
         for (ItemStack s : raw) {
             Material dst = map.get(s.getType());
             if (dst != null && dst != s.getType()) {
-                out.add(new ItemStack(dst, s.getAmount()));
+                out.add(ItemStack.of(dst, s.getAmount()));
             } else {
                 out.add(s);
             }

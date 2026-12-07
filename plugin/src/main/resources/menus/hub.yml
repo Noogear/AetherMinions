@@ -1,0 +1,314 @@
+# 工偶总控中心（多 Tab 统一入口：我的工偶 / 工偶商店 / 操作记录 / 全服管理）
+# Tab 列表: mine（默认） / shop / logs / admin（仅管理员可见）
+# 菜单占位符: {count}, {working_count}, {paused_count}, {hungry_count}, {total_exp},
+#             {batch_feed_count}, {batch_feed_cost}, {has_hungry}, {any_working},
+#             {batch_toggle_label}, {filter_label}, {is_admin}, {admin_count}, {admin_title},
+#             {tab}, {page.current}, {page.total}, {page.has_prev}, {page.has_next}
+# 编辑提示: 每个 Tab 的 layout 行数必须一致（此处统一 6 行 × 9 列）；sound: preset:... 对应 settings/cosmetics.yml
+title: '<lang:ui-menus.hub.title>'
+title-update: 0
+options:
+  min-click-delay: 100
+  default-layout: mine
+events:
+  open:
+  - 'sound: preset:menu-open'
+  close:
+  - 'sound: preset:menu-close'
+layout:
+  mine:
+  - '#1#2#3#4#'
+  - '#.......#'
+  - '#.......#'
+  - '#.......#'
+  - '#.......#'
+  - '<FE#G#PQ>'
+  shop:
+  - '#1#2#3#4#'
+  - '#,,,,,,,#'
+  - '#,,,,,,,#'
+  - '#,,,,,,,#'
+  - '#,,,,,,,#'
+  - '<###Q###>'
+  logs:
+  - '#1#2#3#4#'
+  - '#:::::::#'
+  - '#:::::::#'
+  - '#:::::::#'
+  - '#:::::::#'
+  - '<###Q###>'
+  admin:
+  - '#1#2#3#4#'
+  - '#@@@@@@@#'
+  - '#@@@@@@@#'
+  - '#@@@@@@@#'
+  - '#@@@@@@@#'
+  - '<###Q###>'
+icons:
+  '#':
+    display:
+      material: GRAY_STAINED_GLASS_PANE
+      name: ' '
+      hide-tooltip: true
+  '1':
+    icons:
+    - condition: '{tab} == mine'
+      display:
+        material: ARMOR_STAND
+        glow: true
+        name: '<lang:ui-menus.hub.tab-mine-active>'
+        lore:
+        - '<lang:ui-menus.hub.tab-mine-lore>'
+    display:
+      material: ARMOR_STAND
+      name: '<lang:ui-menus.hub.tab-mine>'
+      lore:
+      - '<lang:ui-menus.hub.tab-mine-lore>'
+    actions:
+      all:
+      - 'sound: preset:ui-click'
+      - 'tab: mine'
+  '2':
+    icons:
+    - condition: '{tab} == shop'
+      display:
+        material: EMERALD
+        glow: true
+        name: '<lang:ui-menus.hub.tab-shop-active>'
+        lore:
+        - '<lang:ui-menus.hub.tab-shop-lore>'
+    display:
+      material: EMERALD
+      name: '<lang:ui-menus.hub.tab-shop>'
+      lore:
+      - '<lang:ui-menus.hub.tab-shop-lore>'
+    actions:
+      all:
+      - 'sound: preset:ui-click'
+      - 'tab: shop'
+  '3':
+    icons:
+    - condition: '{tab} == logs'
+      display:
+        material: BOOK
+        glow: true
+        name: '<lang:ui-menus.hub.tab-logs-active>'
+        lore:
+        - '<lang:ui-menus.hub.tab-logs-lore>'
+    display:
+      material: BOOK
+      name: '<lang:ui-menus.hub.tab-logs>'
+      lore:
+      - '<lang:ui-menus.hub.tab-logs-lore>'
+    actions:
+      all:
+      - 'sound: preset:ui-click'
+      - 'tab: logs'
+  '4':
+    icons:
+    - condition: '{is_admin} == true && {tab} == admin'
+      display:
+        material: COMMAND_BLOCK
+        glow: true
+        name: '<lang:ui-menus.hub.tab-admin-active>'
+        lore:
+        - '<lang:ui-menus.hub.tab-admin-lore>'
+      actions:
+        all:
+        - 'sound: preset:ui-click'
+        - 'tab: admin'
+    - condition: '{is_admin} == true'
+      display:
+        material: COMMAND_BLOCK
+        name: '<lang:ui-menus.hub.tab-admin>'
+        lore:
+        - '<lang:ui-menus.hub.tab-admin-lore>'
+      actions:
+        all:
+        - 'sound: preset:ui-click'
+        - 'tab: admin'
+    display:
+      material: GRAY_STAINED_GLASS_PANE
+      name: ' '
+      hide-tooltip: true
+  '.':
+    source: 'minions:mine'
+    empty-icon: 'X'
+    display:
+      material: PLAYER_HEAD
+      name: '<lang:ui-menus.hub.mine-entry-name>'
+      lore:
+      - '<lang:ui-menus.hub.mine-entry-lore>'
+    actions:
+      left:
+      - 'sound: preset:ui-click'
+      - 'open: minion'
+      right:
+      - 'sound: preset:ui-click'
+      - 'call: teleport-minion'
+  ',':
+    source: 'minions:shop'
+    empty-icon: 'Y'
+    lore-mode: replace
+    display:
+      name: '<lang:ui-menus.hub.shop-entry-name>'
+      lore:
+      - '{job_description}'
+      - '<lang:ui-menus.hub.shop-entry-lore>'
+    icons:
+    - condition: '{state} == confirm && {is_high_cost} == false'
+      display:
+        glow: true
+        name: '<lang:ui-menus.confirm.inline-buy>'
+        lore:
+        - '<lang:ui-menus.confirm.buy-body>'
+        - '<lang:ui-menus.confirm.inline-lore>'
+      actions:
+        all:
+        - 'clear-state'
+        - 'sound: preset:ui-click'
+        - 'call: buy-minion'
+    actions:
+      all:
+      - condition: '{is_high_cost} == true'
+        actions:
+        - 'sound: preset:ui-click'
+        - 'open: confirm buy-minion <lang:ui-menus.confirm.buy-title> <lang:ui-menus.confirm.buy-body> normal'
+        deny:
+        - 'sound: preset:ui-click'
+        - 'state: confirm'
+  ':':
+    source: 'minions:logs'
+    empty-icon: 'Z'
+    display:
+      material: PLAYER_HEAD
+      name: '<lang:ui-menus.hub.logs-entry-name>'
+      lore:
+      - '<lang:ui-menus.hub.logs-entry-lore>'
+  '@':
+    source: 'minions:admin'
+    empty-icon: 'A'
+    display:
+      material: PLAYER_HEAD
+      name: '<lang:ui-menus.hub.admin-entry-name>'
+      lore:
+      - '<lang:ui-menus.hub.admin-entry-lore>'
+    actions:
+      left:
+      - 'sound: preset:ui-click'
+      - 'open: minion'
+      right:
+      - 'sound: preset:ui-click'
+      - 'call: teleport-minion'
+  X:
+    display:
+      material: BARRIER
+      name: '<lang:ui-menus.hub.mine-empty-name>'
+      lore:
+      - '<lang:ui-menus.hub.mine-empty-lore>'
+  Y:
+    display:
+      material: BARRIER
+      name: '<lang:ui-menus.hub.shop-empty-name>'
+      lore:
+      - '<lang:ui-menus.hub.shop-empty-lore>'
+  Z:
+    display:
+      material: PAPER
+      name: '<lang:ui-menus.hub.logs-empty-name>'
+      lore:
+      - '<lang:ui-menus.hub.logs-empty-lore>'
+  A:
+    display:
+      material: BARRIER
+      name: '<lang:ui-menus.hub.admin-empty-name>'
+      lore:
+      - '<lang:ui-menus.hub.admin-empty-lore>'
+  F:
+    display:
+      material: HOPPER
+      name: '<lang:ui-menus.hub.filter-name>'
+      lore:
+      - '<lang:ui-menus.hub.filter-lore>'
+    actions:
+      all:
+      - 'sound: preset:ui-click'
+      - 'call: cycle-filter'
+  E:
+    display:
+      material: EXPERIENCE_BOTTLE
+      name: '<lang:ui-menus.hub.batch-exp-name>'
+      lore:
+      - '<lang:ui-menus.hub.batch-exp-lore>'
+    actions:
+      all:
+      - 'sound: preset:ui-click'
+      - 'call: batch-collect-exp'
+  G:
+    display:
+      material: GOLDEN_APPLE
+      name: '<lang:ui-menus.hub.batch-feed-name>'
+      lore:
+      - '<lang:ui-menus.hub.batch-feed-lore>'
+    actions:
+      all:
+      - condition: '{has_hungry} == true'
+        actions:
+        - 'sound: preset:ui-click'
+        - 'open: confirm batch-feed-all <lang:ui-menus.confirm.batch-feed-title> <lang:ui-menus.confirm.batch-feed-body> normal'
+        deny:
+        - 'sound: preset:ui-click'
+        - 'call: batch-feed-all'
+  P:
+    icons:
+    - condition: '{any_working} == true'
+      display:
+        material: RED_DYE
+        name: '<lang:ui-menus.hub.batch-toggle-name>'
+        lore:
+        - '<lang:ui-menus.hub.batch-toggle-lore>'
+    display:
+      material: LIME_DYE
+      name: '<lang:ui-menus.hub.batch-toggle-name>'
+      lore:
+      - '<lang:ui-menus.hub.batch-toggle-lore>'
+    actions:
+      all:
+      - 'sound: preset:ui-click'
+      - 'call: batch-toggle-working'
+  '<':
+    icons:
+    - condition: '{page.has_prev} == false'
+      display:
+        material: GRAY_STAINED_GLASS_PANE
+        name: ' '
+        hide-tooltip: true
+    display:
+      material: ARROW
+      name: '<lang:ui-menus.common.prev-page>'
+    actions:
+      all:
+      - 'sound: preset:ui-click'
+      - 'page: prev'
+  '>':
+    icons:
+    - condition: '{page.has_next} == false'
+      display:
+        material: GRAY_STAINED_GLASS_PANE
+        name: ' '
+        hide-tooltip: true
+    display:
+      material: ARROW
+      name: '<lang:ui-menus.common.next-page>'
+    actions:
+      all:
+      - 'sound: preset:ui-click'
+      - 'page: next'
+  Q:
+    display:
+      material: BARRIER
+      name: '<lang:ui-menus.common.close>'
+    actions:
+      all:
+      - 'sound: preset:ui-click'
+      - close

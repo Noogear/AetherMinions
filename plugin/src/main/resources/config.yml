@@ -1,9 +1,12 @@
 # ==============================================================================
-# AetherMinions 主配置文件
-# 专为 Paper & Folia 1.21.4+ ~ 26.3 打造的高性能分片异步纯发包工偶插件
+# AetherMinions 主配置文件 (v2.0)
+# 专为 Paper & Folia 26.3+ 打造的高性能工偶插件
+# 支持盔甲架 / 玩家 / ITEM_DISPLAY 三模型、公式化等级成长、VIP 权限化批量管理与纯发包零分配渲染
+# 经济收购价、熔炼与食物已迁至 settings/economy.yml；皮肤、粒子、姿势、动画与音效位于 settings/cosmetics.yml
 # ==============================================================================
-config-version: 4
+config-version: 5
 
+# 默认语言文件代码（对应 lang/<locale>.yml，如 zh_CN / en_US；玩家端优先跟随客户端语言）
 locale: "zh_CN"
 
 # 命令名、别名与给予上限配置（修改主命令或别名后需重启服务器生效）
@@ -22,7 +25,7 @@ commands:
   max-give-level: 100
   max-give-amount: 64
 
-# 数据存储配置（支持 SQLITE WAL / MYSQL / MARIADB / POSTGRESQL）
+# 数据存储配置（支持 SQLITE / MYSQL / MARIADB / POSTGRESQL）
 database:
   type: SQLITE
   file: "data/storage.db"
@@ -34,32 +37,68 @@ database:
   table-prefix: "aetherminions_"
   max-pool-size: 4
   auto-save-interval-ticks: 600
-  # 高级 HikariCP / SQLite 参数（通常保持默认即可）
-  # connection-timeout-ms: 10000
-  # sqlite-journal-mode: WAL
-  # sqlite-busy-timeout-ms: 5000
-  # ssl-mode: ""
 
-# 分片调度、Region预算、发包追踪与交互性能参数
+# 运行性能、空间索引滞回、休眠调度与渲染帧率调优参数
 performance:
-  # 异步分片工作线程数，0 表示自动按 CPU 核心数取 1~4
+  # 后台计算线程数（0 表示自动按服务器核心数分配 1~4，修改需重启）
   worker-threads: 0
-  # 单个 Chunk 每次 Region 调度周期允许处理的最大工偶工作批次，防止农场瞬时过载
+  # 单区块每周期最多处理的工偶任务数，防止大农场瞬时卡顿
   region-budget-per-chunk: 12
-  # 实体渲染视距（方块）
+  # 工偶模型可见视距（单位：方块，范围 12~128）
   view-distance: 40
-  # 头顶全息渲染视距（方块）
+  # 头顶全息可见视距（单位：方块，范围 4~64）
   hologram-view-distance: 12
-  # Netty 点击实体防抖时间（毫秒）
+  # 点击工偶防连点防抖时间（毫秒，范围 50~2000）
   interaction-debounce-ms: 200
+  # 空间索引实体可见集触发扫描的最小移动距离（方块，默认 4.0）
+  entity-move-reconcile-blocks: 4.0
+  # 空间索引全息可见集触发扫描的最小移动距离（方块，默认 2.0）
+  hologram-move-reconcile-blocks: 2.0
+  # 视距边缘滞回缓冲距离（方块，防止边界来回抖动反复生成/销毁实体）
+  view-hysteresis-blocks: 4.0
+  # 默认工作动画发包步进间隔（单位：tick，2 = 10 FPS 兼顾丝滑与低带宽）
+  animation-frame-step-ticks: 2
+  # 是否启用事件驱动休眠（暂停/离线/未加载区块/饥饿无观察者工偶自动移出高频 Tick 队列）
+  enable-dormancy: true
 
-# 工偶全局玩法参数
+# 全服全局数值平衡倍率（无需逐个修改工种文件即可整体调整开荒/活动节奏）
+balance:
+  # 全服工偶作业间隔倍率（<1.0 更快，>1.0 更慢）
+  action-interval-multiplier: 1.0
+  # 全服升级费用倍率
+  upgrade-price-multiplier: 1.0
+  # 全服商店售价倍率
+  shop-price-multiplier: 1.0
+  # 全服工偶存储容量倍率
+  storage-capacity-multiplier: 1.0
+  # 全服饱食度上限倍率
+  hunger-capacity-multiplier: 1.0
+  # 全服工偶出售收益倍率
+  sell-revenue-multiplier: 1.0
+  # 全服工偶经验产出倍率
+  exp-gain-multiplier: 1.0
+
+# 便捷与批量功能的独立权限节点配置（便于服主分层打造 VIP 权益）
+feature-permissions:
+  # false = 所有玩家开箱即用；true = 必须持有下方对应权限节点（OP / aetherminions.admin 自动放行）
+  enforce: false
+  smart-hand: "aetherminions.feature.smart-hand"
+  quick-collect: "aetherminions.feature.quick-collect"
+  quick-sell: "aetherminions.feature.quick-sell"
+  batch-feed: "aetherminions.feature.batch-feed"
+  batch-exp: "aetherminions.feature.batch-exp"
+  batch-toggle: "aetherminions.feature.batch-toggle"
+  remote-manage: "aetherminions.feature.remote-manage"
+
+# 工偶全局玩法、交互、工具附魔与视觉反应参数
 gameplay:
   require-owner-online-to-work: true
   enable-audit-logs: true
   disable-hunger: false
   disable-talk: false
   disable-arm-animation: false
+  # 世界内手持食物右键直接喂食、手持燃料右键直接充能
+  smart-hand-interact: true
   talk-duration-seconds: 3
   teleport-price: 100.0
   max-chest-link-distance: 48
@@ -72,36 +111,21 @@ gameplay:
   sell-notify-interval-ticks: 12000
   sales-window-seconds: 600
   max-pickup-delay: 32767
-  # 是否严格仅允许 feed-foods 中配置的食物（true=禁止未配置的原版食物）
   strict-feed-foods: false
-  # strict-feed-foods=false 时，未配置的原版可食用物品默认恢复的饱食度
   fallback-edible-restore: 8
-  # 是否允许直接投入原版煤炭块/岩浆桶作为燃料（false=仅允许带插件标签的专属燃料物品）
   allow-vanilla-fuels: true
-  # 两个工偶之间的最小放置间距（单位：方块，0 表示仅禁止重叠在同格）
   min-placement-distance: 0.0
-  # 审计操作日志保留天数与最大行数（启动时自动清理，0 表示不限）
   audit-log-retention-days: 30
   audit-log-max-rows: 0
-  # 是否优先使用 Paper 原生 Dialog 输入框（关闭则使用铁砧输入UI）
-  prefer-dialog: false
-  # 是否允许添加缓存过的离线玩家作为工偶信任成员
   allow-offline-trust: true
-  # 全局最小工作间隔（tick）与每次有效作业消耗饱食度
   min-action-interval-ticks: 4
   hunger-cost-per-cycle: 1
-  # 离线收益补算单次最大周期上限
   max-offline-cycles: 100000
-  # 各操作二次确认菜单开关及高额消费阈值（0 表示不按金额触发）
+
   confirm:
-    pickup: true
-    sell-all: true
-    drop-all: true
-    remove-trust: true
-    buy-minion: false
-    upgrade: false
+    timeout-seconds: 5
     high-cost-threshold: 0.0
-  # 玩家自带附魔工具槽与可选耐久消耗配置
+
   tools:
     enabled: true
     require-player-tool: false
@@ -115,51 +139,51 @@ gameplay:
     lure-bonus-chance-per-level: 12
     sharpness-base-damage: 0.5
     sharpness-damage-per-level: 0.5
-  # 离线收益补算（不强载区块，上线或区块加载时按饱食/存储/耐久上限折算）
+    smite-damage-per-level: 2.5
+    bane-damage-per-level: 2.5
+    # 各策略默认允许装备的工具通配符（未在 jobs/*.yml 指定 allowed-tools 时采用）
+    strategy-defaults:
+      miner: ["*_PICKAXE", "*_SHOVEL"]
+      generator: ["*_PICKAXE", "*_SHOVEL"]
+      lumberjack: ["*_AXE"]
+      farmer: ["*_HOE"]
+      slayer: ["*_SWORD", "*_AXE", "TRIDENT", "MACE"]
+      fisher: ["FISHING_ROD"]
+
   offline-catchup:
     enabled: false
     max-hours: 24
     efficiency-multiplier: 0.5
     consume-hunger: true
     notify-owner: true
-  # 进阶行为策略配置
+
   advanced:
-    # 内部存储满仓时策略: PAUSE(暂停等待) / DROP(溢出掉落脚下) / DISCARD(抛弃)
     overflow-policy: PAUSE
-    # 关闭内部存储且未绑定/满箱时，是否自动将产出掉落到地面
     drop-when-storage-disabled: true
-    # 解锁自动熔炼时是否优先熔炼再放入绑定箱子
     smelt-before-chest: true
-    # 解锁自动出售时是否优先尝试出售再放入绑定箱子
     sell-before-chest: true
-    # 升级工偶后是否自动补满饱食度
     refill-hunger-on-upgrade: true
-    # 检测到绑定的箱子已被破坏时是否自动解绑并提醒主人
     auto-unlink-invalid-chest: true
-    # 找不到内部 worth 价格时是否回退询问 AetherChests 的 PriceProvider
-    use-aether-chests-price-provider: false
-  # 实体点击快捷键映射: OPEN_MENU / QUICK_COLLECT_ALL / TOGGLE_PAUSE / QUICK_SELL / PICKUP / ROTATE / NONE
+
   click-actions:
     right-click: OPEN_MENU
     sneak-right-click: QUICK_COLLECT_ALL
     left-click: OPEN_MENU
     sneak-left-click: TOGGLE_PAUSE
-  # 灵动外观与状态反应表现
-  visuals:
-    # 劳作时头部/视线追踪目标方块或生物
-    target-look-tracking: true
-    # 暂停/饥饿时启用低头垂臂等状态姿势反应
-    pose-reactions: true
-    # 饥饿时是否发出轻柔描边高亮提示主人喂食
-    hungry-glow: true
-    # 暂停时（尤其玩家模型）是否自动进入蹲姿休息
-    paused-crouch: true
-    # 劳作后注视目标停留的 tick 数（之后恢复朝向）
-    focus-look-hold-ticks: 30
-    # 闲置随机转头观望概率（0~100%）
-    idle-look-chance-percent: 35
 
-# 原生纯发包全息（TextDisplay）样式与内容配置
+  visuals:
+    target-look-tracking: true
+    pose-reactions: true
+    hungry-glow: true
+    paused-crouch: true
+    focus-look-hold-ticks: 30
+    idle-look-chance-percent: 35
+    # 对应 settings/cosmetics.yml -> poses 中的姿势 ID
+    paused-pose-id: "paused_droop"
+    hungry-pose-id: "hungry_droop"
+    full-pose-id: "mini_default"
+
+# 工偶头顶悬浮全息样式与内容配置
 hologram:
   enabled: true
   update-interval-ticks: 40
@@ -170,7 +194,6 @@ hologram:
     - "<gradient:#38bdf8:#34d399>{name} <gray>[<gold>Lv.{level}<gray>]"
     - "<gray>状态: {status} <gray>| 饱食度: <green>{hunger}<gray>/<dark_green>{max_hunger}"
     - "<gray>库存: <yellow>{items}<gray>/<gold>{max_items}"
-  # Display 渲染扩展样式（对齐 AetherChests 纯发包 TextDisplay / ItemDisplay 标准）
   style:
     text-scale: 1.0
     billboard: CENTER
@@ -181,7 +204,6 @@ hologram:
     default-background: false
     full-bright: true
     view-range: 1.0
-    # 异常状态悬浮提醒图标（仅在暂停/饥饿/满仓时按需发包显示，不影响常态性能）
     alert-icon-enabled: true
     alert-icon-offset-y: 0.55
     alert-icon-scale: 0.42
@@ -190,7 +212,7 @@ hologram:
     full-icon-material: "CHEST"
     alert-icon-transform: "FIXED"
 
-# 数字简化与货币格式配置（支持 locale / compact-step / compact-suffixes / currency-symbol 等）
+# 数字简化与货币格式配置（当 gameplay.compact-number-format 为 true 时生效）
 number-formatting:
   locale: "en_US"
   compact: true
@@ -210,7 +232,7 @@ defaults:
   storage-enabled: true
   default-particle: "HAPPY_VILLAGER"
 
-# 世界过滤列表（BLACK_LIST 或 WHITE_LIST）
+# 世界过滤列表（BLACK_LIST 黑名单 / WHITE_LIST 白名单）
 world-filter:
   mode: BLACK_LIST
   worlds:
@@ -222,7 +244,6 @@ place-limits:
   default-limit: 1
   max-per-region: 0
   max-per-chunk: 0
-  # 零钩子空间区域限额（以目标区块为中心、半径 N 区块内的工偶总数上限；0 表示禁用）
   area-limit-radius-chunks: 0
   max-per-area: 0
   groups:
@@ -233,18 +254,19 @@ place-limits:
     - permission: "aetherminions.limit.mvp"
       limit: 12
 
-# 第三方钩子开关与估值优先级配置
+# 第三方插件联动开关与估值优先级配置
 hooks:
   vault-enabled: true
   rose-stacker-enabled: true
   placeholder-api-enabled: true
   parse-external-placeholders: true
+  # 严格按此顺序尝试估价：AETHER_SKY / EXTERNAL（第三方估值插件）/ LOCAL（settings/economy.yml 本地价格表）
   worth-priority:
+    - "AETHER_SKY"
     - "EXTERNAL"
-    - "AETHER_CHESTS"
     - "LOCAL"
 
-# 默认工偶放置物品外观（单个工种也可在 jobs/*.yml 中覆盖）
+# 默认工偶放置物品外观（单个工种也可在 jobs/*.yml 的 place-item 中覆盖）
 default-place-item:
   material: "PLAYER_HEAD"
   name: "<gradient:#38bdf8:#34d399>{job_name} <gray>[<gold>Lv.{level}<gray>]"
@@ -256,75 +278,12 @@ default-place-item:
     - "<gray>饱食度: <green>{hunger} <gray>| 累计统计: <yellow>{stat}"
   skin: "mirror"
 
-# 熔炼转化映射表（用于自动熔炼与存储一键熔炼）
-smelt-conversions:
-  IRON_ORE: "IRON_INGOT"
-  DEEPSLATE_IRON_ORE: "IRON_INGOT"
-  RAW_IRON: "IRON_INGOT"
-  GOLD_ORE: "GOLD_INGOT"
-  DEEPSLATE_GOLD_ORE: "GOLD_INGOT"
-  RAW_GOLD: "GOLD_INGOT"
-  COPPER_ORE: "COPPER_INGOT"
-  DEEPSLATE_COPPER_ORE: "COPPER_INGOT"
-  RAW_COPPER: "COPPER_INGOT"
-  COBBLESTONE: "STONE"
-  SAND: "GLASS"
-  NETHERRACK: "NETHER_BRICK"
-  ANCIENT_DEBRIS: "NETHERITE_SCRAP"
-  CLAY_BALL: "BRICK"
-  OAK_LOG: "CHARCOAL"
-  BIRCH_LOG: "CHARCOAL"
-  SPRUCE_LOG: "CHARCOAL"
-
-# 可喂食的食物列表
-feed-foods:
-  apple:
-    hunger-restore: 10
-    material: "APPLE"
-    custom-model-data: 0
-    name: "<red>红苹果"
-    lore:
-      - "<gray>为工偶恢复 <green>+10</green> 饱食度"
-  bread:
-    hunger-restore: 20
-    material: "BREAD"
-    custom-model-data: 0
-    name: "<yellow>小麦面包"
-    lore:
-      - "<gray>为工偶恢复 <green>+20</green> 饱食度"
-  golden-apple:
-    hunger-restore: 50
-    material: "GOLDEN_APPLE"
-    custom-model-data: 0
-    name: "<gold>能量金苹果"
-    lore:
-      - "<gray>为工偶恢复 <green>+50</green> 饱食度"
-
-# 第三方保护插件兼容
-# 探针是唯一「零配合」的通用授权信号：不要求任何插件接入本插件的事件，
-# 也能尊重其领地 / 箱子锁 / 商店规则。
+# 领地与空岛保护兼容检测
 protection:
-  # 是否启用保护检查（false=关闭后全部放行，不建议在生产环境关闭）
   enabled: true
-  # 容器探针类型：
-  #   BREAK    按「能否破坏该位置的方块」判定（推荐，覆盖绝大多数领地插件，
-  #            且很少有非保护插件监听 BlockBreakEvent，误判率最低）
-  #   INTERACT 按「右键能否打开容器」判定（语义最准，但箱子商店 / 物品栏切换 /
-  #            反作弊都会取消 PlayerInteractEvent，容易误判，不建议单独使用）
-  #   BOTH     两者都探，再按 probe-policy 合并
   probe-mode: BREAK
-  # 多探针合并策略：ANY_ALLOW 任一放行即放行（宽松）/ ALL_ALLOW 全部放行才放行（严格）
   probe-policy: ANY_ALLOW
-  # 关闭保护检查的世界名
   ignored-worlds: []
-  # 探针时跳过的监听器，支持三种写法：
-  #   @插件名            例如 "@SomeChestShopPlugin"
-  #   完整类名前缀       例如 "com.example.transition"
-  #   regex:正则         例如 "regex:.*Inventory.*"
   ignored-listeners: []
-  # 探针被取消时，反查是哪个插件取消的并写入日志（便于服主自助排查）
   report-culprit: true
-  # 容器可访问性判定结果缓存秒数（0=不缓存）。
-  # 工偶每次入库都会查一次保护，缓存在高频收货场景下能显著减少事件总线压力。
   cache-seconds: 30
-

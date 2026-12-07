@@ -3,6 +3,7 @@ package com.aether.minions.job;
 import com.aether.minions.actor.MinionActor;
 import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.MinionSnapshot;
+import com.aether.minions.config.JobBehaviorSpec;
 import com.aether.minions.config.JobSpec;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -52,7 +53,8 @@ public final class FisherJob implements JobStrategy {
         JobServices services,
         @Nullable BlockPos waterFocus
     ) {
-        JobSpec.JobExtras extras = job.extras();
+        JobBehaviorSpec.FisherBehavior behavior = job.behaviorAs(
+            JobBehaviorSpec.FisherBehavior.class, JobBehaviorSpec.FisherBehavior.DEFAULT);
         int luckLevel = 0;
         int lureLevel = 0;
         if (services.config().main().gameplay().tools().enabled() && snapshot.hasCustomTool()) {
@@ -61,27 +63,27 @@ public final class FisherJob implements JobStrategy {
                 luckLevel = ToolSupport.luckOfTheSeaLevel(customRod);
                 lureLevel = customRod.getEnchantmentLevel(org.bukkit.enchantments.Enchantment.LURE);
             }
-        } else if (extras.fisherScaleWithTool() && level.handTool() != null) {
+        } else if (behavior.scaleWithTool() && level.handTool() != null) {
             var enchants = level.handTool().enchantments();
             luckLevel = enchantLevel(enchants, "luck_of_the_sea");
             lureLevel = enchantLevel(enchants, "lure");
         }
-        double effectiveLuck = luckLevel + Math.max(0.0, (level.level() - 1) * extras.fisherLuckBonusPerLevel());
+        double effectiveLuck = luckLevel + Math.max(0.0, (level.level() - 1) * behavior.luckBonusPerLevel());
         int lureBonusChance = services.config().main().gameplay().tools().lureBonusChancePerLevel();
         int rolls = 1 + (lureLevel > 0 && lureBonusChance > 0 && ThreadLocalRandom.current().nextInt(100) < lureLevel * lureBonusChance ? 1 : 0);
 
         List<ItemStack> catches = new ArrayList<>(rolls);
         int exp = 0;
-        List<JobSpec.FishLoot> table = extras.fishLoot();
+        List<JobBehaviorSpec.FishLoot> table = behavior.loot();
         for (int i = 0; i < rolls; i++) {
-            JobSpec.FishLoot rolled = pickWeighted(table, effectiveLuck, extras.fisherTreasureLuckFactor());
+            JobBehaviorSpec.FishLoot rolled = pickWeighted(table, effectiveLuck, behavior.treasureLuckFactor());
             if (rolled == null || !job.isTargetAllowed(rolled.material().name())) {
                 continue;
             }
             int min = Math.max(1, rolled.minAmount());
             int max = Math.max(min, rolled.maxAmount());
             int amount = min == max ? min : ThreadLocalRandom.current().nextInt(min, max + 1);
-            catches.add(new ItemStack(rolled.material(), amount));
+            catches.add(ItemStack.of(rolled.material(), amount));
             if (ThreadLocalRandom.current().nextDouble(100.0) < level.dropExpChance()) {
                 exp += rolled.treasure()
                     ? job.expFor(rolled.material().name(), "TREASURE")
@@ -136,7 +138,9 @@ public final class FisherJob implements JobStrategy {
         }
         boolean submitted = dispatcher.submitChunkTask(snapshot.position(), () -> {
             try {
-                BlockPos waterPos = findWaterNearby(snapshot.position(), job.extras());
+                JobBehaviorSpec.FisherBehavior behavior = job.behaviorAs(
+                    JobBehaviorSpec.FisherBehavior.class, JobBehaviorSpec.FisherBehavior.DEFAULT);
+                BlockPos waterPos = findWaterNearby(snapshot.position(), behavior);
                 boolean found = waterPos != null;
                 actor.shard().execute(() -> {
                     actor.updateWaterCache(found);
@@ -153,14 +157,17 @@ public final class FisherJob implements JobStrategy {
         }
     }
 
-    private static @org.jetbrains.annotations.Nullable BlockPos findWaterNearby(BlockPos pos, JobSpec.JobExtras extras) {
+    private static @org.jetbrains.annotations.Nullable BlockPos findWaterNearby(
+        BlockPos pos,
+        JobBehaviorSpec.FisherBehavior behavior
+    ) {
         World world = RegionJobSupport.resolveLoadedWorld(pos);
         if (world == null) {
             return null;
         }
-        int sx = extras.waterSearchX();
-        int sy = extras.waterSearchY();
-        int sz = extras.waterSearchZ();
+        int sx = behavior.waterSearchX();
+        int sy = behavior.waterSearchY();
+        int sz = behavior.waterSearchZ();
         for (int dx = -sx; dx <= sx; dx++) {
             for (int dz = -sz; dz <= sz; dz++) {
                 int tx = pos.x() + dx;
@@ -170,7 +177,7 @@ public final class FisherJob implements JobStrategy {
                 }
                 for (int dy = -sy; dy <= sy; dy++) {
                     Material mat = world.getBlockAt(tx, pos.y() + dy, tz).getType();
-                    if (extras.fisherLiquids().contains(mat)) {
+                    if (behavior.liquids().contains(mat)) {
                         return new BlockPos(pos.world(), tx, pos.y() + dy, tz);
                     }
                 }
@@ -200,14 +207,14 @@ public final class FisherJob implements JobStrategy {
         return 0;
     }
 
-    private static JobSpec.FishLoot pickWeighted(List<JobSpec.FishLoot> list, double luckBonus, double luckFactor) {
+    private static JobBehaviorSpec.FishLoot pickWeighted(List<JobBehaviorSpec.FishLoot> list, double luckBonus, double luckFactor) {
         if (list.isEmpty()) {
             return null;
         }
         // Higher luck subtly compresses very high common weights so rare treasure weights gain relative share.
         double dampFactor = Math.max(0.4, 1.0 - (luckBonus * luckFactor));
         double totalWeight = 0.0;
-        for (JobSpec.FishLoot loot : list) {
+        for (JobBehaviorSpec.FishLoot loot : list) {
             double w = Math.max(0.0, loot.weight());
             if (w > 20.0 && luckBonus > 0.0) {
                 w *= dampFactor;
@@ -219,7 +226,7 @@ public final class FisherJob implements JobStrategy {
         }
         double r = ThreadLocalRandom.current().nextDouble(totalWeight);
         double acc = 0.0;
-        for (JobSpec.FishLoot loot : list) {
+        for (JobBehaviorSpec.FishLoot loot : list) {
             double w = Math.max(0.0, loot.weight());
             if (w > 20.0 && luckBonus > 0.0) {
                 w *= dampFactor;

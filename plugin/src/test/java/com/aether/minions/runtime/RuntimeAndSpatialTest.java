@@ -80,22 +80,23 @@ class RuntimeAndSpatialTest {
 
     @Test
     void metadataSchemaAndIdAllocatorWorkWithoutLivePacketEvents() {
-        MetadataSchemaRegistry v1214 = new MetadataSchemaRegistry(ServerVersion.V_1_21_4);
-        MetadataSchemaRegistry v1219 = new MetadataSchemaRegistry(ServerVersion.V_1_21_9);
-        assertEquals(17, v1214.playerSkinPartsIndex());
-        assertEquals(16, v1219.playerSkinPartsIndex());
+        MetadataSchemaRegistry schema = new MetadataSchemaRegistry(ServerVersion.V_26_3);
+        assertEquals(16, schema.playerSkinPartsIndex());
 
         EntityIdAllocator allocator = new EntityIdAllocator();
         int id1 = allocator.nextEntityId();
         int id2 = allocator.nextEntityId();
-        assertTrue(id1 >= 1_500_000_000 && id1 < 1_950_000_000, "Must avoid AetherChests 2B fallback IDs");
+        assertTrue(id1 >= EntityIdAllocator.DEFAULT_MIN_ID && id1 <= EntityIdAllocator.DEFAULT_MAX_ID);
         assertNotEquals(id1, id2);
 
         StaticMinionSpatialIndex spatial = new StaticMinionSpatialIndex(new PacketDispatcher());
         spatial.setViewDistances(40, 12);
-        assertNull(spatial.node(UUID.randomUUID()));
+        spatial.configurePerformance(40, 12, 4.0, 2.0, 4.0);
+        UUID randomId = UUID.randomUUID();
+        assertNull(spatial.node(randomId));
+        assertFalse(spatial.hasEntityViewers(randomId));
 
-        // Verify schema constants, look-at math, pose presets & animation styles without live PacketEvents
+        // Verify schema constants, look-at math, pose presets & declarative animations without live PacketEvents
         assertEquals(16, MetadataSchemaRegistry.DISPLAY_BRIGHTNESS);
         assertEquals((15 << 4) | (15 << 20), MetadataSchemaRegistry.FULL_BRIGHT_OVERRIDE);
         assertEquals(0x08, MetadataSchemaRegistry.TEXT_ALIGN_LEFT);
@@ -107,7 +108,11 @@ class RuntimeAndSpatialTest {
             1.62
         );
         assertEquals(-90.0f, eastLook[0], 0.5f);
-        assertEquals(com.aether.minions.packet.AnimationStyle.CHOP, com.aether.minions.packet.AnimationStyle.fromStrategy("lumberjack"));
+        var compiledAnims = com.aether.minions.config.CosmeticsConfig.DEFAULT.compileAnimations(2);
+        assertTrue(compiledAnims.containsKey("chop"));
+        assertTrue(compiledAnims.containsKey("mech_pulse"));
+        assertFalse(compiledAnims.get("chop").isNone());
+        assertTrue(compiledAnims.get("mech_pulse").displayFrames().length > 0);
         assertTrue(com.aether.minions.config.MinionPoseSpec.PAUSED_DROOP.crouching());
     }
 

@@ -3,8 +3,13 @@ package com.aether.minions.job;
 import com.aether.minions.actor.MinionActor;
 import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.MinionSnapshot;
+import com.aether.minions.config.JobBehaviorSpec;
 import com.aether.minions.config.JobSpec;
+import io.papermc.paper.registry.RegistryAccess;
+import io.papermc.paper.registry.RegistryKey;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Ageable;
@@ -68,14 +73,15 @@ public final class SpawnerJob implements JobStrategy {
         if (world == null) {
             return;
         }
-        JobSpec.JobExtras extras = job.extras();
-        int range = Math.max(1, Math.min(extras.spawnerMaxRange(), level.range() + UpgradeModuleService.extraRange(snapshot)));
+        JobBehaviorSpec.SpawnerBehavior behavior = job.behaviorAs(
+            JobBehaviorSpec.SpawnerBehavior.class, JobBehaviorSpec.SpawnerBehavior.DEFAULT);
+        int range = Math.max(1, Math.min(behavior.maxRange(), level.range() + UpgradeModuleService.extraRange(snapshot)));
         Location center = origin.toCenterLocation();
         if (center == null) {
             return;
         }
 
-        int maxNearby = extras.spawnerMaxNearbyMobs();
+        int maxNearby = behavior.maxNearbyMobs();
         int nearbyLiving = 0;
         for (Entity e : world.getNearbyEntities(center, range + 2.0, 4.0, range + 2.0)) {
             if (e instanceof LivingEntity && !(e instanceof org.bukkit.entity.Player)) {
@@ -86,7 +92,7 @@ public final class SpawnerJob implements JobStrategy {
             }
         }
 
-        SpawnSelection selection = pickMobSelection(job);
+        SpawnSelection selection = pickMobSelection(job, behavior);
         int remainingCapacity = Math.max(0, maxNearby - nearbyLiving);
         int toSpawn = Math.min(selection.count(), remainingCapacity);
         if (toSpawn <= 0) {
@@ -94,7 +100,7 @@ public final class SpawnerJob implements JobStrategy {
         }
         List<Location> locations = new ArrayList<>(toSpawn);
         for (int i = 0; i < toSpawn; i++) {
-            Location loc = findSafeSpawnLocation(world, origin, range, extras);
+            Location loc = findSafeSpawnLocation(world, origin, range, behavior);
             if (loc != null) {
                 locations.add(loc);
             }
@@ -110,10 +116,10 @@ public final class SpawnerJob implements JobStrategy {
         for (Location spawnLoc : locations) {
             try {
                 Entity spawned = world.spawnEntity(spawnLoc, selection.entityType());
-                if (extras.spawnerBaby() && spawned instanceof Ageable ageable) {
+                if (behavior.baby() && spawned instanceof Ageable ageable) {
                     ageable.setBaby();
                 }
-                if (extras.spawnerNoAi() && spawned instanceof LivingEntity living) {
+                if (behavior.noAi() && spawned instanceof LivingEntity living) {
                     living.setAI(false);
                 }
                 points.add(BlockPos.of(spawnLoc));
@@ -129,15 +135,14 @@ public final class SpawnerJob implements JobStrategy {
     private record SpawnSelection(EntityType entityType, int count) {
     }
 
-    private static SpawnSelection pickMobSelection(JobSpec job) {
-        JobSpec.JobExtras extras = job.extras();
-        List<JobSpec.SpawnerMobSpec> mobs = extras.spawnerMobs();
+    private static SpawnSelection pickMobSelection(JobSpec job, JobBehaviorSpec.SpawnerBehavior behavior) {
+        List<JobBehaviorSpec.SpawnerMobSpec> mobs = behavior.mobs();
         if (!mobs.isEmpty()) {
             record ResolvedMob(EntityType entityType, double weight, int count) {
             }
             List<ResolvedMob> resolved = new ArrayList<>(mobs.size());
             double totalWeight = 0.0;
-            for (JobSpec.SpawnerMobSpec spec : mobs) {
+            for (JobBehaviorSpec.SpawnerMobSpec spec : mobs) {
                 EntityType et = parseSpawnableEntityType(spec.entityType());
                 if (et != null) {
                     double w = Math.max(0.0, spec.weight());
@@ -158,42 +163,50 @@ public final class SpawnerJob implements JobStrategy {
                 return new SpawnSelection(last.entityType(), last.count());
             }
         }
-        return new SpawnSelection(pickEntityType(job), Math.max(1, extras.spawnerSpawnCount()));
+        return new SpawnSelection(pickEntityType(job), Math.max(1, behavior.spawnCount()));
     }
 
     private static @org.jetbrains.annotations.Nullable EntityType parseSpawnableEntityType(String raw) {
         if (raw == null || raw.isBlank()) {
             return null;
         }
-        try {
-            EntityType parsed = EntityType.valueOf(raw.trim().toUpperCase(java.util.Locale.ROOT));
-            if (parsed.isSpawnable() && parsed.isAlive()) {
-                return parsed;
+        String trimmed = raw.trim();
+        EntityType parsed = null;
+        if (Bukkit.getServer() != null) {
+            NamespacedKey key = NamespacedKey.fromString(trimmed.toLowerCase(java.util.Locale.ROOT));
+            if (key != null) {
+                parsed = RegistryAccess.registryAccess().getRegistry(RegistryKey.ENTITY_TYPE).get(key);
             }
-        } catch (IllegalArgumentException ignored) {
+        } else {
+            try {
+                parsed = EntityType.valueOf(trimmed.toUpperCase(java.util.Locale.ROOT));
+            } catch (IllegalArgumentException ignored) {
+            }
         }
-        return null;
+        return (parsed != null && parsed.isSpawnable() && parsed.isAlive()) ? parsed : null;
     }
 
     private static EntityType pickEntityType(JobSpec job) {
         List<String> entries = new java.util.ArrayList<>(job.filterTargets());
         if (!entries.isEmpty()) {
             String raw = entries.get(ThreadLocalRandom.current().nextInt(entries.size()));
-            try {
-                EntityType parsed = EntityType.valueOf(raw.trim().toUpperCase());
-                if (parsed.isSpawnable() && parsed.isAlive()) {
-                    return parsed;
-                }
-            } catch (IllegalArgumentException ignored) {
+            EntityType parsed = parseSpawnableEntityType(raw);
+            if (parsed != null) {
+                return parsed;
             }
         }
         return EntityType.ZOMBIE;
     }
 
-    private static Location findSafeSpawnLocation(World world, BlockPos origin, int range, JobSpec.JobExtras extras) {
+    private static Location findSafeSpawnLocation(
+        World world,
+        BlockPos origin,
+        int range,
+        JobBehaviorSpec.SpawnerBehavior behavior
+    ) {
         ThreadLocalRandom rnd = ThreadLocalRandom.current();
-        boolean requireDarkness = extras.spawnerRequireDarkness();
-        int maxLight = extras.spawnerMaxLightLevel();
+        boolean requireDarkness = behavior.requireDarkness();
+        int maxLight = behavior.maxLightLevel();
         for (int attempt = 0; attempt < 8; attempt++) {
             int dx = rnd.nextInt(-range, range + 1);
             int dz = rnd.nextInt(-range, range + 1);

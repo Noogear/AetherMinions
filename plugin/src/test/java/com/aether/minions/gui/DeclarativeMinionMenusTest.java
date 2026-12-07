@@ -5,6 +5,7 @@ import com.aether.config.diagnostic.ConfigDiagnostics;
 import com.aether.config.paper.MessageBundle;
 import com.aether.gui.menu.MenuIconSpec;
 import com.aether.gui.menu.MenuRegistry;
+import com.aether.gui.menu.MenuReactionSpec;
 import com.aether.gui.menu.MenuSpec;
 import com.aether.minions.config.PluginConfig;
 import org.junit.jupiter.api.Test;
@@ -25,7 +26,7 @@ class DeclarativeMinionMenusTest {
     private static final Pattern LANG_TOKEN = Pattern.compile("[<{]lang:([^}>]+)[}>]", Pattern.CASE_INSENSITIVE);
 
     @Test
-    void allThirteenMenusValidateZeroWarningsAndCompleteBilingualLangKeys(@TempDir Path tempDir) {
+    void allMenusValidateZeroWarningsAndCompleteBilingualLangKeys(@TempDir Path tempDir) {
         ResourceProvider cp = path -> getClass().getClassLoader().getResourceAsStream(path.startsWith("/") ? path.substring(1) : path);
         ConfigDiagnostics diag = new ConfigDiagnostics();
         PluginConfig cfg = new PluginConfig(PluginConfig.createConfigManager(), tempDir, cp, diag::addAll);
@@ -35,6 +36,7 @@ class DeclarativeMinionMenusTest {
         SparrowMenuEngine.registerForValidation(reg);
         Set<String> knownIds = cfg.menus().keySet();
         MessageBundle bundle = cfg.messages();
+        reg.bindMessages(bundle);
 
         int langCount = 0;
         for (MenuSpec spec : cfg.menus().values()) {
@@ -43,6 +45,9 @@ class DeclarativeMinionMenusTest {
 
             List<String> texts = new ArrayList<>(spec.titles());
             spec.icons().values().forEach(icon -> collectTexts(icon, texts));
+            collectActions(spec.openActions(), texts);
+            collectActions(spec.closeActions(), texts);
+            if (spec.dialog() != null) texts.add(spec.dialog().body());
             for (String text : texts) {
                 assertFalse(text.contains("sound: minecraft:"), () -> "Menu " + spec.id() + " still uses hardcoded sound: " + text);
                 Matcher m = LANG_TOKEN.matcher(text);
@@ -53,16 +58,11 @@ class DeclarativeMinionMenusTest {
                     langCount++;
                 }
             }
-            for (String line : spec.openActions()) {
-                assertFalse(line.contains("sound: minecraft:"), () -> "Open action in " + spec.id() + " still uses hardcoded sound: " + line);
-            }
-            for (String line : spec.closeActions()) {
-                assertFalse(line.contains("sound: minecraft:"), () -> "Close action in " + spec.id() + " still uses hardcoded sound: " + line);
-            }
         }
-        assertTrue(langCount >= 60, "Expected at least 60 <lang:...> refs across all 13 menus, got " + langCount);
-        assertNotNull(cfg.sounds().sounds().get("menu-open"));
-        assertNotNull(cfg.sounds().sounds().get("menu-close"));
+        assertEquals(Set.of("hub", "minion", "storage", "loadout", "customize", "manage", "confirm"), knownIds);
+        assertTrue(langCount >= 60, "Expected at least 60 <lang:...> refs across all 7 menus, got " + langCount);
+        assertNotNull(cfg.cosmetics().sounds().get("menu-open"));
+        assertNotNull(cfg.cosmetics().sounds().get("menu-close"));
         for (String navKey : List.of("gui.back", "gui.close", "gui.prev-page", "gui.next-page")) {
             assertTrue(bundle.hasKey(Locale.SIMPLIFIED_CHINESE, navKey), "Missing zh_CN nav key: " + navKey);
             assertTrue(bundle.hasKey(Locale.US, navKey), "Missing en_US nav key: " + navKey);
@@ -74,7 +74,19 @@ class DeclarativeMinionMenusTest {
             if (icon.display().name() != null) out.add(icon.display().name());
             out.addAll(icon.display().lore());
         }
-        icon.actions().values().forEach(out::addAll);
+        icon.actions().values().forEach(reactions -> collectActions(reactions, out));
         icon.subIcons().forEach(sub -> collectTexts(sub, out));
+    }
+
+    private static void collectActions(List<MenuReactionSpec> reactions, List<String> out) {
+        for (MenuReactionSpec reaction : reactions) {
+            switch (reaction) {
+                case MenuReactionSpec.ActionLine line -> out.add(line.raw());
+                case MenuReactionSpec.Conditional branch -> {
+                    collectActions(branch.actions(), out);
+                    collectActions(branch.deny(), out);
+                }
+            }
+        }
     }
 }

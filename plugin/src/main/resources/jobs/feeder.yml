@@ -1,99 +1,71 @@
-# 供餐员工偶配置（自动喂食附近同主人的饥饿工偶）
+# ==============================================================================
+# 供餐员工偶配置（自动喂食附近同主人或受信任的饥饿工偶）
+# ==============================================================================
+extends: "_base"
 strategy: feeder
-translated-name: "供餐员工偶"
+display-name: "供餐员工偶"
 custom-name: "{owner} 的供餐员"
-model-type: ARMOR_STAND
-player-skin: "mirror"
+description:
+  - "<gray>自动为周围饥饿的工偶补充饱食度"
+  - "<gray>支持照料同主人与受信任工偶，随等级扩大范围"
+
+model:
+  animation: "feed"
+
 shop-price: 3000.0
-show-on-shop: true
 feed-money-price: 40.0
 
 place-item:
   material: "GOLDEN_CARROT"
   name: "<gradient:#38bdf8:#34d399>{job_name} <gray>[<gold>Lv.{level}<gray>]"
   lore:
-    - "<gray>100% 纯异步调度执行，自动给周围饥饿的"
-    - "<gray>同主人或受信任工偶投喂恢复饱食度"
+    - "<gray>自动为周围饥饿的工偶补充饱食度"
+    - "<gray>支持照料同主人或受信任工偶"
     - "<gray>等级: <gold>{level} <gray>| 饱食度: <green>{hunger}<gray>/<dark_green>{max_hunger}"
 
 armor:
   color: "#FF8C00"
-  helmet:
-    material: "HAY_BLOCK"
-  chestplate:
-    material: "LEATHER_CHESTPLATE"
-  leggings:
-    material: "LEATHER_LEGGINGS"
-  boots:
-    material: "LEATHER_BOOTS"
+  helmet: { material: "HAY_BLOCK" }
 
 particle:
   type: "HEART"
   chance: 85.0
   count: 2
 
-filter:
-  mode: BLACK_LIST
-  targets: []
-
 exp:
   DEFAULT: 2
 
-levels:
-  "1":
-    action-ticks: 120
-    move-ticks: 40
-    talk-ticks: 450
-    max-storage: 64
-    max-hunger: 150
-    range: 6
-    upgrade-price: 0
-    hand:
-      material: "BREAD"
-    drop-exp-chance: 20.0
-    smelt-ability: false
-    sell-ability: false
-    auto-smelt: false
-    auto-sell: false
-    sell-multiplier: 1.0
-    tax-percent: 5.0
-  "2":
-    action-ticks: 80
-    move-ticks: 30
-    talk-ticks: 450
-    max-storage: 64
-    max-hunger: 250
-    range: 10
-    upgrade-price: 5000
-    hand:
-      material: "GOLDEN_APPLE"
-    drop-exp-chance: 35.0
-    smelt-ability: false
-    sell-ability: false
-    auto-smelt: false
-    auto-sell: false
-    sell-multiplier: 1.0
-    tax-percent: 5.0
-  "3":
-    action-ticks: 50
-    move-ticks: 25
-    talk-ticks: 450
-    max-storage: 64
-    max-hunger: 400
-    range: 16
-    upgrade-price: 12000
-    hand:
-      material: "ENCHANTED_GOLDEN_APPLE"
-    drop-exp-chance: 50.0
-    smelt-ability: false
-    sell-ability: false
-    auto-smelt: false
-    auto-sell: false
-    sell-multiplier: 1.0
-    tax-percent: 5.0
+progression:
+  max-level: 3
+  action-ticks: "max(30, 120 - (level - 1) * 35)"
+  move-ticks: "max(20, 40 - (level - 1) * 8)"
+  talk-ticks: "450"
+  max-storage: "64"
+  max-hunger: "150 + (level - 1) * 125"
+  range: "min(16, 6 + (level - 1) * 5)"
+  upgrade-price: "level == 1 ? 0 : (level == 2 ? 5000 : 12000)"
+  drop-exp-chance: "20 + (level - 1) * 15"
+  sell-multiplier: "1.0"
+  tax-percent: "5.0"
+  overrides:
+    "1":
+      hand: { material: "BREAD" }
+    "2":
+      hand: { material: "GOLDEN_APPLE" }
+      appearance:
+        model: { scale: 1.06 }
+        armor:
+          off-hand: { material: "CAKE" }
+    "3":
+      hand: { material: "ENCHANTED_GOLDEN_APPLE" }
+      appearance:
+        model: { scale: 1.14 }
+        armor:
+          helmet: { material: "CARVED_PUMPKIN" }
+          chestplate: { material: "GOLDEN_CHESTPLATE" }
+          off-hand: { material: "GOLDEN_CARROT" }
 
-extras:
-  # FIXED(按固定数值或等级*10恢复) / FULL(直接补满目标饱食度)
-  feeder-mode: FIXED
-  feeder-fixed-amount: 0
-  feeder-feed-other-feeders: false
+behavior:
+  mode: FIXED
+  fixed-amount: 0
+  feed-other-feeders: false

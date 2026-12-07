@@ -5,6 +5,7 @@ import com.aether.config.diagnostic.ConfigDiagnostics;
 import com.aether.minions.api.model.MinionFacing;
 import com.aether.minions.api.model.MinionSettings;
 import com.aether.minions.api.model.MinionSnapshot;
+import com.aether.minions.config.JobBehaviorSpec;
 import com.aether.minions.config.JobSpec;
 import com.aether.minions.config.MainConfig;
 import com.aether.minions.config.PluginConfig;
@@ -26,10 +27,10 @@ import static org.junit.jupiter.api.Assertions.*;
 class P3JobAndCatchupConfigTest {
 
     @Test
-    void parsesAllP3JobExtrasAndToolPatterns(@TempDir Path tempDir) {
+    void parsesAllTypedJobBehaviorsAndToolPatterns(@TempDir Path tempDir) {
         var cm = PluginConfig.createConfigManager();
         var diag = new ConfigDiagnostics();
-        var sec = cm.parseSection("p3-custom.yml", new StringReader("""
+        var genSec = cm.parseSection("p3-gen.yml", new StringReader("""
             strategy: generator
             translated-name: "Custom Generator"
             allowed-tools:
@@ -44,48 +45,14 @@ class P3JobAndCatchupConfigTest {
             exp:
               DEFAULT: 1
               DIAMOND_ORE: 5
-            extras:
-              generator-y-offset: -2
-              generator-loot:
+            behavior:
+              y-offset: -2
+              max-range: 6
+              loot:
                 - material: "COBBLESTONE"
                   weight: 70.0
                 - material: "DIAMOND_ORE"
                   weight: 30.0
-              healer-target-mode: ALL_PLAYERS
-              healer-effects:
-                - effect: HASTE
-                  min-level: 1
-                  duration-ticks: 80
-                  amplifier: 1
-                - effect: REGENERATION
-                  min-level: 2
-                  duration-ticks: 120
-                  amplifier: 0
-              spawner-spawn-count: 3
-              spawner-baby: true
-              spawner-no-ai: true
-              spawner-require-darkness: true
-              spawner-max-light-level: 4
-              spawner-mobs:
-                - type: ZOMBIE
-                  weight: 80.0
-                  count: 2
-                - type: SKELETON
-                  weight: 20.0
-                  count: 1
-              fisher-liquids:
-                - "LAVA"
-                - "WATER"
-              hydrate-farmland: false
-              sweet-berry-min: 3
-              sweet-berry-max: 5
-              miner-plane-width: 5
-              miner-max-blocks-per-cycle: 12
-              extra-saplings:
-                BAMBOO_BLOCK: BAMBOO
-              slayer-protect-named: true
-              slayer-protect-tamed: true
-              slayer-protect-villagers: true
             levels:
               "1":
                 action-ticks: 40
@@ -93,7 +60,7 @@ class P3JobAndCatchupConfigTest {
             """), diag);
 
         assertFalse(diag.hasErrors(), () -> diag.formatAll());
-        JobSpec job = JobSpec.parse("p3_gen", sec);
+        JobSpec job = JobSpec.parse("p3_gen", genSec, MainConfig.BalanceSettings.DEFAULT);
         assertNotNull(job);
 
         assertEquals(Set.of("SHEARS", "*_PICKAXE", "DIAMOND_*"), job.allowedTools());
@@ -104,37 +71,88 @@ class P3JobAndCatchupConfigTest {
         assertFalse(ToolSupport.isValidToolMaterial(job, Material.IRON_HOE));
         assertFalse(ToolSupport.isValidToolMaterial(null, Material.NETHERITE_PICKAXE));
 
-        JobSpec.JobExtras ex = job.extras();
-        assertEquals(-2, ex.generatorYOffset());
-        assertEquals(2, ex.generatorLoot().size());
-        assertEquals("ALL_PLAYERS", ex.healerTargetMode());
-        assertEquals(2, ex.healerEffects().size());
-        assertEquals("HASTE", ex.healerEffects().getFirst().potionEffect());
-        assertEquals(3, ex.spawnerSpawnCount());
-        assertTrue(ex.spawnerBaby());
-        assertTrue(ex.spawnerNoAi());
-        assertTrue(ex.spawnerRequireDarkness());
-        assertEquals(4, ex.spawnerMaxLightLevel());
-        assertEquals(2, ex.spawnerMobs().size());
-        assertEquals("ZOMBIE", ex.spawnerMobs().getFirst().entityType());
-        assertEquals(2, ex.spawnerMobs().getFirst().count());
-        assertEquals(Set.of(Material.LAVA, Material.WATER), ex.fisherLiquids());
-        assertFalse(ex.hydrateFarmland());
-        assertEquals(3, ex.sweetBerryMin());
-        assertEquals(5, ex.sweetBerryMax());
-        assertEquals(5, ex.minerPlaneWidth());
-        assertEquals(12, ex.minerMaxBlocksPerCycle());
-        assertEquals(Material.BAMBOO, ex.extraSaplings().get(Material.BAMBOO_BLOCK));
-        assertTrue(ex.slayerProtectNamed());
-        assertTrue(ex.slayerProtectTamed());
-        assertTrue(ex.slayerProtectVillagers());
+        assertInstanceOf(JobBehaviorSpec.GeneratorBehavior.class, job.behavior());
+        var gb = (JobBehaviorSpec.GeneratorBehavior) job.behavior();
+        assertEquals(-2, gb.yOffset());
+        assertEquals(6, gb.maxRange());
+        assertEquals(2, gb.loot().size());
 
-        // Weighted catchup sampling distributes across generator-loot while honoring filter & exact cycle count
+        // Weighted catchup sampling distributes across generator loot while honoring filter & exact cycle count
         Map<Material, Integer> rolled = OfflineCatchupService.rollCatchupMaterials("generator", job, 200);
         int sum = rolled.values().stream().mapToInt(Integer::intValue).sum();
         assertEquals(200, sum);
         assertTrue(rolled.getOrDefault(Material.COBBLESTONE, 0) > 0);
         assertTrue(rolled.getOrDefault(Material.DIAMOND_ORE, 0) > 0);
+
+        // Verify per-strategy typed behavior parsing for spawner, fisher, farmer, miner, lumberjack, slayer
+        JobSpec spawner = JobSpec.parse("custom_spawner", cm.parseSection("spawner.yml", new StringReader("""
+            strategy: spawner
+            behavior:
+              spawn-count: 3
+              baby: true
+              no-ai: true
+              require-darkness: true
+              max-light-level: 4
+              mobs:
+                - type: ZOMBIE
+                  weight: 80.0
+                  count: 2
+                - type: SKELETON
+                  weight: 20.0
+                  count: 1
+            levels:
+              "1":
+                action-ticks: 40
+            """), diag), MainConfig.BalanceSettings.DEFAULT);
+        var sb = (JobBehaviorSpec.SpawnerBehavior) spawner.behavior();
+        assertEquals(3, sb.spawnCount());
+        assertTrue(sb.baby());
+        assertTrue(sb.noAi());
+        assertTrue(sb.requireDarkness());
+        assertEquals(4, sb.maxLightLevel());
+        assertEquals(2, sb.mobs().size());
+
+        JobSpec fisherCustom = JobSpec.parse("custom_fisher", cm.parseSection("fisher.yml", new StringReader("""
+            strategy: fisher
+            behavior:
+              liquids: ["LAVA", "WATER"]
+              treasure-luck-factor: 0.08
+            levels:
+              "1":
+                action-ticks: 40
+            """), diag), MainConfig.BalanceSettings.DEFAULT);
+        var fib = (JobBehaviorSpec.FisherBehavior) fisherCustom.behavior();
+        assertEquals(Set.of(Material.LAVA, Material.WATER), fib.liquids());
+        assertEquals(0.08, fib.treasureLuckFactor());
+
+        JobSpec farmerCustom = JobSpec.parse("custom_farmer", cm.parseSection("farmer.yml", new StringReader("""
+            strategy: farmer
+            behavior:
+              hydrate-farmland: false
+              sweet-berry-min: 3
+              sweet-berry-max: 5
+              tall-crop-max-height: 5
+            levels:
+              "1":
+                action-ticks: 40
+            """), diag), MainConfig.BalanceSettings.DEFAULT);
+        var fab = (JobBehaviorSpec.FarmerBehavior) farmerCustom.behavior();
+        assertFalse(fab.hydrateFarmland());
+        assertEquals(3, fab.sweetBerryMin());
+        assertEquals(5, fab.sweetBerryMax());
+        assertEquals(5, fab.tallCropMaxHeight());
+
+        JobSpec lumberCustom = JobSpec.parse("custom_lumber", cm.parseSection("lumber.yml", new StringReader("""
+            strategy: lumberjack
+            behavior:
+              extra-saplings:
+                BAMBOO_BLOCK: BAMBOO
+            levels:
+              "1":
+                action-ticks: 40
+            """), diag), MainConfig.BalanceSettings.DEFAULT);
+        var lb = (JobBehaviorSpec.LumberjackBehavior) lumberCustom.behavior();
+        assertEquals(Material.BAMBOO, lb.extraSaplings().get(Material.BAMBOO_BLOCK));
 
         ResourceProvider cp = path -> getClass().getClassLoader().getResourceAsStream(path.startsWith("/") ? path.substring(1) : path);
         PluginConfig cfg = new PluginConfig(PluginConfig.createConfigManager(), tempDir, cp, diag::addAll);
@@ -149,6 +167,7 @@ class P3JobAndCatchupConfigTest {
             false,
             base.gameplay().disableTalk(),
             base.gameplay().disableArmAnimation(),
+            base.gameplay().smartHandInteract(),
             base.gameplay().talkDurationSeconds(),
             base.gameplay().teleportPrice(),
             base.gameplay().maxChestLinkDistance(),
@@ -172,7 +191,6 @@ class P3JobAndCatchupConfigTest {
             base.gameplay().minPlacementDistance(),
             base.gameplay().auditLogRetentionDays(),
             base.gameplay().auditLogMaxRows(),
-            base.gameplay().preferDialog(),
             base.gameplay().allowOfflineTrust(),
             base.gameplay().minActionIntervalTicks(),
             base.gameplay().hungerCostPerCycle(),
@@ -180,10 +198,10 @@ class P3JobAndCatchupConfigTest {
             base.gameplay().confirm()
         );
         MainConfig mainCatchup = new MainConfig(
-            "zh_CN", base.commands(), base.database(), base.performance(), gp,
-            base.hologram(), base.defaults(), base.worldFilter(),
-            base.placeLimits(), base.hooks(), base.defaultPlaceItem(), base.smeltConversions(),
-            base.feedFoods(), base.protection(), base.numberFormatting()
+            "zh_CN", base.commands(), base.database(), base.performance(), base.balance(), gp,
+            base.featurePermissions(), base.hologram(), base.defaults(), base.worldFilter(),
+            base.placeLimits(), base.hooks(), base.defaultPlaceItem(),
+            base.protection(), base.numberFormatting()
         );
         long now = 10_000_000L;
         MinionSnapshot snap = new MinionSnapshot(

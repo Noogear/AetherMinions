@@ -25,9 +25,17 @@ public interface JobStrategy {
         boolean chestInvalidated,
         int preSoldCount,
         double preSoldGross,
-        boolean dropsPreProcessed
+        boolean dropsPreProcessed,
+        List<ItemStack> preSaleItems
     ) {
         public static final WorkOutcome NOTHING = new WorkOutcome(0, List.of(), 0, List.of(), false);
+
+        public WorkOutcome(int workCount, List<ItemStack> drops, int expGained, List<BlockPos> effectPoints,
+                           boolean consumeHunger, @org.jetbrains.annotations.Nullable BlockPos focusPoint,
+                           boolean chestInvalidated, int preSoldCount, double preSoldGross, boolean dropsPreProcessed) {
+            this(workCount, drops, expGained, effectPoints, consumeHunger, focusPoint, chestInvalidated,
+                    preSoldCount, preSoldGross, dropsPreProcessed, List.of());
+        }
 
         public WorkOutcome(
             int workCount,
@@ -85,7 +93,8 @@ public interface JobStrategy {
                 processed.chestInvalidated(),
                 processed.preSoldCount(),
                 processed.preSoldGross(),
-                true
+                true,
+                processed.preSaleItems()
             );
         }
     }

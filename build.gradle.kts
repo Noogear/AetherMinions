@@ -2,7 +2,6 @@ import org.gradle.api.tasks.compile.JavaCompile
 import org.gradle.api.tasks.testing.Test
 
 plugins {
-    id("com.gradleup.shadow") version "9.4.1" apply false
 }
 
 allprojects {
@@ -18,6 +17,7 @@ allprojects {
         mavenLocal {
             content {
                 includeGroup("com.aether")
+                includeGroup("com.aether.chests")
             }
         }
     }
@@ -28,7 +28,7 @@ subprojects {
 
     extensions.configure<JavaPluginExtension> {
         toolchain {
-            languageVersion.set(JavaLanguageVersion.of(21))
+            languageVersion.set(JavaLanguageVersion.of(25))
         }
     }
 
@@ -39,8 +39,8 @@ subprojects {
 
     tasks.withType<JavaCompile>().configureEach {
         options.encoding = "UTF-8"
-        options.release.set(21)
-        options.compilerArgs.add("-parameters")
+        options.release.set(25)
+        options.compilerArgs.addAll(listOf("-parameters", "-Xlint:unchecked", "-Xlint:deprecation"))
     }
 
     tasks.withType<Test>().configureEach {

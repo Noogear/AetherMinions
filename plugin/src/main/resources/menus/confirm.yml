@@ -1,42 +1,55 @@
-# 危险操作二次确认菜单
-# 占位符: {title}, {body}（由触发方从 lang 中 ui-menus.confirm.* 传入）
-# 动作: call: confirm-yes / back / close
-title: '{title}'
+# 高危操作与高额消费二次确认弹窗（Paper 26.3 原生 Dialog）
+# 说明: 当触发回收工偶、扔出全部物品或高额购买/升级确认时自动打开客户端原生确认弹窗
+# 位置参数: {0}=确认后执行的动作名，{1}=确认标题，{2}=确认正文，{3}=样式级别（danger 高危 | normal 普通）
+# 动作: call: {0} / back
+# 编辑提示: <lang:...> 对应 lang/*.yml；sound: preset:... 对应 settings/cosmetics.yml
+title: '{1}'
 title-update: 0
+render-type: dialog
+dialog:
+  type: confirmation
+  body: '{2}'
+  yes-icon: 'Y'
+  no-icon: 'N'
+  destructive-if: '{3} == danger'
 options:
-  min-click-delay: 100
-  shared-pane: false
+  min-click-delay: 120
+  back-on-close: true
 events:
   open:
   - 'sound: preset:menu-open'
   close:
   - 'sound: preset:menu-close'
-layout:
-- '#########'
-- '##Y###N##'
-- '#########'
 icons:
-  '#':
+  'Y':
+    icons:
+    - condition: '{3} == danger'
+      display:
+        material: TNT
+        glow: true
+        name: '<lang:ui-menus.confirm.yes>'
+        lore:
+        - '{2}'
+      actions:
+        all:
+        - 'sound: preset:ui-click'
+        - 'back'
+        - 'call: {0}'
     display:
-      material: GRAY_STAINED_GLASS_PANE
-      name: ' '
-      hide-tooltip: true
-  Y:
-    display:
-      material: LIME_WOOL
-      glow: true
+      material: LIME_CONCRETE
       name: '<lang:ui-menus.confirm.yes>'
       lore:
-      - '{body}'
+      - '{2}'
     actions:
       all:
       - 'sound: preset:ui-click'
-      - 'call: confirm-yes'
-  N:
+      - 'back'
+      - 'call: {0}'
+  'N':
     display:
-      material: RED_WOOL
+      material: RED_CONCRETE
       name: '<lang:ui-menus.confirm.no>'
     actions:
       all:
       - 'sound: preset:ui-click'
-      - back
+      - 'back'

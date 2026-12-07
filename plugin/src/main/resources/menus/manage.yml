@@ -1,0 +1,238 @@
+# 工偶设置与信任管理（多 Tab 合并：基础开关与改名 + 信任成员列表）
+# Tab 列表: settings（默认） / trusted
+# 编辑提示: 两个 Tab 均固定 5 行 × 9 列；sound: preset:... 对应 settings/cosmetics.yml
+title: '<lang:ui-menus.manage.title>'
+title-update: 0
+options:
+  min-click-delay: 100
+  default-layout: settings
+events:
+  open:
+  - 'sound: preset:menu-open'
+  close:
+  - 'sound: preset:menu-close'
+layout:
+  settings:
+  - '##1###2##'
+  - '#########'
+  - '#W#H#P#S#'
+  - '####N####'
+  - '###B#Q###'
+  trusted:
+  - '##1###2##'
+  - '#.......#'
+  - '#.......#'
+  - '#.......#'
+  - '<#A#B#Q#>'
+icons:
+  '#':
+    display:
+      material: GRAY_STAINED_GLASS_PANE
+      name: ' '
+      hide-tooltip: true
+  '1':
+    icons:
+    - condition: '{tab} == settings'
+      display:
+        material: COMPARATOR
+        glow: true
+        name: '<lang:ui-menus.manage.tab-settings-active>'
+        lore:
+        - '<lang:ui-menus.manage.tab-settings-lore>'
+    display:
+      material: COMPARATOR
+      name: '<lang:ui-menus.manage.tab-settings>'
+      lore:
+      - '<lang:ui-menus.manage.tab-settings-lore>'
+    actions:
+      all:
+      - 'sound: preset:ui-click'
+      - 'tab: settings'
+  '2':
+    icons:
+    - condition: '{tab} == trusted'
+      display:
+        material: WRITABLE_BOOK
+        glow: true
+        name: '<lang:ui-menus.manage.tab-trusted-active>'
+        lore:
+        - '<lang:ui-menus.manage.tab-trusted-lore>'
+    display:
+      material: WRITABLE_BOOK
+      name: '<lang:ui-menus.manage.tab-trusted>'
+      lore:
+      - '<lang:ui-menus.manage.tab-trusted-lore>'
+    actions:
+      all:
+      - 'sound: preset:ui-click'
+      - 'tab: trusted'
+  W:
+    icons:
+    - condition: '{working_enabled} == true'
+      display:
+        material: LIME_DYE
+        glow: true
+        name: '<lang:ui-menus.manage.working-name>'
+        lore:
+        - '<lang:ui-menus.manage.working-lore>'
+    display:
+      material: RED_DYE
+      name: '<lang:ui-menus.manage.working-name>'
+      lore:
+      - '<lang:ui-menus.manage.working-lore>'
+    actions:
+      all:
+      - 'sound: preset:ui-click'
+      - 'call: toggle-working'
+  H:
+    icons:
+    - condition: '{hologram_enabled} == true'
+      display:
+        material: NAME_TAG
+        glow: true
+        name: '<lang:ui-menus.manage.hologram-name>'
+        lore:
+        - '<lang:ui-menus.manage.hologram-lore>'
+    display:
+      material: NAME_TAG
+      name: '<lang:ui-menus.manage.hologram-name>'
+      lore:
+      - '<lang:ui-menus.manage.hologram-lore>'
+    actions:
+      all:
+      - 'sound: preset:ui-click'
+      - 'call: toggle-hologram'
+  P:
+    icons:
+    - condition: '{particle_enabled} == true'
+      display:
+        material: BLAZE_POWDER
+        glow: true
+        name: '<lang:ui-menus.manage.particle-name>'
+        lore:
+        - '<lang:ui-menus.manage.particle-lore>'
+    display:
+      material: BLAZE_POWDER
+      name: '<lang:ui-menus.manage.particle-name>'
+      lore:
+      - '<lang:ui-menus.manage.particle-lore>'
+    actions:
+      all:
+      - 'sound: preset:ui-click'
+      - 'call: toggle-particle'
+  S:
+    icons:
+    - condition: '{storage_enabled} == true'
+      display:
+        material: CHEST
+        glow: true
+        name: '<lang:ui-menus.manage.storage-name>'
+        lore:
+        - '<lang:ui-menus.manage.storage-lore>'
+    display:
+      material: BARREL
+      name: '<lang:ui-menus.manage.storage-name>'
+      lore:
+      - '<lang:ui-menus.manage.storage-lore>'
+    actions:
+      all:
+      - 'sound: preset:ui-click'
+      - 'call: toggle-storage'
+  N:
+    display:
+      material: ANVIL
+      name: '<lang:ui-menus.manage.rename-name>'
+      lore:
+      - '<lang:ui-menus.manage.rename-lore>'
+    actions:
+      left:
+      - 'sound: preset:ui-click'
+      - 'call: rename'
+      right:
+      - 'sound: preset:ui-click'
+      - 'call: reset-name'
+  '.':
+    source: 'minions:trusted'
+    empty-icon: 'X'
+    display:
+      material: PLAYER_HEAD
+      name: '<lang:ui-menus.manage.trusted-entry-name>'
+      lore:
+      - '<lang:ui-menus.manage.trusted-entry-lore>'
+    icons:
+    - condition: '{state} == confirm'
+      display:
+        glow: true
+        name: '<lang:ui-menus.confirm.inline-remove-trust>'
+        lore:
+        - '<lang:ui-menus.confirm.remove-trust-body>'
+        - '<lang:ui-menus.confirm.inline-lore>'
+      actions:
+        all:
+        - 'clear-state'
+        - 'sound: preset:ui-click'
+        - 'call: remove-trusted-user'
+    actions:
+      all:
+      - 'sound: preset:ui-click'
+      - 'state: confirm'
+  X:
+    display:
+      material: BARRIER
+      name: '<lang:ui-menus.manage.trusted-empty-name>'
+      lore:
+      - '<lang:ui-menus.manage.trusted-empty-lore>'
+  A:
+    display:
+      material: EMERALD
+      name: '<lang:ui-menus.manage.trusted-add-name>'
+      lore:
+      - '<lang:ui-menus.manage.trusted-add-lore>'
+    actions:
+      all:
+      - 'sound: preset:ui-click'
+      - 'call: add-user'
+  '<':
+    icons:
+    - condition: '{page.has_prev} == false'
+      display:
+        material: GRAY_STAINED_GLASS_PANE
+        name: ' '
+        hide-tooltip: true
+    display:
+      material: ARROW
+      name: '<lang:ui-menus.common.prev-page>'
+    actions:
+      all:
+      - 'sound: preset:ui-click'
+      - 'page: prev'
+  '>':
+    icons:
+    - condition: '{page.has_next} == false'
+      display:
+        material: GRAY_STAINED_GLASS_PANE
+        name: ' '
+        hide-tooltip: true
+    display:
+      material: ARROW
+      name: '<lang:ui-menus.common.next-page>'
+    actions:
+      all:
+      - 'sound: preset:ui-click'
+      - 'page: next'
+  B:
+    display:
+      material: DARK_OAK_DOOR
+      name: '<lang:ui-menus.common.back-minion>'
+    actions:
+      all:
+      - 'sound: preset:ui-click'
+      - back
+  Q:
+    display:
+      material: BARRIER
+      name: '<lang:ui-menus.common.close>'
+    actions:
+      all:
+      - 'sound: preset:ui-click'
+      - close

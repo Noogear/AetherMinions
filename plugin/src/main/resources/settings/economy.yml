@@ -1,0 +1,124 @@
+# ==============================================================================
+# AetherMinions 经济、熔炼与食物统一配置文件 (v2.0)
+# 1. worth: 本地物品收购单价表（支持原版材质与 ce:/ia:/nexo: 自定义物品键），优先级由 config.yml -> hooks.worth-priority 控制
+# 2. smelt: 自动熔炼与仓库一键熔炼的原料 -> 成品映射表
+# 3. foods: 工偶食物投喂表（支持材质、custom-model-float、item-model 及自定义物品 ID 匹配）
+# ==============================================================================
+economy-version: 2
+
+# 本地收购价格表（单位：金币/个）
+worth:
+  enabled: true
+  prices:
+    # 矿产类
+    COBBLESTONE: 0.5
+    STONE: 1.0
+    COAL: 2.0
+    COAL_BLOCK: 18.0
+    RAW_IRON: 4.0
+    IRON_INGOT: 5.0
+    IRON_BLOCK: 45.0
+    RAW_COPPER: 2.5
+    COPPER_INGOT: 3.5
+    COPPER_BLOCK: 31.5
+    RAW_GOLD: 8.0
+    GOLD_INGOT: 10.0
+    GOLD_BLOCK: 90.0
+    REDSTONE: 2.0
+    REDSTONE_BLOCK: 18.0
+    LAPIS_LAZULI: 3.0
+    LAPIS_BLOCK: 27.0
+    DIAMOND: 45.0
+    DIAMOND_BLOCK: 405.0
+    EMERALD: 50.0
+    EMERALD_BLOCK: 450.0
+    NETHERITE_SCRAP: 120.0
+    NETHERITE_INGOT: 520.0
+    # 木材类
+    OAK_LOG: 2.0
+    BIRCH_LOG: 2.0
+    SPRUCE_LOG: 2.0
+    JUNGLE_LOG: 2.5
+    ACACIA_LOG: 2.5
+    DARK_OAK_LOG: 2.5
+    CHERRY_LOG: 3.0
+    # 农产类
+    WHEAT: 2.0
+    HAY_BLOCK: 18.0
+    CARROT: 1.8
+    POTATO: 1.8
+    BEETROOT: 2.2
+    NETHER_WART: 4.0
+    MELON_SLICE: 1.5
+    MELON: 13.5
+    PUMPKIN: 4.0
+    SUGAR_CANE: 2.0
+    # 渔获类
+    COD: 4.0
+    SALMON: 6.0
+    TROPICAL_FISH: 12.0
+    PUFFERFISH: 10.0
+    # 怪物掉落类
+    ROTTEN_FLESH: 1.5
+    BONE: 2.5
+    STRING: 2.0
+    GUNPOWDER: 4.0
+    ENDER_PEARL: 12.0
+    BLAZE_ROD: 15.0
+    # 自定义物品定价示例（取消注释并填入你的物品 ID）：
+    # "ce:ruby_gem": 180.0
+    # "ia:mythril_ingot": 240.0
+
+# 熔炼转化映射表（原料材质 -> 成品材质）
+smelt:
+  IRON_ORE: "IRON_INGOT"
+  DEEPSLATE_IRON_ORE: "IRON_INGOT"
+  RAW_IRON: "IRON_INGOT"
+  GOLD_ORE: "GOLD_INGOT"
+  DEEPSLATE_GOLD_ORE: "GOLD_INGOT"
+  RAW_GOLD: "GOLD_INGOT"
+  COPPER_ORE: "COPPER_INGOT"
+  DEEPSLATE_COPPER_ORE: "COPPER_INGOT"
+  RAW_COPPER: "COPPER_INGOT"
+  COBBLESTONE: "STONE"
+  SAND: "GLASS"
+  NETHERRACK: "NETHER_BRICK"
+  ANCIENT_DEBRIS: "NETHERITE_SCRAP"
+  CLAY_BALL: "BRICK"
+  OAK_LOG: "CHARCOAL"
+  BIRCH_LOG: "CHARCOAL"
+  SPRUCE_LOG: "CHARCOAL"
+
+# 可喂食食物定义表（支持世界内手持右键直接喂食与菜单食物槽投喂）
+foods:
+  apple:
+    hunger-restore: 10
+    material: "APPLE"
+    name: "<red>红苹果"
+    lore:
+      - "<gray>为工偶恢复 <green>+10</green> 饱食度"
+  bread:
+    hunger-restore: 20
+    material: "BREAD"
+    name: "<yellow>小麦面包"
+    lore:
+      - "<gray>为工偶恢复 <green>+20</green> 饱食度"
+  cooked-beef:
+    hunger-restore: 30
+    material: "COOKED_BEEF"
+    name: "<gold>炭烤牛排"
+    lore:
+      - "<gray>为工偶恢复 <green>+30</green> 饱食度"
+  golden-apple:
+    hunger-restore: 50
+    material: "GOLDEN_APPLE"
+    name: "<gold>能量金苹果"
+    lore:
+      - "<gray>为工偶恢复 <green>+50</green> 饱食度"
+  # 自定义食物示例（CraftEngine / ItemsAdder / Nexo）：
+  # energy-pie:
+  #   hunger-restore: 80
+  #   custom-item: "ce:energy_pie"
+  #   name: "<light_purple>以太能量派"
+  #   lore:
+  #     - "<gray>为工偶恢复 <green>+80</green> 饱食度"

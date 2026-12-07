@@ -1,0 +1,57 @@
+# ==============================================================================
+# AetherMinions 工种基础抽象模板 (_base.yml)
+# abstract: true 表示此文件仅作为模板被其他 jobs/*.yml 通过 extends: "_base" 继承，
+# 不会被直接注册为可购买或可放置的工种。
+# ==============================================================================
+abstract: true
+
+# 默认实体模型：全工种默认采用高精度盔甲架（支持 scale 缩放、6 部位装备与关键帧动画）
+model:
+  type: ARMOR_STAND
+  scale: 1.0
+  visible: true
+  player-skin: "mirror"
+  pose: "mini_default"
+
+show-on-shop: true
+shop-price: 1500.0
+feed-money-price: 50.0
+
+# 默认着装模板（各工种只需覆盖 armor.color 或局部护甲/副手即可）
+armor:
+  helmet:
+    material: "PLAYER_HEAD"
+    skin: "mirror"
+  chestplate:
+    material: "LEATHER_CHESTPLATE"
+  leggings:
+    material: "LEATHER_LEGGINGS"
+  boots:
+    material: "LEATHER_BOOTS"
+
+particle:
+  type: "HAPPY_VILLAGER"
+  chance: 60.0
+  count: 2
+
+filter:
+  mode: BLACK_LIST
+  targets: []
+
+exp:
+  DEFAULT: 1
+
+# 公式化等级成长默认曲线（支持 aether-math 表达式，变量：level）
+# 各工种继承后只需修改个别公式，并在 overrides 中列出里程碑解锁与外观进化阶段即可
+progression:
+  max-level: 4
+  action-ticks: "max(15, round(80 - (level - 1) * 15))"
+  move-ticks: "max(15, 35 - (level - 1) * 4)"
+  talk-ticks: "420"
+  max-storage: "round(128 * (2 ^ (level - 1)))"
+  max-hunger: "100 + (level - 1) * 45"
+  range: "min(8, 2 + (level - 1))"
+  upgrade-price: "level == 1 ? 0 : round(2500 * (2.4 ^ (level - 2)))"
+  drop-exp-chance: "min(100, 25 + (level - 1) * 15)"
+  sell-multiplier: "1.0 + (level - 1) * 0.05"
+  tax-percent: "max(2.0, 8.0 - (level - 1) * 2.0)"

@@ -1,21 +1,22 @@
 package com.aether.minions.packet;
 
-import com.aether.common.math.FastTrig;
 import com.aether.config.paper.PaperCodecs;
-import com.aether.packet.VirtualEntity;
-
-import com.aether.packet.MetadataSchemaRegistry;
-
-import com.aether.packet.EntityIdAllocator;
-
-import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.EntityModelType;
 import com.aether.minions.api.model.MinionFacing;
-import com.aether.packet.PacketItemFactory;
 import com.aether.minions.config.MainConfig;
-import com.aether.minions.config.MinionCodecs;
+import com.aether.minions.config.MinionAnimationSpec;
+import com.aether.minions.config.MinionDisplaySpec;
+import com.aether.minions.config.MinionModelSpec;
 import com.aether.minions.config.MinionPoseSpec;
+import com.aether.packet.EntityIdAllocator;
+import com.aether.packet.DisplayTransformSpec;
+import com.aether.packet.MetadataSchemaRegistry;
+import com.aether.packet.PacketItemFactory;
+import com.aether.packet.VirtualEntity;
+import com.aether.runtime.spatial.BlockPos;
+import com.github.retrooper.packetevents.protocol.attribute.Attributes;
 import com.github.retrooper.packetevents.protocol.entity.pose.EntityPose;
+import com.github.retrooper.packetevents.protocol.entity.type.EntityType;
 import com.github.retrooper.packetevents.protocol.entity.type.EntityTypes;
 import com.github.retrooper.packetevents.protocol.item.ItemStack;
 import com.github.retrooper.packetevents.protocol.player.EquipmentSlot;
@@ -24,7 +25,6 @@ import com.github.retrooper.packetevents.wrapper.PacketWrapper;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerDestroyEntities;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerEntityAnimation;
 import net.kyori.adventure.text.Component;
-import org.bukkit.Material;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -34,13 +34,13 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Composite pure-packet visual scene node for a stationary minion:
+ * Composite pure-packet visual scene node for a stationary minion supporting 3 model architectures:
  * <ol>
- *     <li>Primary visual entity ({@code ARMOR_STAND} or {@code PLAYER})</li>
- *     <li>Native {@code TEXT_DISPLAY} hologram with temporary talk bubble overlay and full-bright style</li>
- *     <li>{@code INTERACTION} hitbox for accurate click targeting</li>
- *     <li>Optional alert {@code ITEM_DISPLAY} badge when paused, hungry, or full</li>
+ *     <li>{@code ARMOR_STAND}: 6 equipment slots (incl. off-hand), {@code scale} attribute, visibility, keyframe/wave LUT animations</li>
+ *     <li>{@code PLAYER}: player profile + skin layers, {@code scale} attribute, crouch/swing animations</li>
+ *     <li>{@code ITEM_DISPLAY}: 3D custom item/block display (CraftEngine/ItemsAdder/Nexo/Oraxen), 3-axis scale/translation/rotation &amp; pulse animations</li>
  * </ol>
+ * Accompanied by a native {@code TEXT_DISPLAY} hologram, scale-derived {@code INTERACTION} hitbox, and optional alert {@code ITEM_DISPLAY} badge.
  */
 public final class MinionSceneNode {
 
@@ -51,27 +51,30 @@ public final class MinionSceneNode {
         STORAGE_FULL
     }
 
-    private static final byte ALL_SKIN_LAYERS = 0x7F;
-    public static final int ANIMATION_TOTAL_STEPS = 16;
-
     private final UUID minionId;
     private final BlockPos position;
     private final MetadataSchemaRegistry schemaRegistry;
     private final VirtualEntity hologram;
     private final VirtualEntity hitbox;
     private final VirtualEntity alertIcon;
+    private final List<PacketWrapper<?>> scratchPackets = new ArrayList<>(4);
 
     private EntityModelType modelType;
-    private VirtualEntity primary;
+    private volatile VirtualEntity primary;
     private MinionFacing facing;
-    private double hologramOffsetY;
-    private boolean perMinionHologramEnabled;
-    private boolean globalHologramEnabled = true;
+    private double baseHologramOffsetY;
+    private volatile boolean perMinionHologramEnabled;
+    private volatile boolean globalHologramEnabled = true;
+
+    private MinionModelSpec modelSpec = MinionModelSpec.DEFAULT;
+    private MinionDisplaySpec displaySpec = MinionDisplaySpec.DEFAULT;
+    private @Nullable ItemStack displayPacketItem;
+    private boolean scaleAttributeApplied;
 
     private Component baseHologramText = Component.empty();
     private @Nullable Component activeTalkLine;
 
-    private AnimationStyle animationStyle = AnimationStyle.SWING;
+    private MinionAnimationSpec.CompiledAnimation animation = MinionAnimationSpec.CompiledAnimation.NONE;
     private MinionPoseSpec basePose = MinionPoseSpec.DEFAULT_MINI;
     private MinionPoseSpec pausedPose = MinionPoseSpec.PAUSED_DROOP;
     private MinionPoseSpec hungryPose = MinionPoseSpec.HUNGRY_DROOP;
@@ -99,11 +102,11 @@ public final class MinionSceneNode {
         this.minionId = minionId;
         this.position = position;
         this.facing = facing;
-        this.modelType = modelType;
-        this.hologramOffsetY = hologramOffsetY;
+        this.modelType = modelType != null ? modelType : EntityModelType.ARMOR_STAND;
+        this.baseHologramOffsetY = hologramOffsetY;
         this.perMinionHologramEnabled = hologramEnabled;
         this.schemaRegistry = schemaRegistry;
-        this.primary = createPrimary(modelType, idAllocator);
+        this.primary = createPrimary(this.modelType, idAllocator);
         this.hologram = new VirtualEntity(
             idAllocator.nextEntityId(),
             UUID.randomUUID(),
@@ -127,18 +130,25 @@ public final class MinionSceneNode {
     }
 
     private VirtualEntity createPrimary(EntityModelType type, EntityIdAllocator idAllocator) {
-        VirtualEntity entity = new VirtualEntity(
-            idAllocator.nextEntityId(),
-            UUID.randomUUID(),
-            type == EntityModelType.PLAYER ? EntityTypes.PLAYER : EntityTypes.ARMOR_STAND,
-            schemaRegistry
-        );
+        EntityType peType = switch (type) {
+            case PLAYER -> EntityTypes.MANNEQUIN;
+            case ITEM_DISPLAY -> EntityTypes.ITEM_DISPLAY;
+            case ARMOR_STAND -> EntityTypes.ARMOR_STAND;
+        };
+        int entityId = idAllocator.nextEntityId();
+        UUID uuid = UUID.randomUUID();
+        VirtualEntity entity = type == EntityModelType.PLAYER
+                ? VirtualEntity.humanoid(entityId, uuid, schemaRegistry) : new VirtualEntity(entityId, uuid, peType, schemaRegistry);
+        this.scaleAttributeApplied = false;
         entity.metadata().setSilent(true);
         entity.metadata().setNoGravity(true);
-        if (type == EntityModelType.ARMOR_STAND) {
-            entity.metadata().setInvisible(false);
-        } else {
-            entity.metadata().setPlayerSkinParts(ALL_SKIN_LAYERS);
+        switch (type) {
+            case ARMOR_STAND -> entity.metadata().setInvisible(!modelSpec.resolvedVisible());
+            case PLAYER -> entity.metadata().setPlayerSkinParts(modelSpec.resolvedSkinLayers());
+            case ITEM_DISPLAY -> {
+                entity.metadata().setDisplayShadow(0.0f, 0.0f);
+                applyDisplayRestMetadata(entity);
+            }
         }
         return entity;
     }
@@ -152,48 +162,76 @@ public final class MinionSceneNode {
         updateHitboxDimensions();
     }
 
-    private void updateHitboxDimensions() {
-        float width = 0.85f;
-        float height;
-        if (modelType == EntityModelType.PLAYER) {
-            height = (visualState == VisualState.PAUSED && pausedCrouch) ? 1.65f : 1.95f;
-        } else {
-            height = effectiveRestingPose().small() ? 1.25f : 1.95f;
+    public float computedHitboxWidth() {
+        if (modelSpec.hitboxWidth() != null) {
+            return modelSpec.hitboxWidth();
         }
-        hitbox.metadata().setInteractionSize(width, height, true);
+        double scale = modelSpec.resolvedScale();
+        if (modelType == EntityModelType.ITEM_DISPLAY) {
+            float sx = Math.max(displaySpec.scale().x(), displaySpec.scale().z());
+            return clampFloat((float) (0.85 * Math.max(0.65, sx * scale)), 0.50f, 4.0f);
+        }
+        return clampFloat((float) (0.85 * scale), 0.45f, 4.0f);
     }
 
-    public UUID minionId() {
-        return minionId;
+    public float computedHitboxHeight() {
+        if (modelSpec.hitboxHeight() != null) {
+            return modelSpec.hitboxHeight();
+        }
+        double scale = modelSpec.resolvedScale();
+        if (modelType == EntityModelType.ITEM_DISPLAY) {
+            float h = Math.max(1.25f, displaySpec.translation().y() + displaySpec.scale().y() * (float) scale * 0.6f);
+            return clampFloat(h, 0.65f, 6.0f);
+        }
+        float baseH;
+        if (modelType == EntityModelType.PLAYER) {
+            baseH = (visualState == VisualState.PAUSED && pausedCrouch) ? 1.65f : 1.95f;
+        } else {
+            baseH = effectiveRestingPose().small() ? 1.25f : 1.95f;
+        }
+        return clampFloat((float) (baseH * scale), 0.45f, 6.0f);
     }
 
-    public BlockPos position() {
-        return position;
+    public double effectiveHologramOffsetY() {
+        if (modelSpec.hologramOffsetY() != null) {
+            return modelSpec.hologramOffsetY();
+        }
+        double scale = modelSpec.resolvedScale();
+        if (modelType == EntityModelType.ITEM_DISPLAY) {
+            double top = displaySpec.translation().y() + displaySpec.scale().y() * scale * 0.75 + 0.55;
+            return Math.max(1.35, Math.min(8.0, top));
+        }
+        double baseBody = (modelType == EntityModelType.PLAYER || !effectiveRestingPose().small()) ? 1.80 : 1.05;
+        double adjusted = baseHologramOffsetY + (scale - 1.0) * baseBody;
+        return Math.max(0.75, Math.min(8.0, adjusted));
     }
 
-    public MinionFacing facing() {
-        return facing;
+    private double eyeOffsetY() {
+        double scale = modelSpec.resolvedScale();
+        if (modelType == EntityModelType.ITEM_DISPLAY) {
+            return Math.max(0.4, displaySpec.translation().y() + 0.25);
+        }
+        if (modelType == EntityModelType.PLAYER) {
+            return 1.62 * scale;
+        }
+        return (effectiveRestingPose().small() ? 0.90 : 1.60) * scale;
     }
 
-    public EntityModelType modelType() {
-        return modelType;
+    private void updateHitboxDimensions() {
+        hitbox.metadata().setInteractionSize(computedHitboxWidth(), computedHitboxHeight(), true);
     }
 
-    public VirtualEntity primary() {
-        return primary;
-    }
-
-    public VirtualEntity hologram() {
-        return hologram;
-    }
-
-    public VirtualEntity hitbox() {
-        return hitbox;
-    }
-
-    public VirtualEntity alertIcon() {
-        return alertIcon;
-    }
+    public UUID minionId() { return minionId; }
+    public BlockPos position() { return position; }
+    public MinionFacing facing() { return facing; }
+    public EntityModelType modelType() { return modelType; }
+    public MinionModelSpec modelSpec() { return modelSpec; }
+    public VirtualEntity primary() { return primary; }
+    public VirtualEntity hologram() { return hologram; }
+    public VirtualEntity hitbox() { return hitbox; }
+    public VirtualEntity alertIcon() { return alertIcon; }
+    public MinionAnimationSpec.CompiledAnimation animation() { return animation; }
+    public int animationDurationTicks() { return animation.durationTicks(); }
 
     public boolean isHologramEnabled() {
         return perMinionHologramEnabled && globalHologramEnabled;
@@ -213,7 +251,7 @@ public final class MinionSceneNode {
 
     public void applyHologramSettings(MainConfig.HologramSettings holoCfg) {
         this.globalHologramEnabled = holoCfg.enabled();
-        this.hologramOffsetY = holoCfg.offsetY();
+        this.baseHologramOffsetY = holoCfg.offsetY();
         MainConfig.HologramStyle style = holoCfg.style();
 
         float scale = (float) style.textScale();
@@ -221,11 +259,7 @@ public final class MinionSceneNode {
         hologram.metadata().setDisplayBillboard(style.billboard().packetOrdinal());
         hologram.metadata().setDisplayViewRange((float) style.viewRange());
         hologram.metadata().setDisplayShadow(0.0f, 0.0f);
-        if (style.fullBright()) {
-            hologram.metadata().setDisplayBrightness(MetadataSchemaRegistry.FULL_BRIGHT_OVERRIDE);
-        } else {
-            hologram.metadata().setDisplayBrightness(-1);
-        }
+        hologram.metadata().setDisplayBrightness(style.fullBright() ? MetadataSchemaRegistry.FULL_BRIGHT_OVERRIDE : -1);
 
         int bgArgb = PaperCodecs.decodeArgbColor(holoCfg.backgroundColor(), PaperCodecs.DEFAULT_BACKGROUND_COLOR);
         hologram.metadata().setTextDisplayStyle(
@@ -245,23 +279,71 @@ public final class MinionSceneNode {
         alertIcon.metadata().setDisplayViewRange((float) style.viewRange());
     }
 
-    public void configurePoseAndStyle(
-        AnimationStyle style,
+    public void configurePoseAndAnimation(
+        MinionAnimationSpec.CompiledAnimation compiledAnimation,
         @Nullable MinionPoseSpec poseSpec,
-        MainConfig.VisualSettings visuals
+        MainConfig.VisualSettings visuals,
+        MinionPoseSpec resolvedPausedPose,
+        MinionPoseSpec resolvedHungryPose,
+        MinionPoseSpec resolvedFullPose
     ) {
-        this.animationStyle = style != null ? style : AnimationStyle.SWING;
+        this.animation = compiledAnimation != null ? compiledAnimation : MinionAnimationSpec.CompiledAnimation.NONE;
         this.basePose = poseSpec != null ? poseSpec : MinionPoseSpec.DEFAULT_MINI;
         if (visuals != null) {
             this.pausedCrouch = visuals.pausedCrouch();
             this.hungryGlow = visuals.hungryGlow();
             this.poseReactions = visuals.poseReactions();
-            this.pausedPose = visuals.pausedPose();
-            this.hungryPose = visuals.hungryPose();
-            this.fullPose = visuals.fullPose();
         }
+        this.pausedPose = resolvedPausedPose != null ? resolvedPausedPose : MinionPoseSpec.PAUSED_DROOP;
+        this.hungryPose = resolvedHungryPose != null ? resolvedHungryPose : MinionPoseSpec.HUNGRY_DROOP;
+        this.fullPose = resolvedFullPose != null ? resolvedFullPose : MinionPoseSpec.DEFAULT_MINI;
         applyRestingPoseToPrimary();
         updateHitboxDimensions();
+    }
+
+    public void applyModelParameters(
+        MinionModelSpec spec,
+        @Nullable ItemStack displayItemPacket
+    ) {
+        this.modelSpec = spec != null ? spec : MinionModelSpec.DEFAULT;
+        this.displaySpec = this.modelSpec.display() != null ? this.modelSpec.display() : MinionDisplaySpec.DEFAULT;
+        this.displayPacketItem = displayItemPacket;
+
+        double scale = this.modelSpec.resolvedScale();
+        switch (modelType) {
+            case ARMOR_STAND -> {
+                primary.metadata().setInvisible(!this.modelSpec.resolvedVisible());
+                if (Math.abs(scale - 1.0) > 1e-4 || scaleAttributeApplied) {
+                    primary.setAttribute(Attributes.SCALE, scale);
+                    scaleAttributeApplied = true;
+                }
+            }
+            case PLAYER -> {
+                primary.metadata().setPlayerSkinParts(this.modelSpec.resolvedSkinLayers());
+                if (Math.abs(scale - 1.0) > 1e-4 || scaleAttributeApplied) {
+                    primary.setAttribute(Attributes.SCALE, scale);
+                    scaleAttributeApplied = true;
+                }
+            }
+            case ITEM_DISPLAY -> applyDisplayRestMetadata(primary);
+        }
+        updateHitboxDimensions();
+    }
+
+    private void applyDisplayRestMetadata(VirtualEntity target) {
+        float mul = (float) modelSpec.resolvedScale();
+        MinionPoseSpec.Vec3 sc = displaySpec.scale();
+        MinionPoseSpec.Vec3 tr = displaySpec.translation();
+        MinionPoseSpec.Vec3 rot = displaySpec.rotation();
+
+        DisplayTransformSpec transform = new DisplayTransformSpec(
+                sc.x(), sc.y(), sc.z(), tr.x(), tr.y(), tr.z(), rot.x(), rot.y(), rot.z(),
+                displaySpec.billboard().packetOrdinal(), displaySpec.transformOrdinal(),
+                displaySpec.interpolationDuration(), displaySpec.viewRange(), displaySpec.fullBright());
+        transform.applyTo(target.metadata(), mul);
+        if (displayPacketItem != null) {
+            target.metadata().setDisplayItem(displayPacketItem, transform.itemTransformOrdinal());
+        }
     }
 
     public boolean updateVisualAndAlertState(
@@ -276,9 +358,10 @@ public final class MinionSceneNode {
         boolean glow = (nextState == VisualState.HUNGRY) && hungryGlow;
 
         if (modelType == EntityModelType.PLAYER) {
-            primary.metadata().setCrouching(crouch || effectiveRestingPose().crouching());
-            primary.metadata().setPose((crouch || effectiveRestingPose().crouching()) ? EntityPose.CROUCHING : EntityPose.STANDING);
-        } else if (poseReactions && stateChanged) {
+            boolean c = crouch || effectiveRestingPose().crouching();
+            primary.metadata().setCrouching(c);
+            primary.metadata().setPose(c ? EntityPose.CROUCHING : EntityPose.STANDING);
+        } else if (modelType == EntityModelType.ARMOR_STAND && poseReactions && stateChanged) {
             applyRestingPoseToPrimary();
         }
         primary.metadata().setGlowing(glow);
@@ -296,11 +379,12 @@ public final class MinionSceneNode {
         if (alertSpec != null) {
             byte transformOrd = style.alertTransformOrdinal();
             String cacheKey = nextState.name() + "|" + alertSpec.material() + "|"
-                + alertSpec.customModelData() + "|" + alertSpec.itemModel() + "|" + transformOrd;
+                + alertSpec.customModelFloats() + "|" + alertSpec.customModelFlags() + "|"
+                + alertSpec.customModelStrings() + "|" + alertSpec.customModelColors() + "|" + alertSpec.itemModel() + "|" + transformOrd;
             if (!Objects.equals(this.alertIconCacheKey, cacheKey)) {
                 this.alertIconCacheKey = cacheKey;
                 ItemStack peItem = itemFactory.toPacket(alertSpec, null, null);
-                alertIcon.metadata().setItemDisplay(peItem, transformOrd);
+                alertIcon.metadata().setDisplayItem(peItem, transformOrd);
             }
             this.alertIconVisible = true;
         } else {
@@ -323,6 +407,10 @@ public final class MinionSceneNode {
     }
 
     private void applyRestingPoseToPrimary() {
+        if (modelType == EntityModelType.ITEM_DISPLAY) {
+            applyDisplayRestMetadata(primary);
+            return;
+        }
         MinionPoseSpec p = effectiveRestingPose();
         if (modelType == EntityModelType.ARMOR_STAND) {
             primary.metadata().setArmorStandFlags(p.small(), p.arms(), !p.basePlate(), false);
@@ -340,55 +428,53 @@ public final class MinionSceneNode {
     }
 
     public boolean replaceModelIfNeeded(
-        EntityModelType nextType,
+        MinionModelSpec nextSpec,
         @Nullable UserProfile profile,
         EnumMap<EquipmentSlot, ItemStack> equipment,
+        @Nullable ItemStack displayItemPacket,
         EntityIdAllocator idAllocator
     ) {
+        MinionModelSpec resolved = nextSpec != null ? nextSpec : MinionModelSpec.DEFAULT;
+        EntityModelType nextType = resolved.resolvedType();
         if (nextType == this.modelType) {
             if (nextType == EntityModelType.PLAYER && profile != null) {
                 primary.setPlayerProfile(profile);
             }
-            primary.setEquipmentMap(equipment);
+            if (nextType != EntityModelType.ITEM_DISPLAY) {
+                primary.setEquipmentMap(equipment);
+            }
+            applyModelParameters(resolved, displayItemPacket);
             applyRestingPoseToPrimary();
-            updateHitboxDimensions();
             return false;
         }
+        this.modelSpec = resolved;
+        this.displaySpec = resolved.display() != null ? resolved.display() : MinionDisplaySpec.DEFAULT;
+        this.displayPacketItem = displayItemPacket;
         this.modelType = nextType;
         this.primary = createPrimary(nextType, idAllocator);
         if (nextType == EntityModelType.PLAYER && profile != null) {
             this.primary.setPlayerProfile(profile);
         }
-        this.primary.setEquipmentMap(equipment);
+        if (nextType != EntityModelType.ITEM_DISPLAY) {
+            this.primary.setEquipmentMap(equipment);
+        }
+        applyModelParameters(resolved, displayItemPacket);
         applyRestingPoseToPrimary();
-        updateHitboxDimensions();
         return true;
     }
 
-    public void setFacing(MinionFacing facing) {
-        this.facing = facing;
-    }
-
-    public void setHologramEnabled(boolean enabled) {
-        this.perMinionHologramEnabled = enabled;
-    }
-
-    public void setHologramOffsetY(double offsetY) {
-        this.hologramOffsetY = offsetY;
-    }
+    public void setFacing(MinionFacing facing) { this.facing = facing; }
+    public void setHologramEnabled(boolean enabled) { this.perMinionHologramEnabled = enabled; }
+    public void setHologramOffsetY(double offsetY) { this.baseHologramOffsetY = offsetY; }
 
     public void setBaseHologramText(Component text) {
-        if (Objects.equals(this.baseHologramText, text)) {
-            return;
-        }
+        if (Objects.equals(this.baseHologramText, text)) return;
         this.baseHologramText = text;
         refreshCombinedHologramText();
     }
 
     public void setTalkOverlay(@Nullable Component talkLine) {
-        if (Objects.equals(this.activeTalkLine, talkLine)) {
-            return;
-        }
+        if (Objects.equals(this.activeTalkLine, talkLine)) return;
         this.activeTalkLine = talkLine;
         refreshCombinedHologramText();
     }
@@ -420,76 +506,69 @@ public final class MinionSceneNode {
         return new float[]{yaw, pitch};
     }
 
-    /**
-     * Computes look rotation packets aiming the virtual entity (and ArmorStand head pitch)
-     * directly toward {@code target}.
-     */
     public List<PacketWrapper<?>> buildLookAtPackets(BlockPos target) {
-        double eyeOffset = modelType == EntityModelType.PLAYER ? 1.62 : 0.90;
-        float[] yawPitch = computeLookYawPitch(position, target, eyeOffset);
+        if (modelType == EntityModelType.ITEM_DISPLAY && displaySpec.billboard() != MainConfig.BillboardMode.FIXED) {
+            return List.of();
+        }
+        float[] yawPitch = computeLookYawPitch(position, target, eyeOffsetY());
         float yaw = yawPitch[0];
         float pitch = yawPitch[1];
 
         if (modelType == EntityModelType.ARMOR_STAND) {
             MinionPoseSpec rest = effectiveRestingPose();
             primary.metadata().setArmorStandHeadRotation(
-                clampAngle(rest.head().x() + pitch * 0.75f, -65f, 65f),
+                clampFloat(rest.head().x() + pitch * 0.75f, -65f, 65f),
                 rest.head().y(),
                 rest.head().z()
             );
         }
-        List<PacketWrapper<?>> packets = new ArrayList<>(3);
-        primary.appendRotationPackets(yaw, pitch, packets);
-        primary.appendDirtyPackets(packets);
-        return packets;
+        scratchPackets.clear();
+        primary.appendRotationPackets(yaw, pitch, scratchPackets);
+        primary.appendDirtyPackets(scratchPackets);
+        return scratchPackets.isEmpty() ? List.of() : List.copyOf(scratchPackets);
     }
 
     public List<PacketWrapper<?>> buildResetFacingPackets() {
+        if (modelType == EntityModelType.ITEM_DISPLAY && displaySpec.billboard() != MainConfig.BillboardMode.FIXED) {
+            return List.of();
+        }
         if (modelType == EntityModelType.ARMOR_STAND) {
             MinionPoseSpec rest = effectiveRestingPose();
             primary.metadata().setArmorStandHeadRotation(rest.head().x(), rest.head().y(), rest.head().z());
         }
-        List<PacketWrapper<?>> packets = new ArrayList<>(3);
-        primary.appendRotationPackets(facing.yaw(), 0.0f, packets);
-        primary.appendDirtyPackets(packets);
-        return packets;
+        scratchPackets.clear();
+        primary.appendRotationPackets(facing.yaw(), 0.0f, scratchPackets);
+        primary.appendDirtyPackets(scratchPackets);
+        return scratchPackets.isEmpty() ? List.of() : List.copyOf(scratchPackets);
     }
 
+    /**
+     * Advances declarative precompiled LUT animation at {@code stepIndex} (0 = reset to rest).
+     * Skips non-keyframe ticks automatically for reduced packet bandwidth.
+     */
     public @Nullable PacketWrapper<?> applyArmAnimationStep(int stepIndex) {
-        if (animationStyle == AnimationStyle.NONE) {
+        if (animation.isNone()) {
             return null;
         }
         if (stepIndex <= 0) {
-            if (modelType == EntityModelType.ARMOR_STAND) {
-                applyRestingPoseToPrimary();
-            } else {
-                boolean restCrouch = effectiveRestingPose().crouching() || (visualState == VisualState.PAUSED && pausedCrouch);
-                primary.metadata().setCrouching(restCrouch);
-                primary.metadata().setPose(restCrouch ? EntityPose.CROUCHING : EntityPose.STANDING);
-            }
+            applyRestingPoseToPrimary();
             return null;
         }
 
-        float phase = (float) stepIndex / (float) ANIMATION_TOTAL_STEPS;
-        float wave = (float) FastTrig.sin(phase * Math.PI);
-        float doubleWave = (float) FastTrig.sin(phase * Math.PI * 2.0);
-
         if (modelType == EntityModelType.PLAYER) {
-            if (animationStyle == AnimationStyle.HARVEST && (stepIndex == 3 || stepIndex == 4)) {
-                primary.metadata().setCrouching(true);
-                primary.metadata().setPose(EntityPose.CROUCHING);
-            } else if (animationStyle == AnimationStyle.HARVEST && stepIndex >= 7) {
-                boolean restCrouch = effectiveRestingPose().crouching() || (visualState == VisualState.PAUSED && pausedCrouch);
-                primary.metadata().setCrouching(restCrouch);
-                primary.metadata().setPose(restCrouch ? EntityPose.CROUCHING : EntityPose.STANDING);
-            }
-            if (stepIndex == 1 || (animationStyle == AnimationStyle.HARVEST && stepIndex == 8)) {
+            boolean wantCrouch = animation.isPlayerCrouchingAt(stepIndex)
+                || effectiveRestingPose().crouching()
+                || (visualState == VisualState.PAUSED && pausedCrouch);
+            primary.metadata().setCrouching(wantCrouch);
+            primary.metadata().setPose(wantCrouch ? EntityPose.CROUCHING : EntityPose.STANDING);
+
+            if (animation.playerSwingMainStep() > 0 && stepIndex == animation.playerSwingMainStep()) {
                 return new WrapperPlayServerEntityAnimation(
                     primary.entityId(),
                     WrapperPlayServerEntityAnimation.EntityAnimationType.SWING_MAIN_ARM
                 );
             }
-            if (animationStyle == AnimationStyle.FEED && stepIndex == 6) {
+            if (animation.playerSwingOffStep() > 0 && stepIndex == animation.playerSwingOffStep()) {
                 return new WrapperPlayServerEntityAnimation(
                     primary.entityId(),
                     WrapperPlayServerEntityAnimation.EntityAnimationType.SWING_OFF_HAND
@@ -498,57 +577,67 @@ public final class MinionSceneNode {
             return null;
         }
 
-        MinionPoseSpec rest = effectiveRestingPose();
-        switch (animationStyle) {
-            case CHOP -> {
-                primary.metadata().setArmorStandRightArmRotation(
-                    rest.rightArm().x() - 95.0f * wave,
-                    rest.rightArm().y() + 28.0f * doubleWave,
-                    rest.rightArm().z() + 14.0f * wave
-                );
-                primary.metadata().setArmorStandLeftArmRotation(
-                    rest.leftArm().x() - 25.0f * wave,
-                    rest.leftArm().y() - 12.0f * doubleWave,
-                    rest.leftArm().z()
-                );
-                primary.metadata().setArmorStandBodyRotation(rest.body().x() + 10.0f * wave, 12.0f * doubleWave, rest.body().z());
-                primary.metadata().setArmorStandHeadRotation(rest.head().x() + 8.0f * wave, rest.head().y(), rest.head().z());
-            }
-            case CAST -> {
-                float castPitch = stepIndex <= 6 ? -115.0f * (stepIndex / 6.0f) : -45.0f + 12.0f * doubleWave;
-                primary.metadata().setArmorStandRightArmRotation(rest.rightArm().x() + castPitch, rest.rightArm().y(), rest.rightArm().z());
-                primary.metadata().setArmorStandBodyRotation(rest.body().x() - 6.0f * doubleWave, rest.body().y(), rest.body().z());
-            }
-            case HARVEST -> {
-                primary.metadata().setArmorStandRightArmRotation(rest.rightArm().x() - 75.0f * wave, rest.rightArm().y() - 14.0f * wave, rest.rightArm().z());
-                primary.metadata().setArmorStandLeftArmRotation(rest.leftArm().x() - 65.0f * wave, rest.leftArm().y() + 14.0f * wave, rest.leftArm().z());
-                primary.metadata().setArmorStandBodyRotation(rest.body().x() + 16.0f * wave, rest.body().y(), rest.body().z());
-                primary.metadata().setArmorStandHeadRotation(rest.head().x() + 18.0f * wave, rest.head().y(), rest.head().z());
-            }
-            case FEED -> {
-                primary.metadata().setArmorStandRightArmRotation(rest.rightArm().x() - 65.0f * wave, rest.rightArm().y() - 18.0f * wave, rest.rightArm().z() - 8.0f * wave);
-                primary.metadata().setArmorStandLeftArmRotation(rest.leftArm().x() - 65.0f * wave, rest.leftArm().y() + 18.0f * wave, rest.leftArm().z() + 8.0f * wave);
-                primary.metadata().setArmorStandHeadRotation(rest.head().x() - 6.0f * wave, 10.0f * doubleWave, rest.head().z());
-            }
-            case INSPECT -> {
-                primary.metadata().setArmorStandRightArmRotation(rest.rightArm().x() - 42.0f * wave, rest.rightArm().y(), rest.rightArm().z());
-                primary.metadata().setArmorStandHeadRotation(rest.head().x() + 12.0f * wave, 14.0f * doubleWave, rest.head().z());
-            }
-            default -> {
-                primary.metadata().setArmorStandRightArmRotation(
-                    rest.rightArm().x() - 92.0f * wave,
-                    rest.rightArm().y(),
-                    rest.rightArm().z()
-                );
-                primary.metadata().setArmorStandLeftArmRotation(
-                    rest.leftArm().x() + 18.0f * wave,
-                    rest.leftArm().y(),
-                    rest.leftArm().z()
-                );
-                primary.metadata().setArmorStandBodyRotation(rest.body().x() + 9.0f * wave, rest.body().y(), rest.body().z());
-                primary.metadata().setArmorStandHeadRotation(rest.head().x() + 10.0f * wave, rest.head().y(), rest.head().z());
-            }
+        if (!animation.isActiveFrameTick(stepIndex)) {
+            return null;
         }
+        int frameIdx = animation.frameIndexForTick(stepIndex);
+
+        if (modelType == EntityModelType.ITEM_DISPLAY) {
+            float[] dFrames = animation.displayFrames();
+            int base = frameIdx * MinionAnimationSpec.CompiledAnimation.DISPLAY_STRIDE;
+            if (base + 5 >= dFrames.length) return null;
+            float mul = (float) modelSpec.resolvedScale();
+            MinionPoseSpec.Vec3 sc = displaySpec.scale();
+            MinionPoseSpec.Vec3 tr = displaySpec.translation();
+            MinionPoseSpec.Vec3 rot = displaySpec.rotation();
+
+            primary.metadata().setDisplayInterpolation(0, Math.max(1, animation.frameStepTicks()), 0);
+            primary.metadata().setDisplayScale(
+                Math.max(0.05f, (sc.x() + dFrames[base]) * mul),
+                Math.max(0.05f, (sc.y() + dFrames[base + 1]) * mul),
+                Math.max(0.05f, (sc.z() + dFrames[base + 2]) * mul)
+            );
+            primary.metadata().setDisplayTranslation(tr.x(), tr.y() + dFrames[base + 3], tr.z());
+            primary.metadata().setDisplayLeftRotationEulerDeg(rot.x() + dFrames[base + 5], rot.y() + dFrames[base + 4], rot.z());
+            return null;
+        }
+
+        // ARMOR_STAND: zero-allocation precompiled LUT read
+        float[] jFrames = animation.jointFrames();
+        int base = frameIdx * MinionAnimationSpec.CompiledAnimation.JOINT_STRIDE;
+        if (base + 17 >= jFrames.length) return null;
+        MinionPoseSpec rest = effectiveRestingPose();
+
+        primary.metadata().setArmorStandHeadRotation(
+            rest.head().x() + jFrames[base],
+            rest.head().y() + jFrames[base + 1],
+            rest.head().z() + jFrames[base + 2]
+        );
+        primary.metadata().setArmorStandBodyRotation(
+            rest.body().x() + jFrames[base + 3],
+            rest.body().y() + jFrames[base + 4],
+            rest.body().z() + jFrames[base + 5]
+        );
+        primary.metadata().setArmorStandLeftArmRotation(
+            rest.leftArm().x() + jFrames[base + 6],
+            rest.leftArm().y() + jFrames[base + 7],
+            rest.leftArm().z() + jFrames[base + 8]
+        );
+        primary.metadata().setArmorStandRightArmRotation(
+            rest.rightArm().x() + jFrames[base + 9],
+            rest.rightArm().y() + jFrames[base + 10],
+            rest.rightArm().z() + jFrames[base + 11]
+        );
+        primary.metadata().setArmorStandLeftLegRotation(
+            rest.leftLeg().x() + jFrames[base + 12],
+            rest.leftLeg().y() + jFrames[base + 13],
+            rest.leftLeg().z() + jFrames[base + 14]
+        );
+        primary.metadata().setArmorStandRightLegRotation(
+            rest.rightLeg().x() + jFrames[base + 15],
+            rest.rightLeg().y() + jFrames[base + 16],
+            rest.rightLeg().z() + jFrames[base + 17]
+        );
         return null;
     }
 
@@ -574,38 +663,19 @@ public final class MinionSceneNode {
     }
 
     public List<PacketWrapper<?>> buildHologramSpawnPackets() {
+        double holoY = position.y() + effectiveHologramOffsetY();
         List<PacketWrapper<?>> list = new ArrayList<>(4);
-        hologram.appendSpawnPackets(
-            position.centerX(),
-            position.y() + hologramOffsetY,
-            position.centerZ(),
-            0.0f,
-            0.0f,
-            list
-        );
+        hologram.appendSpawnPackets(position.centerX(), holoY, position.centerZ(), 0.0f, 0.0f, list);
         if (isAlertIconVisible()) {
-            alertIcon.appendSpawnPackets(
-                position.centerX(),
-                position.y() + hologramOffsetY + alertIconOffsetY,
-                position.centerZ(),
-                0.0f,
-                0.0f,
-                list
-            );
+            alertIcon.appendSpawnPackets(position.centerX(), holoY + alertIconOffsetY, position.centerZ(), 0.0f, 0.0f, list);
         }
         return list;
     }
 
     public List<PacketWrapper<?>> buildAlertIconSpawnPackets() {
+        double holoY = position.y() + effectiveHologramOffsetY();
         List<PacketWrapper<?>> list = new ArrayList<>(2);
-        alertIcon.appendSpawnPackets(
-            position.centerX(),
-            position.y() + hologramOffsetY + alertIconOffsetY,
-            position.centerZ(),
-            0.0f,
-            0.0f,
-            list
-        );
+        alertIcon.appendSpawnPackets(position.centerX(), holoY + alertIconOffsetY, position.centerZ(), 0.0f, 0.0f, list);
         return list;
     }
 
@@ -630,7 +700,7 @@ public final class MinionSceneNode {
         return alertIcon.buildDestroyPacket();
     }
 
-    private static float clampAngle(float value, float min, float max) {
+    private static float clampFloat(float value, float min, float max) {
         return Math.max(min, Math.min(max, value));
     }
 }

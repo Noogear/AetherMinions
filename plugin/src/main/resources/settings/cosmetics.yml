@@ -1,0 +1,403 @@
+# ==============================================================================
+# AetherMinions 外观、动作与音效统一资产库 (v2.0)
+# 1. skins:      皮肤预设（支持 ARMOR_STAND 盔甲架 / PLAYER 玩家 / ITEM_DISPLAY 3D自定义物品模型）
+# 2. particles:  工作粒子目录（含展示名、图标、权限与切换价格，菜单直接展示）
+# 3. poses:      命名姿势库（供工种、皮肤与状态反应复用）
+# 4. animations: 声明式动作动画库（支持 WAVE / DOUBLE_WAVE / KEYFRAME 与 ITEM_DISPLAY 脉冲动画）
+# 5. sounds:     交互与事件音效表（设为 "none" 即可静音）
+# ==============================================================================
+cosmetics-version: 2
+
+# 皮肤预设表（仅服主预设切换；留空 permission 表示全服玩家免费使用）
+skins:
+  cyber-knight:
+    display-name: "<aqua>赛博骑士"
+    description:
+      - "<gray>模型: <yellow>盔甲架精细战甲"
+      - "<gray>蓝晶战甲 + 副手灵魂灯笼装饰"
+    model:
+      type: ARMOR_STAND
+      scale: 1.0
+      visible: true
+      pose: "mini_default"
+    armor:
+      helmet:
+        material: "PLAYER_HEAD"
+        skin: "mirror"
+      chestplate:
+        material: "LEATHER_CHESTPLATE"
+        color: "#00D4FF"
+      leggings:
+        material: "LEATHER_LEGGINGS"
+        color: "#0088CC"
+      boots:
+        material: "LEATHER_BOOTS"
+        color: "#004466"
+      off-hand:
+        material: "SOUL_LANTERN"
+    inherit-level-scale: true
+    permission: "aetherminions.skin.cyber_knight"
+    icon:
+      material: "DIAMOND_HELMET"
+
+  owner-mirror:
+    display-name: "<gold>分身傀儡（迷你真人）"
+    description:
+      - "<gray>模型: <gold>迷你玩家分身 (0.58x)"
+      - "<gray>实时同步主人自身玩家皮肤"
+    model:
+      type: PLAYER
+      scale: 0.58
+      player-skin: "mirror"
+      skin-layers: 127
+    armor:
+      chestplate:
+        material: "IRON_CHESTPLATE"
+      boots:
+        material: "IRON_BOOTS"
+    inherit-level-scale: false
+    permission: "aetherminions.skin.owner_mirror"
+    icon:
+      material: "PLAYER_HEAD"
+      skin: "mirror"
+
+  crimson-mage:
+    display-name: "<red>绯红术士"
+    description:
+      - "<gray>模型: <yellow>盔甲架术士袍"
+      - "<gray>红石核心头饰 + 深红法师袍 + 烈焰副手"
+    model:
+      type: ARMOR_STAND
+      scale: 1.0
+      visible: true
+      pose: "mini_default"
+      animation: "inspect"
+    armor:
+      helmet:
+        material: "REDSTONE_BLOCK"
+      chestplate:
+        material: "LEATHER_CHESTPLATE"
+        color: "#D12828"
+      leggings:
+        material: "LEATHER_LEGGINGS"
+        color: "#8C1515"
+      boots:
+        material: "LEATHER_BOOTS"
+        color: "#450808"
+      off-hand:
+        material: "BLAZE_ROD"
+    inherit-level-scale: true
+    permission: "aetherminions.skin.crimson_mage"
+    icon:
+      material: "BLAZE_POWDER"
+
+  aether-drone:
+    display-name: "<gradient:#67e8f9:#a855f7>以太浮晶机核（3D展示）"
+    description:
+      - "<gray>模型: <light_purple>ITEM_DISPLAY 悬浮 3D 模型"
+      - "<gray>可直接将 display.item 替换为 ce:/ia:/nexo: 模型物品"
+    model:
+      type: ITEM_DISPLAY
+      scale: 1.0
+      animation: "mech_pulse"
+      idle-head-look: false
+      hitbox:
+        width: 0.85
+        height: 1.35
+      hologram-offset-y: 1.85
+      display:
+        item:
+          material: "AMETHYST_CLUSTER"
+          # 自定义模型插件示例（按需替换上方 material）：
+          # material: "ce:minion_drone"
+        scale: [0.95, 0.95, 0.95]
+        translation: [0.0, 0.85, 0.0]
+        rotation: [0.0, 0.0, 0.0]
+        billboard: VERTICAL
+        transform: FIXED
+        interpolation-duration: 3
+        full-bright: true
+        view-range: 1.0
+    inherit-level-scale: false
+    permission: "aetherminions.skin.aether_drone"
+    icon:
+      material: "AMETHYST_CLUSTER"
+
+# 工作粒子预设清单（支持展示名、独立图标、权限门控、切换收费与右键免费预览）
+particles:
+  HAPPY_VILLAGER:
+    particle: "HAPPY_VILLAGER"
+    display-name: "<green>绿意生机"
+    description: ["<gray>清新的绿色星芒粒子"]
+    icon: "EMERALD"
+    permission: ""
+    price: 0.0
+  FLAME:
+    particle: "FLAME"
+    display-name: "<gold>炽热火焰"
+    description: ["<gray>跃动的暖橙色火苗"]
+    icon: "BLAZE_POWDER"
+    permission: ""
+    price: 0.0
+  SOUL_FIRE_FLAME:
+    particle: "SOUL_FIRE_FLAME"
+    display-name: "<aqua>灵魂蓝焰"
+    description: ["<gray>幽蓝神秘的灵魂火光"]
+    icon: "SOUL_TORCH"
+    permission: ""
+    price: 0.0
+  HEART:
+    particle: "HEART"
+    display-name: "<light_purple>暖心桃心"
+    description: ["<gray>温馨治愈的红心环绕"]
+    icon: "POPPY"
+    permission: ""
+    price: 0.0
+  END_ROD:
+    particle: "END_ROD"
+    display-name: "<white>末地星光"
+    description: ["<gray>洁白闪烁的星尘微粒"]
+    icon: "END_ROD"
+    permission: ""
+    price: 0.0
+  ENCHANT:
+    particle: "ENCHANT"
+    display-name: "<#a78bfa>奥术符文"
+    description: ["<gray>环绕飘浮的附魔符文"]
+    icon: "ENCHANTED_BOOK"
+    permission: ""
+    price: 0.0
+  CHERRY_LEAVES:
+    particle: "CHERRY_LEAVES"
+    display-name: "<#f9a8d4>樱花飘雪"
+    description: ["<gray>随风轻扬的粉色花瓣"]
+    icon: "CHERRY_LEAVES"
+    permission: ""
+    price: 0.0
+  CLOUD:
+    particle: "CLOUD"
+    display-name: "<gray>轻盈云雾"
+    description: ["<gray>柔和轻飘的蒸汽云朵"]
+    icon: "FEATHER"
+    permission: ""
+    price: 0.0
+  WAX_ON:
+    particle: "WAX_ON"
+    display-name: "<yellow>鎏金星辉"
+    description: ["<gray>璀璨的金色微芒"]
+    icon: "HONEYCOMB"
+    permission: ""
+    price: 0.0
+  ELECTRIC_SPARK:
+    particle: "ELECTRIC_SPARK"
+    display-name: "<#38bdf8>跃动电弧"
+    description: ["<gray>高能科技感蓝色电火花"]
+    icon: "LIGHTNING_ROD"
+    permission: ""
+    price: 0.0
+  TOTEM_OF_UNDYING:
+    particle: "TOTEM_OF_UNDYING"
+    display-name: "<green>不死光辉"
+    description: ["<gray>金绿交织的庆典流光"]
+    icon: "TOTEM_OF_UNDYING"
+    permission: ""
+    price: 0.0
+  DRAGON_BREATH:
+    particle: "DRAGON_BREATH"
+    display-name: "<#c084fc>末影龙息"
+    description: ["<gray>深邃梦幻的紫罗兰雾气"]
+    icon: "DRAGON_BREATH"
+    permission: ""
+    price: 0.0
+
+# 命名姿势库（供工种 model.pose、皮肤及 config.yml -> gameplay.visuals 状态反应引用）
+poses:
+  mini_default:
+    small: true
+    arms: true
+    base-plate: false
+    crouching: false
+    head: [0, 0, 0]
+    body: [0, 0, 0]
+    left-arm: [-10, 0, -10]
+    right-arm: [-15, 0, 10]
+    left-leg: [-1, 0, -1]
+    right-leg: [1, 0, 1]
+  paused_droop:
+    small: true
+    arms: true
+    base-plate: false
+    crouching: true
+    head: [22, 0, 0]
+    body: [4, 0, 0]
+    left-arm: [8, 0, -18]
+    right-arm: [8, 0, 18]
+    left-leg: [0, 0, -2]
+    right-leg: [0, 0, 2]
+  hungry_droop:
+    small: true
+    arms: true
+    base-plate: false
+    crouching: false
+    head: [28, 0, -6]
+    body: [8, 0, 0]
+    left-arm: [14, 0, -22]
+    right-arm: [14, 0, 22]
+    left-leg: [-2, 0, -2]
+    right-leg: [2, 0, 2]
+  standard_standing:
+    small: false
+    arms: true
+    base-plate: false
+    crouching: false
+    head: [0, 0, 0]
+    body: [0, 0, 0]
+    left-arm: [-10, 0, -10]
+    right-arm: [-15, 0, 10]
+    left-leg: [-1, 0, -1]
+    right-leg: [1, 0, 1]
+
+# 声明式工作动画库（预编译为零分配查表 LUT；支持自定义新增动画并在 jobs/*.yml 中通过 model.animation 引用）
+animations:
+  none:
+    duration-ticks: 0
+    frame-step-ticks: 1
+  swing:
+    duration-ticks: 16
+    frame-step-ticks: 2
+    player-swing-main-step: 1
+    tracks:
+      head: { mode: WAVE, x: 10, y: 0, z: 0 }
+      body: { mode: WAVE, x: 9, y: 0, z: 0 }
+      left-arm: { mode: WAVE, x: 18, y: 0, z: 0 }
+      right-arm: { mode: WAVE, x: -92, y: 0, z: 0 }
+    display:
+      scale-pulse: [0.10, -0.06, 0.10]
+      bob-y: 0.12
+      spin-yaw: 20.0
+      tilt-x: 8.0
+  chop:
+    duration-ticks: 16
+    frame-step-ticks: 2
+    player-swing-main-step: 1
+    tracks:
+      head: { mode: WAVE, x: 8, y: 0, z: 0 }
+      body: { mode: WAVE, x: 10, y: 12, z: 0 }
+      left-arm: { mode: WAVE, x: -25, y: -12, z: 0 }
+      right-arm: { mode: WAVE, x: -95, y: 28, z: 14 }
+    display:
+      scale-pulse: [0.14, -0.08, 0.14]
+      bob-y: 0.10
+      spin-yaw: 30.0
+      tilt-x: 16.0
+  cast:
+    duration-ticks: 16
+    frame-step-ticks: 2
+    player-swing-main-step: 1
+    tracks:
+      body: { mode: DOUBLE_WAVE, x: -6, y: 0, z: 0 }
+      right-arm:
+        mode: KEYFRAME
+        keyframes:
+          - { t: 0.0, x: 0, y: 0, z: 0 }
+          - { t: 0.375, x: -115, y: 0, z: 0 }
+          - { t: 0.65, x: -35, y: 0, z: 0 }
+          - { t: 1.0, x: -45, y: 0, z: 0 }
+    display:
+      scale-pulse: [0.06, 0.12, 0.06]
+      bob-y: 0.18
+      spin-yaw: 12.0
+      tilt-x: -14.0
+  harvest:
+    duration-ticks: 16
+    frame-step-ticks: 2
+    player-swing-main-step: 1
+    player-swing-off-step: 8
+    player-crouch-start-step: 3
+    player-crouch-end-step: 6
+    tracks:
+      head: { mode: WAVE, x: 18, y: 0, z: 0 }
+      body: { mode: WAVE, x: 16, y: 0, z: 0 }
+      left-arm: { mode: WAVE, x: -65, y: 14, z: 0 }
+      right-arm: { mode: WAVE, x: -75, y: -14, z: 0 }
+    display:
+      scale-pulse: [0.10, -0.10, 0.10]
+      bob-y: -0.08
+      spin-yaw: 15.0
+      tilt-x: 14.0
+  feed:
+    duration-ticks: 16
+    frame-step-ticks: 2
+    player-swing-main-step: 1
+    player-swing-off-step: 6
+    tracks:
+      head: { mode: WAVE, x: -6, y: 10, z: 0 }
+      left-arm: { mode: WAVE, x: -65, y: 18, z: 8 }
+      right-arm: { mode: WAVE, x: -65, y: -18, z: -8 }
+    display:
+      scale-pulse: [0.12, 0.12, 0.12]
+      bob-y: 0.16
+      spin-yaw: 0.0
+      tilt-x: -8.0
+  inspect:
+    duration-ticks: 16
+    frame-step-ticks: 2
+    player-swing-main-step: 1
+    tracks:
+      head: { mode: DOUBLE_WAVE, x: 12, y: 14, z: 0 }
+      right-arm: { mode: WAVE, x: -42, y: 0, z: 0 }
+    display:
+      scale-pulse: [0.08, 0.08, 0.08]
+      bob-y: 0.14
+      spin-yaw: 36.0
+      tilt-x: 5.0
+  mech_pulse:
+    duration-ticks: 12
+    frame-step-ticks: 2
+    player-swing-main-step: 1
+    tracks:
+      head: { mode: WAVE, x: 6, y: 0, z: 0 }
+      left-arm: { mode: WAVE, x: -20, y: 0, z: -10 }
+      right-arm: { mode: WAVE, x: -20, y: 0, z: 10 }
+    display:
+      scale-pulse: [0.16, -0.08, 0.16]
+      bob-y: 0.18
+      spin-yaw: 45.0
+      tilt-x: 10.0
+
+# 交互与事件音效表（格式：SOUND_KEY;SOURCE;音量;音调，设为 "none" 关闭）
+sounds:
+  ui-click: "minecraft:ui.button.click;MASTER;0.6;1.2"
+  menu-open: "minecraft:block.chest.open;MASTER;0.6;1.0"
+  menu-close: "minecraft:block.chest.close;MASTER;0.6;1.0"
+  minion-placed: "minecraft:entity.armor_stand.place;BLOCKS;0.9;1.0"
+  minion-picked-up: "minecraft:entity.item.pickup;PLAYERS;0.9;1.1"
+  minion-upgraded: "minecraft:entity.player.levelup;PLAYERS;0.8;1.3"
+  level-evolve: "minecraft:ui.toast.challenge_complete;PLAYERS;0.75;1.25"
+  minion-rotated: "minecraft:entity.armor_stand.hit;PLAYERS;0.7;1.2"
+  minion-fed: "minecraft:entity.generic.eat;PLAYERS;0.8;1.0"
+  smart-feed: "minecraft:entity.generic.eat;PLAYERS;0.8;1.15"
+  smart-fuel: "minecraft:item.firecharge.use;PLAYERS;0.7;1.2"
+  exp-collected: "minecraft:entity.experience_orb.pickup;PLAYERS;0.8;1.0"
+  chest-linked: "minecraft:block.chest.open;BLOCKS;0.7;1.3"
+  chest-unlinked: "minecraft:block.chest.close;BLOCKS;0.7;0.9"
+  storage-took: "minecraft:entity.item.pickup;PLAYERS;0.7;1.2"
+  storage-smelted: "minecraft:block.furnace.fire_crackle;BLOCKS;0.9;1.1"
+  storage-sold: "minecraft:entity.experience_orb.pickup;PLAYERS;0.8;1.4"
+  purchased: "minecraft:entity.player.levelup;PLAYERS;0.9;1.2"
+  error: "minecraft:entity.villager.no;PLAYERS;0.7;1.0"
+  toggle-working: "minecraft:ui.button.click;MASTER;0.6;1.15"
+  toggle-hologram: "minecraft:ui.button.click;MASTER;0.6;1.15"
+  toggle-particle: "minecraft:ui.button.click;MASTER;0.6;1.15"
+  toggle-storage: "minecraft:ui.button.click;MASTER;0.6;1.15"
+  particle-changed: "minecraft:entity.experience_orb.pickup;PLAYERS;0.6;1.5"
+  particle-preview: "minecraft:block.amethyst_block.chime;PLAYERS;0.7;1.3"
+  skin-changed: "minecraft:item.armor.equip_leather;PLAYERS;0.8;1.1"
+  trust-added: "minecraft:entity.experience_orb.pickup;PLAYERS;0.7;1.3"
+  trust-removed: "minecraft:block.lever.click;PLAYERS;0.7;0.8"
+  upgrade-equipped: "minecraft:entity.player.levelup;PLAYERS;0.8;1.3"
+  upgrade-removed: "minecraft:ui.button.click;MASTER;0.6;1.2"
+  tool-equipped: "minecraft:item.armor.equip_iron;PLAYERS;0.8;1.2"
+  tool-unequipped: "minecraft:ui.button.click;MASTER;0.6;1.0"
+  renamed: "minecraft:block.anvil.use;BLOCKS;0.6;1.4"
+  batch-action: "minecraft:entity.player.levelup;PLAYERS;0.7;1.4"

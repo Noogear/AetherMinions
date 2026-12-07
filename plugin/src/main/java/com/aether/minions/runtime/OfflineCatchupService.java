@@ -1,11 +1,14 @@
 package com.aether.minions.runtime;
 
+import com.aether.runtime.PaperMaterials;
 import com.aether.minions.actor.MinionActor;
 import com.aether.minions.api.model.MinionSnapshot;
+import com.aether.minions.config.JobBehaviorSpec;
 import com.aether.minions.config.JobSpec;
 import com.aether.minions.config.MainConfig;
 import com.aether.minions.config.PluginConfig;
 import com.aether.minions.job.ToolSupport;
+import com.aether.minions.job.UpgradeModuleService;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Nullable;
@@ -67,7 +70,7 @@ public final class OfflineCatchupService {
         JobSpec.JobLevelSpec lv = job.levelConfig(snap.level());
         long maxElapsedMs = cfg.maxHours() * 3_600_000L;
         long elapsedMs = Math.min(nowMillis - lastWork, maxElapsedMs);
-        long intervalMs = Math.max(200L, lv.actionIntervalTicks() * 50L);
+        long intervalMs = Math.max(200L, Math.round(lv.actionIntervalTicks() * UpgradeModuleService.speedMultiplier(snap) * 50.0));
         if (elapsedMs < intervalMs * 2L) {
             return CatchupCalculation.NONE;
         }
@@ -80,7 +83,8 @@ public final class OfflineCatchupService {
 
         // Cap 1: hunger
         int cappedCycles = rawCycles;
-        int hungerPerCycle = job.resolveHungerCost(main.gameplay().hungerCostPerCycle());
+        int baseHungerPerCycle = job.resolveHungerCost(main.gameplay().hungerCostPerCycle());
+        int hungerPerCycle = (int) Math.round(baseHungerPerCycle * UpgradeModuleService.hungerCostMultiplier(snap));
         boolean consumeHunger = cfg.consumeHunger() && !main.gameplay().disableHunger() && hungerPerCycle > 0;
         if (consumeHunger) {
             if (snap.hunger() < hungerPerCycle) {
@@ -98,7 +102,7 @@ public final class OfflineCatchupService {
 
         // Cap 3: custom tool remaining durability
         MainConfig.ToolSettings toolCfg = main.gameplay().tools();
-        if (toolCfg.enabled() && toolCfg.consumeDurability() && snap.hasCustomTool() && ToolSupport.supportsTool(job)) {
+        if (toolCfg.enabled() && toolCfg.consumeDurability() && snap.hasCustomTool() && ToolSupport.supportsTool(job, toolCfg)) {
             ItemStack tool = ToolSupport.deserializeTool(snap.customToolBytes());
             int remDur = ToolSupport.remainingDurability(tool);
             if (remDur != Integer.MAX_VALUE) {
@@ -116,8 +120,7 @@ public final class OfflineCatchupService {
             return CatchupCalculation.NONE;
         }
 
-        boolean autoSmelt = lv.autoSmelt() || com.aether.minions.job.UpgradeModuleService.hasActiveModule(
-            snap, com.aether.minions.job.UpgradeModuleService.ModuleType.AUTO_SMELTER);
+        boolean autoSmelt = lv.autoSmelt() || UpgradeModuleService.hasAutoSmelt(snap);
         Map<Material, Integer> finalCounts = new EnumMap<>(Material.class);
         long totalRawExp = 0L;
         for (Map.Entry<Material, Integer> entry : rawCounts.entrySet()) {
@@ -153,8 +156,7 @@ public final class OfflineCatchupService {
         }
         int compactedAmount = 0;
         List<ItemStack> drops = calc.producedDrops();
-        if (!drops.isEmpty() && com.aether.minions.job.UpgradeModuleService.hasActiveModule(
-                snap, com.aether.minions.job.UpgradeModuleService.ModuleType.COMPACTOR)) {
+        if (!drops.isEmpty() && UpgradeModuleService.hasAutoCompact(snap)) {
             List<com.aether.minions.api.model.MinionStorageEntry> temp = new ArrayList<>();
             for (ItemStack s : drops) {
                 if (s != null && !s.isEmpty()) {
@@ -181,29 +183,30 @@ public final class OfflineCatchupService {
             calc.cycles(),
             calc.hungerConsumed(),
             drops,
-            calc.expGained(),
-            0.0,
-            0
+            calc.expGained()
         );
     }
 
     private static boolean hasCatchupOutput(String strategy, JobSpec job) {
-        String customSample = job.extras().offlineSampleMaterial();
+        String customSample = job.behavior().offlineSampleMaterial();
         if (customSample != null && !customSample.isBlank()) {
-            Material m = Material.matchMaterial(customSample.trim());
+            Material m = PaperMaterials.find(customSample.trim());
             if (m != null && m != Material.AIR) {
                 return true;
             }
         }
-        if ("generator".equals(strategy) && !job.extras().generatorLoot().isEmpty()) {
-            for (JobSpec.GeneratorLoot loot : job.extras().generatorLoot()) {
-                if (loot.material() != null && loot.material() != Material.AIR && job.isTargetAllowed(loot.material().name())) {
+        if ("generator".equals(strategy)) {
+            var gen = job.behaviorAs(JobBehaviorSpec.GeneratorBehavior.class, JobBehaviorSpec.GeneratorBehavior.DEFAULT);
+            for (JobBehaviorSpec.GeneratorLoot loot : gen.loot()) {
+                if (loot.vanillaMaterial() != null && loot.vanillaMaterial() != Material.AIR
+                    && job.isTargetAllowed(loot.vanillaMaterial().name())) {
                     return true;
                 }
             }
         }
-        if ("fisher".equals(strategy) && !job.extras().fishLoot().isEmpty()) {
-            for (JobSpec.FishLoot loot : job.extras().fishLoot()) {
+        if ("fisher".equals(strategy)) {
+            var fish = job.behaviorAs(JobBehaviorSpec.FisherBehavior.class, JobBehaviorSpec.FisherBehavior.DEFAULT);
+            for (JobBehaviorSpec.FishLoot loot : fish.loot()) {
                 if (loot.material() != null && loot.material() != Material.AIR && job.isTargetAllowed(loot.material().name())) {
                     return true;
                 }
@@ -217,23 +220,29 @@ public final class OfflineCatchupService {
         if (cycles <= 0) {
             return Map.of();
         }
-        String customSample = job.extras().offlineSampleMaterial();
+        String customSample = job.behavior().offlineSampleMaterial();
         if (customSample != null && !customSample.isBlank()) {
-            Material m = Material.matchMaterial(customSample.trim());
+            Material m = PaperMaterials.find(customSample.trim());
             if (m != null && m != Material.AIR) {
                 return Map.of(m, cycles);
             }
         }
-        if ("generator".equals(strategy) && !job.extras().generatorLoot().isEmpty()) {
-            Map<Material, Integer> rolled = rollWeightedGeneratorLoot(job, cycles);
-            if (!rolled.isEmpty()) {
-                return rolled;
+        if ("generator".equals(strategy)) {
+            var gen = job.behaviorAs(JobBehaviorSpec.GeneratorBehavior.class, JobBehaviorSpec.GeneratorBehavior.DEFAULT);
+            if (!gen.loot().isEmpty()) {
+                Map<Material, Integer> rolled = rollWeightedGeneratorLoot(job, gen, cycles);
+                if (!rolled.isEmpty()) {
+                    return rolled;
+                }
             }
         }
-        if ("fisher".equals(strategy) && !job.extras().fishLoot().isEmpty()) {
-            Map<Material, Integer> rolled = rollWeightedFishLoot(job, cycles);
-            if (!rolled.isEmpty()) {
-                return rolled;
+        if ("fisher".equals(strategy)) {
+            var fish = job.behaviorAs(JobBehaviorSpec.FisherBehavior.class, JobBehaviorSpec.FisherBehavior.DEFAULT);
+            if (!fish.loot().isEmpty()) {
+                Map<Material, Integer> rolled = rollWeightedFishLoot(job, fish, cycles);
+                if (!rolled.isEmpty()) {
+                    return rolled;
+                }
             }
         }
         Material mat = offlineSampleMaterial(strategy, job);
@@ -243,11 +252,15 @@ public final class OfflineCatchupService {
         return Map.of(mat, cycles);
     }
 
-    private static Map<Material, Integer> rollWeightedGeneratorLoot(JobSpec job, int cycles) {
-        List<JobSpec.GeneratorLoot> candidates = new ArrayList<>();
+    private static Map<Material, Integer> rollWeightedGeneratorLoot(
+        JobSpec job,
+        JobBehaviorSpec.GeneratorBehavior gen,
+        int cycles
+    ) {
+        List<JobBehaviorSpec.GeneratorLoot> candidates = new ArrayList<>();
         double totalWeight = 0.0;
-        for (JobSpec.GeneratorLoot entry : job.extras().generatorLoot()) {
-            Material mat = entry.material();
+        for (JobBehaviorSpec.GeneratorLoot entry : gen.loot()) {
+            Material mat = entry.vanillaMaterial();
             if (mat != null && mat != Material.AIR && job.isTargetAllowed(mat.name())) {
                 double w = Math.max(0.0, entry.weight());
                 if (w > 0.0) {
@@ -260,18 +273,18 @@ public final class OfflineCatchupService {
             return Map.of();
         }
         if (candidates.size() == 1) {
-            return Map.of(candidates.getFirst().material(), cycles);
+            return Map.of(candidates.getFirst().vanillaMaterial(), cycles);
         }
         Map<Material, Integer> counts = new EnumMap<>(Material.class);
         ThreadLocalRandom rnd = ThreadLocalRandom.current();
         for (int i = 0; i < cycles; i++) {
             double r = rnd.nextDouble(totalWeight);
             double acc = 0.0;
-            Material chosen = candidates.getLast().material();
-            for (JobSpec.GeneratorLoot entry : candidates) {
+            Material chosen = candidates.getLast().vanillaMaterial();
+            for (JobBehaviorSpec.GeneratorLoot entry : candidates) {
                 acc += Math.max(0.0, entry.weight());
                 if (r <= acc) {
-                    chosen = entry.material();
+                    chosen = entry.vanillaMaterial();
                     break;
                 }
             }
@@ -280,10 +293,14 @@ public final class OfflineCatchupService {
         return counts;
     }
 
-    private static Map<Material, Integer> rollWeightedFishLoot(JobSpec job, int cycles) {
-        List<JobSpec.FishLoot> candidates = new ArrayList<>();
+    private static Map<Material, Integer> rollWeightedFishLoot(
+        JobSpec job,
+        JobBehaviorSpec.FisherBehavior fish,
+        int cycles
+    ) {
+        List<JobBehaviorSpec.FishLoot> candidates = new ArrayList<>();
         double totalWeight = 0.0;
-        for (JobSpec.FishLoot entry : job.extras().fishLoot()) {
+        for (JobBehaviorSpec.FishLoot entry : fish.loot()) {
             Material mat = entry.material();
             if (mat != null && mat != Material.AIR && job.isTargetAllowed(mat.name())) {
                 double w = Math.max(0.0, entry.weight());
@@ -305,7 +322,7 @@ public final class OfflineCatchupService {
             double r = rnd.nextDouble(totalWeight);
             double acc = 0.0;
             Material chosen = candidates.getLast().material();
-            for (JobSpec.FishLoot entry : candidates) {
+            for (JobBehaviorSpec.FishLoot entry : candidates) {
                 acc += Math.max(0.0, entry.weight());
                 if (r <= acc) {
                     chosen = entry.material();
@@ -318,9 +335,9 @@ public final class OfflineCatchupService {
     }
 
     private static @Nullable Material offlineSampleMaterial(String strategy, JobSpec job) {
-        String customSample = job.extras().offlineSampleMaterial();
+        String customSample = job.behavior().offlineSampleMaterial();
         if (customSample != null && !customSample.isBlank()) {
-            Material m = Material.matchMaterial(customSample.trim());
+            Material m = PaperMaterials.find(customSample.trim());
             if (m != null && m != Material.AIR) {
                 return m;
             }
@@ -329,7 +346,10 @@ public final class OfflineCatchupService {
             case "miner", "generator" -> firstValidBlockMaterial(job, Material.COBBLESTONE);
             case "lumberjack" -> firstValidBlockMaterial(job, Material.OAK_LOG);
             case "farmer" -> Material.WHEAT;
-            case "fisher" -> !job.extras().fishLoot().isEmpty() ? job.extras().fishLoot().getFirst().material() : Material.COD;
+            case "fisher" -> {
+                var fish = job.behaviorAs(JobBehaviorSpec.FisherBehavior.class, JobBehaviorSpec.FisherBehavior.DEFAULT);
+                yield !fish.loot().isEmpty() ? fish.loot().getFirst().material() : Material.COD;
+            }
             case "slayer" -> Material.ROTTEN_FLESH;
             default -> null;
         };
@@ -338,7 +358,7 @@ public final class OfflineCatchupService {
     private static @Nullable Material firstValidBlockMaterial(JobSpec job, Material fallback) {
         if (job.filterMode() == com.aether.minions.api.model.FilterMode.WHITE_LIST) {
             for (String target : job.filterTargets()) {
-                Material m = Material.matchMaterial(target);
+                Material m = PaperMaterials.find(target);
                 if (m != null && m != Material.AIR && m != Material.CAVE_AIR && m != Material.VOID_AIR) {
                     return m;
                 }
@@ -357,7 +377,7 @@ public final class OfflineCatchupService {
         int rem = total;
         while (rem > 0) {
             int take = Math.min(rem, maxStack);
-            out.add(new ItemStack(mat, take));
+            out.add(ItemStack.of(mat, take));
             rem -= take;
         }
         return out;

@@ -13,8 +13,6 @@ import com.aether.minions.config.PluginConfig;
 import com.aether.minions.runtime.MinionRuntime;
 import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
-import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 import org.jetbrains.annotations.Nullable;
 
@@ -145,9 +143,7 @@ public final class MinionServiceImpl implements MinionService {
             MessageBundle.unparsed("max_hunger", String.valueOf(lvSpec.maxHunger())),
             MessageBundle.unparsed("stat", String.valueOf(stats))
         );
-        ItemMeta meta = stack.getItemMeta();
-        if (meta != null) {
-            PersistentDataContainer pdc = meta.getPersistentDataContainer();
+        stack.editPersistentDataContainer(pdc -> {
             pdc.set(KEY_JOB_ID, PersistentDataType.STRING, spec.id());
             pdc.set(KEY_LEVEL, PersistentDataType.INTEGER, clampedLevel);
             pdc.set(KEY_HUNGER, PersistentDataType.INTEGER, resolvedHunger);
@@ -159,20 +155,15 @@ public final class MinionServiceImpl implements MinionService {
             if (skinId != null && !skinId.isBlank()) {
                 pdc.set(KEY_SKIN_ID, PersistentDataType.STRING, skinId);
             }
-            stack.setItemMeta(meta);
-        }
+        });
         return stack;
     }
 
     public static @Nullable PlaceItemPayload parseMinionItem(@Nullable ItemStack stack) {
-        if (stack == null || stack.getType().isAir() || !stack.hasItemMeta()) {
+        if (stack == null || stack.getType().isAir()) {
             return null;
         }
-        ItemMeta meta = stack.getItemMeta();
-        if (meta == null) {
-            return null;
-        }
-        PersistentDataContainer pdc = meta.getPersistentDataContainer();
+        var pdc = stack.getPersistentDataContainer();
         String jobId = pdc.get(KEY_JOB_ID, PersistentDataType.STRING);
         if (jobId == null || jobId.isBlank()) {
             return null;

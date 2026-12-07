@@ -1,73 +1,102 @@
-# AetherMinions 简体中文语言配置（两级模块分节，支持 MiniMessage 与 <key> 占位符）
-messages-version: 1
+# ==============================================================================
+# AetherMinions v2.0 简体中文语言配置（支持 MiniMessage 颜色与渐变格式）
+# 占位符规则：
+#   - 除 command.help-* 内置按钮标签保留 <root>/<literal> 外，全文件统一使用 {key} 占位符，
+#     例如 {player}、{level}、{price}、{name}、{items}、{page.current}。
+# ==============================================================================
+messages-version: 2
 
+# --- 消息前缀与通用提示 ---
 prefix: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>»</dark_gray> "
 
 common:
   no-permission: "<red>你没有权限执行此操作。"
+  feature-no-permission: "<red>你尚未解锁此便捷功能权限。"
   player-only: "<red>该命令仅限玩家在游戏内执行。"
-  player-not-found: "<red>未找到玩家 <white><player></white>。"
+  player-not-found: "<red>未找到玩家 <white>{player}</white>。"
   job-missing: "<red>找不到该工偶对应的职业配置，无法执行操作。"
 
+# --- 工偶放置、回收与基础操作提示 ---
 minion:
   not-found: "<red>未找到目标工偶，可能已被回收。"
   world-blocked: "<red>当前世界禁止部署工偶。"
-  limit-reached: "<red>你的工偶部署数量已达上限 (<yellow><max></yellow>)。"
-  limit-region-reached: "<red>当前岛屿或领地内的工偶数量已达上限 (<gold><max></gold>)。"
-  limit-chunk-reached: "<red>当前区块内的工偶数量已达上限 (<gold><max></gold>)。"
-  limit-area-reached: "<red>周边区域内的工偶数量已达上限 (<gold><max></gold>)。"
+  limit-reached: "<red>你的工偶部署数量已达上限 (<yellow>{max}</yellow>)。"
+  limit-region-reached: "<red>当前岛屿或领地内的工偶数量已达上限 (<gold>{max}</gold>)。"
+  limit-chunk-reached: "<red>当前区块内的工偶数量已达上限 (<gold>{max}</gold>)。"
+  limit-area-reached: "<red>周边区域内的工偶数量已达上限 (<gold>{max}</gold>)。"
   protection-denied: "<red>你无权在此保护区域内部署或操作工偶。"
   nearby-exists: "<red>该位置或附近已存在工偶，请勿重叠放置。"
-  too-close: "<red>距离附近其他工偶过近，至少需保持 <yellow><min></yellow> 格间距。"
-  placed: "<green>已部署 <aqua><job></aqua>（当前 <yellow><placed></yellow>/<gold><max></gold>）。"
+  too-close: "<red>距离附近其他工偶过近，至少需保持 <yellow>{min}</yellow> 格间距。"
+  placed: "<green>已部署 <aqua>{job}</aqua>（当前 <yellow>{placed}</yellow>/<gold>{max}</gold>）。"
   picked-up: "<green>已回收工偶并将物品放入背包。"
-  rotated: "<green>已将工偶朝向旋转至 <yellow><facing></yellow>。"
-  renamed: "<green>已将工偶名称修改为 <white><name></white>。"
-  name-too-long: "<red>名称长度超过上限（最多 <yellow><max></yellow> 字符）。"
-  exp-collected: "<green>已提取 <yellow><exp></yellow> 点经验值。"
+  rotated: "<green>已将工偶朝向旋转至 <yellow>{facing}</yellow>。"
+  renamed: "<green>已将工偶名称修改为 <white>{name}</white>。"
+  name-too-long: "<red>名称长度超过上限（最多 <yellow>{max}</yellow> 字符）。"
+  exp-collected: "<green>已提取 <yellow>{exp}</yellow> 点经验值。"
   exp-empty: "<yellow>工偶当前没有可提取的经验值。"
-  offline-catchup-summary: "<green>离线补算完成：<aqua><minions></aqua> 名工偶共补算产出 <yellow><items></yellow> 件物品。"
+  offline-catchup-summary: "<green>离线补算完成：<aqua>{minions}</aqua> 名工偶共补算产出 <yellow>{items}</yellow> 件物品。"
 
+# --- 等级升级、进化与模块槽提示 ---
 upgrade:
-  upgraded: "<green>工偶已升级至 <gold>Lv.<level></gold>。"
+  in-progress: "<yellow>工偶正在升级。"
+  changed: "<yellow>工偶状态已变更，升级已取消。"
+  upgraded: "<green>工偶已升级至 <gold>Lv.{level}</gold>。"
+  evolved: "<light_purple>✦ 工偶在 <gold>Lv.{level}</gold> 触发了外观进化！"
   max-level: "<yellow>该工偶已达最高等级。"
-  no-money: "<red>金币不足，升级需要 <gold><price></gold>。"
+  no-money: "<red>金币不足，升级需要 <gold>{price}</gold>。"
   requires-higher: "<red>请先提升工偶等级以解锁该能力。"
-  equipped: "<green>已将模块 <aqua><module></aqua> 安装到槽位 <gold>#<slot></gold>。"
-  unequipped: "<yellow>已从槽位 <gold>#<slot></gold> 卸下模块。"
+  equipped: "<green>已将模块 <aqua>{module}</aqua> 安装到槽位 <gold>#{slot}</gold>。"
+  unequipped: "<yellow>已从槽位 <gold>#{slot}</gold> 卸下模块。"
+  smart-fueled: "<green>已将燃料 <aqua>{module}</aqua> 直接装入槽位 <gold>#{slot}</gold>。"
   slot-locked: "<red>该模块槽尚未解锁，请先提升工偶等级。"
-  invalid: "<red>主手物品不是有效的工偶模块或燃料。"
+  invalid: "<red>当前物品不是有效的工偶模块或燃料（可抓取模块点击槽位，或持于主手）。"
 
+# --- 喂食提示 ---
 feed:
-  money: "<green>花费 <gold><price></gold> 填满了工偶的饱食度。"
-  food: "<green>投喂完成，恢复 <yellow><restored></yellow> 点饱食度（当前 <aqua><hunger></aqua>）。"
+  money: "<green>花费 <gold>{price}</gold> 填满了工偶的饱食度。"
+  food: "<green>投喂完成，恢复 <yellow>{restored}</yellow> 点饱食度（当前 <aqua>{hunger}</aqua>）。"
+  smart-fed: "<green>快捷投喂成功，恢复 <yellow>{restored}</yellow> 点饱食度（<aqua>{hunger}</aqua>/<dark_aqua>{max_hunger}</dark_aqua>）。"
   no-food: "<yellow>请先在喂食槽内放入有效食物。"
   not-hungry: "<yellow>该工偶当前饱食度已满。"
-  no-money: "<red>金币不足，喂食需要 <gold><price></gold>。"
+  no-money: "<red>金币不足，喂食需要 <gold>{price}</gold>。"
 
+# --- 批量管理提示 ---
+batch:
+  none-hungry: "<yellow>你当前所有工偶的饱食度均已满。"
+  fed-all: "<green>已为 <aqua>{count}</aqua> 名饥饿工偶补满饱食度，共花费 <gold>{price}</gold>。"
+  no-exp: "<yellow>你的工偶当前都没有可提取的经验值。"
+  collected-exp: "<green>已从 <aqua>{count}</aqua> 名工偶累计提取 <yellow>{exp}</yellow> 点经验值。"
+  no-minions: "<yellow>你当前还没有已部署的工偶。"
+  paused-all: "<yellow>已将全部 <aqua>{count}</aqua> 名工偶切换为 <gold>暂停工作</gold>。"
+  resumed-all: "<green>已将全部 <aqua>{count}</aqua> 名工偶切换为 <aqua>恢复工作</aqua>。"
+
+# --- 箱子绑定提示 ---
 chest:
   linking-prompt: "<aqua>请在世界内点击目标容器，点击空气或潜行交互可取消。"
   linking-cancelled: "<yellow>已取消箱子绑定。"
-  linked: "<green>已将工偶绑定至 <yellow>(<x>, <y>, <z>)</yellow> 的容器。"
+  linked: "<green>已将工偶绑定至 <yellow>({x}, {y}, {z})</yellow> 的容器。"
   unlinked: "<green>已解除关联箱子绑定。"
   not-linked: "<yellow>该工偶尚未绑定关联箱子。"
   invalid-block: "<red>请点击有效的容器方块（箱子、木桶、潜影盒等）。"
-  too-far: "<red>目标箱子距离过远（上限 <yellow><max></yellow> 格）或不在同世界。"
+  too-far: "<red>目标箱子距离过远（上限 <yellow>{max}</yellow> 格）或不在同世界。"
   invalidated: "<red>该工偶绑定的箱子已被破坏，已自动解绑。"
 
+# --- 仓库存取、熔炼与售卖提示 ---
 storage:
-  took: "<green>已取出 <yellow><amount></yellow> 个物品。"
+  sale-pending: "<yellow>出售尚未完成。"
+  took: "<green>已取出 <yellow>{amount}</yellow> 个物品。"
   took-all: "<green>已提取所有可放入背包的物品。"
   empty: "<yellow>当前存储内没有可提取物品。"
   player-full: "<red>背包空间不足，剩余物品保留在工偶存储内。"
-  smelted: "<green>熔炼完成，共转化 <yellow><count></yellow> 个物品。"
+  smelted: "<green>熔炼完成，共转化 <yellow>{count}</yellow> 个物品。"
   no-smeltable: "<yellow>存储内没有可熔炼的物品。"
-  sold: "<green>售卖完成，共出售 <yellow><count></yellow> 件物品，净收益 <gold><money></gold>（税率 <gray><tax>%</gray>）。"
+  sold: "<green>售卖完成，共出售 <yellow>{count}</yellow> 件物品，净收益 <gold>{money}</gold>（税率 <gray>{tax}%</gray>）。"
   no-sellable: "<yellow>没有可估值出售的物品。"
   dropped: "<green>已将存储内物品掉落在工偶脚下。"
-  seller-auto-sold: "<gold>[出售汇总]</gold> <aqua><name></aqua> <green>售出 <yellow><amount></yellow> 件物品，净收益 <gold><money></gold>（税率 <gray><tax>%</gray>）。"
-  seller-summary: "<green>工偶自动出售汇总：共 <yellow><count></yellow> 笔、<yellow><amount></yellow> 件物品，净收益 <gold><money></gold>。"
+  seller-auto-sold: "<gold>[出售汇总]</gold> <aqua>{name}</aqua> <green>售出 <yellow>{amount}</yellow> 件物品，净收益 <gold>{money}</gold>（税率 <gray>{tax}%</gray>）。"
+  seller-summary: "<green>工偶自动出售汇总：共 <yellow>{count}</yellow> 笔、<yellow>{amount}</yellow> 件物品，净收益 <gold>{money}</gold>。"
 
+# --- 开关、皮肤与粒子设置提示 ---
 setting:
   working: "<green>工偶已 <aqua>恢复工作</aqua>。"
   paused: "<yellow>工偶已 <gold>暂停工作</gold>。"
@@ -75,70 +104,97 @@ setting:
   hologram-disabled: "<yellow>工偶头顶全息已 <gray>关闭</gray>。"
   particle-enabled: "<green>工偶粒子特效已 <aqua>开启</aqua>。"
   particle-disabled: "<yellow>工偶粒子特效已 <gray>关闭</gray>。"
-  particle-changed: "<green>粒子特效已切换为 <aqua><particle></aqua>。"
-  particle-invalid: "<red>无效的粒子类型 <white><particle></white>。"
+  particle-changed: "<green>粒子特效已切换为 <aqua>{particle}</aqua>。"
+  particle-previewed: "<aqua>已为你临时预览粒子特效 <white>{particle}</white>。"
+  particle-invalid: "<red>无效的粒子类型 <white>{particle}</white>。"
   storage-enabled: "<green>内部存储收集已 <aqua>开启</aqua>。"
   storage-disabled: "<yellow>内部存储收集已 <gray>关闭</gray>（产出将尝试写入绑定箱子）。"
-  skin-changed: "<green>工偶皮肤已更新为 <aqua><skin></aqua>。"
+  skin-changed: "<green>工偶皮肤已更新为 <aqua>{skin}</aqua>。"
   skin-invalid: "<red>找不到指定的皮肤配置或尚未解锁权限。"
 
+# --- 信任成员、传送、商店与工具槽提示 ---
 trust:
-  added: "<green>已将 <aqua><target></aqua> 添加为信任成员。"
-  removed: "<yellow>已移除信任成员 <aqua><target></aqua>。"
+  added: "<green>已将 <aqua>{target}</aqua> 添加为信任成员。"
+  removed: "<yellow>已移除信任成员 <aqua>{target}</aqua>。"
   already: "<yellow>该玩家已在信任名单中或本身即为主人。"
   cannot-owner: "<red>无法移除工偶拥有者本身。"
 
 teleport:
-  success: "<green>已传送至工偶 <aqua><name></aqua> 所在地（费用 <gold><price></gold>）。"
-  no-money: "<red>金币不足，传送需要 <gold><price></gold>。"
-  world-missing: "<red>目标世界 <white><world></white> 当前未加载。"
+  success: "<green>已传送至工偶 <aqua>{name}</aqua> 所在地（费用 <gold>{price}</gold>）。"
+  no-money: "<red>金币不足，传送需要 <gold>{price}</gold>。"
+  world-missing: "<red>目标世界 <white>{world}</white> 当前未加载。"
 
 shop:
-  purchased: "<green>已购买 <aqua><job></aqua>，花费 <gold><price></gold>。"
-  no-money: "<red>金币不足，购买需要 <gold><price></gold>。"
+  purchased: "<green>已购买 <aqua>{job}</aqua>，花费 <gold>{price}</gold>。"
+  no-money: "<red>金币不足，购买需要 <gold>{price}</gold>。"
   disabled: "<red>该工种未在商店开放购买。"
 
 tool:
-  equipped: "<green>已为工偶装备工具 <aqua><tool></aqua>。"
+  equipped: "<green>已为工偶装备工具 <aqua>{tool}</aqua>。"
   unequipped: "<yellow>已取回工偶装备的工具。"
-  invalid: "<red>主手物品不是该工种可用的有效工具。"
+  invalid: "<red>该物品不是当前工种可用的有效工具。"
   unsupported: "<red>当前工种不支持装备自定义工具。"
-  paused-durability: "<yellow>工偶 <aqua><name></aqua> 的工具耐久即将耗尽，已自动暂停。"
-  broken: "<red>工偶 <aqua><name></aqua> 装备的工具已损坏。"
+  paused-durability: "<yellow>工偶 <aqua>{name}</aqua> 的工具耐久即将耗尽，已自动暂停。"
+  broken: "<red>工偶 <aqua>{name}</aqua> 装备的工具已损坏。"
 
+# --- 管理员命令提示 ---
 admin:
-  opened-shop: "<green>已为 <aqua><count></aqua> 名玩家打开工偶商店。"
-  gave: "<green>已给予 <aqua><player></aqua> <yellow><amount>x <job> (Lv.<level>)</yellow>。"
-  upgrade-unknown: "<red>未知的工偶升级模块: <white><module></white>。"
-  upgrade-gave: "<green>已向 <aqua><count></aqua> 名玩家发放 <yellow><amount>x <module></yellow>。"
-  reloaded: "<green>配置、菜单与工种已 <aqua>重载完成</aqua>（<aqua><jobs></aqua> 个工种、<yellow><skins></yellow> 套皮肤）。"
-  about: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <gray>v<version> | 异步分片: <aqua><shards></aqua> | 在线工偶: <yellow><minions></yellow>"
+  opened-shop: "<green>已为 <aqua>{count}</aqua> 名玩家打开工偶商店。"
+  gave: "<green>已给予 <aqua>{player}</aqua> <yellow>{amount}x {job} (Lv.{level})</yellow>。"
+  upgrade-unknown: "<red>未知的工偶升级模块: <white>{module}</white>。"
+  upgrade-gave: "<green>已向 <aqua>{count}</aqua> 名玩家发放 <yellow>{amount}x {module}</yellow>。"
+  reloaded: "<green>配置、菜单与工种已 <aqua>重载完成</aqua>（<aqua>{jobs}</aqua> 个工种、<yellow>{skins}</yellow> 套皮肤）。"
+  about: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <gray>v{version} | 运行线程: <aqua>{shards}</aqua> | 在线工偶: <yellow>{minions}</yellow>"
 
+# --- 工偶随机冒泡台词 ---
 talk-lines:
-  - "<gray>「今天也是元气满满的劳作日，老板 <aqua><owner></aqua>！」"
-  - "<gray>「我已经认真完成 <yellow><stat></yellow> 次作业啦~」"
+  - "<gray>「今天也是元气满满的劳作日，老板 <aqua>{owner}</aqua>！」"
+  - "<gray>「我已经认真完成 <yellow>{stat}</yellow> 次作业啦~」"
   - "<gray>「只要不饿肚子，我可以一直干到天荒地老！」"
 
+# --- 状态标签、筛选、升级 Diff、时间格式、日志类型与输入框文本 ---
 ui-labels:
   status-working: "<green>工作中"
+  status-bank-full: "<red>金库已满 · 售卖暂停"
+  status-no-machine-access: "<gold>当前空岛无机器运营权限"
+  status-review-locked: "<red>售卖待管理员对账"
+  status-recovery-locked: "<red>应急暂存待领取 · 请点击全部取出"
   status-paused: "<red>已暂停"
   status-hungry: "<gold>饥饿中"
   status-unloaded: "<gray>区块休眠"
+  filter-all: "<white>全部"
+  filter-working: "<green>工作中"
+  filter-hungry: "<gold>饥饿中"
+  filter-paused: "<red>已暂停"
+  filter-full: "<yellow>满仓"
+  batch-pause-all: "<red>全部暂停"
+  batch-resume-all: "<green>全部恢复"
+  price-free: "<green>免费"
+  upgrade-diff-max: "<gold>★ 已达到最高等级"
+  upgrade-diff-interval: "<gray>工作间隔: <white>{cur}s <dark_gray>→ <green>{next}s"
+  upgrade-diff-storage: "<gray>仓库容量: <white>{cur} <dark_gray>→ <green>{next}"
+  upgrade-diff-range: "<gray>工作范围: <white>{cur}格 <dark_gray>→ <green>{next}格"
+  upgrade-diff-slot: "<aqua>+ 解锁模块槽 #{slot}"
+  upgrade-diff-smelt: "<gold>+ 解锁手动一键熔炼"
+  upgrade-diff-sell: "<gold>+ 解锁手动一键售卖"
+  upgrade-diff-auto-smelt: "<gold>+ 解锁全自动熔炼"
+  upgrade-diff-auto-sell: "<gold>+ 解锁全自动售卖"
+  upgrade-diff-evolution: "<light_purple>✦ 下一级触发外观进化！"
   trusted-owner: "<gold>所有者"
   trusted-member: "<aqua>受信任成员"
   no-linked-chest: "<gray>未绑定箱子"
-  anvil-rename-title: "<gradient:#38bdf8:#34d399>修改工偶名称</gradient>"
-  anvil-rename-initial-text: "输入新名称"
-  anvil-trust-title: "<gradient:#38bdf8:#34d399>添加信任玩家</gradient>"
-  anvil-trust-initial-text: "输入在线玩家名"
+  prompt-rename-title: "<gradient:#38bdf8:#34d399>修改工偶名称</gradient>"
+  prompt-rename-initial-text: "输入新名称"
+  prompt-trust-title: "<gradient:#38bdf8:#34d399>添加信任玩家</gradient>"
+  prompt-trust-initial-text: "输入在线玩家名"
   unknown-player: "未知玩家"
   infinity-text: "无限制"
   state-enabled: "开启"
   state-disabled: "关闭"
   state-default: "默认"
-  skin-unlocked: "已解锁"
-  skin-locked: "未解锁"
-  slot-locked: "<red>未解锁"
+  skin-unlocked: "<green>已解锁"
+  skin-locked: "<red>未解锁"
+  slot-locked: "<red>需 Lv.{level} 解锁"
   slot-empty: "<gray>空槽位"
   slot-timed: "<aqua>{module} <gray>(剩余 {remain})"
   slot-installed: "<green>{module}"
@@ -146,7 +202,7 @@ ui-labels:
   time-min-sec: "{min}分{sec}秒"
   time-sec: "{sec}秒"
   max: "已满级"
-  upgrade-item-hint: "<green>放入工偶插件槽即可生效"
+  upgrade-item-hint: "<green>放入工偶模块槽即可生效"
   log-date-format: "yyyy-MM-dd HH:mm:ss"
   papi-true: "true"
   papi-false: "false"
@@ -178,21 +234,23 @@ ui-labels:
     offline-catchup: "离线补算"
   prompt-submit: "<green><bold>确认提交"
   prompt-cancel: "<red>取消"
-  prompt-anvil-lore: "<gray>点击上方输出栏确认输入内容"
+  prompt-dialog-body: "<gray>请在下方输入框中填写内容并点击确认"
 
+# --- 通用导航按钮文本 ---
 gui:
   back: "<aqua>返回"
   close: "<red>关闭"
   prev-page: "<yellow>上一页 <gray>({current}/{total})"
   next-page: "<yellow>下一页 <gray>({current}/{total})"
 
+# --- 7 套 v2 菜单界面文案 ---
 ui-menus:
   common:
     prev-page: "<yellow>上一页 <gray>({page.current}/{page.total})"
     next-page: "<yellow>下一页 <gray>({page.current}/{page.total})"
     back: "<aqua>返回"
     back-prev: "<aqua>返回上一页"
-    back-main: "<aqua>返回主菜单"
+    back-main: "<aqua>返回工偶中心"
     back-minion: "<aqua>返回工偶面板"
     close: "<red>关闭"
     close-menu: "<red>关闭菜单"
@@ -202,75 +260,102 @@ ui-menus:
     yes: "<green>确认"
     no: "<red>取消"
     pickup-title: "<red>确认回收工偶"
-    pickup-body: "<gray>确认回收 <white><name></white>？剩余仓库物品会掉落在原地。"
-    sell-all-title: "<gold>确认全部出售"
-    sell-all-body: "<gray>确认出售仓库中的 <yellow><items></yellow> 件物品？"
+    pickup-body: "<gray>确认回收 <white>{name}</white>？剩余仓库物品会掉落在原地。"
+    sell-all-body: "<gray>确认出售仓库中的 <yellow>{items}</yellow> 件物品（预估 <gold>{total_worth}</gold>）？"
     drop-all-title: "<yellow>确认扔出全部物品"
-    drop-all-body: "<gray>确认将仓库中的 <yellow><items></yellow> 件物品掉落在工偶脚下？"
-    remove-trust-title: "<red>确认移除信任成员"
-    remove-trust-body: "<gray>确认将 <white><target></white> 移出信任名单？"
+    drop-all-body: "<gray>确认将仓库中的 <yellow>{items}</yellow> 件物品掉落在工偶脚下？"
+    remove-trust-body: "<gray>确认将 <white>{target}</white> 移出信任名单？"
     buy-title: "<gold>确认购买工偶"
-    buy-body: "<gray>确认花费 <gold><price></gold> 购买 <aqua><job></aqua>？"
+    buy-body: "<gray>确认花费 <gold>{price}</gold> 购买 <aqua>{job_name}</aqua>？"
     upgrade-title: "<aqua>确认升级工偶"
-    upgrade-body: "<gray>确认花费 <gold><price></gold> 将 <white><name></white> 升级至 <gold>Lv.<level></gold>？"
-  main:
-    title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>主菜单"
-    my-minions-name: "<gradient:#38bdf8:#34d399>我的工偶"
-    my-minions-lore:
-      - "<gray>查看并管理你已放置的工偶"
-      - "<yellow>点击打开列表"
-    shop-name: "<gold>工偶商店"
-    shop-lore:
-      - "<gray>购买不同工种的工偶"
-      - "<yellow>点击进入商店"
-    logs-name: "<aqua>操作记录"
-    logs-lore:
+    upgrade-body: "<gray>确认花费 <gold>{upgrade_price}</gold> 升级 <white>{name}</white> 至 <gold>Lv.{next_level}</gold>？"
+    batch-feed-title: "<gold>确认批量金币喂食"
+    batch-feed-body: "<gray>确认为 <aqua>{batch_feed_count}</aqua> 名饥饿工偶补满饱食度？总计花费 <gold>{batch_feed_cost}</gold>。"
+    inline-lore: "<gray>请在 <yellow>{state.seconds}s</yellow> 内再次点击此按钮确认"
+    inline-buy: "<gold><bold>⚠ 再次点击确认购买</bold></gold>"
+    inline-upgrade: "<aqua><bold>⚠ 再次点击确认升级</bold></aqua>"
+    inline-sell-all: "<gold><bold>⚠ 再次点击确认全部出售</bold></gold>"
+    inline-remove-trust: "<red><bold>⚠ 再次点击确认移除信任</bold></red>"
+  hub:
+    title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>工偶中心"
+    admin-title: "<red>全服工偶 <gray>(<yellow>{count}<gray>)"
+    admin-title-filtered: "<red>{target_name} 的工偶 <gray>(<yellow>{count}<gray>)"
+    tab-mine: "<aqua>我的工偶 <gray>(<yellow>{count}<gray>)"
+    tab-mine-active: "<gradient:#38bdf8:#34d399><bold>▸ 我的工偶</bold></gradient> <gray>(<yellow>{count}<gray>)"
+    tab-mine-lore:
+      - "<gray>工作中: <green>{working_count} <gray>| 暂停: <red>{paused_count} <gray>| 饥饿: <gold>{hungry_count}"
+      - "<yellow>点击切换到我的工偶"
+    tab-shop: "<gold>工偶商店"
+    tab-shop-active: "<gold><bold>▸ 工偶商店</bold>"
+    tab-shop-lore:
+      - "<gray>浏览并购买不同工种的工偶"
+      - "<yellow>点击切换到工偶商店"
+    tab-logs: "<white>操作记录"
+    tab-logs-active: "<aqua><bold>▸ 操作记录</bold>"
+    tab-logs-lore:
       - "<gray>查看放置、升级、售卖与权限变更记录"
-      - "<yellow>点击查看"
-    admin-name: "<red>管理员总览"
-    admin-lore:
-      - "<gray>查看并管理全服工偶"
-      - "<dark_gray>权限: aetherminions.admin"
-  my-minions:
-    title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>我的工偶 <gray>(<yellow>{count}<gray>)"
-    entry-name: "<gradient:#38bdf8:#34d399>{name} <gray>[<gold>Lv.{level}<gray>]"
-    entry-lore:
+      - "<yellow>点击切换到操作记录"
+    tab-admin: "<red>全服管理 <gray>(<yellow>{admin_count}<gray>)"
+    tab-admin-active: "<red><bold>▸ 全服管理</bold> <gray>(<yellow>{admin_count}<gray>)"
+    tab-admin-lore:
+      - "{admin_title}"
+      - "<gray>查看并管理全服玩家部署的工偶"
+    mine-entry-name: "<gradient:#38bdf8:#34d399>{name} <gray>[<gold>Lv.{level}<gray>]"
+    mine-entry-lore:
       - "<gray>工种: <aqua>{job_name}"
       - "<gray>状态: {status} <gray>| 饱食度: <green>{hunger}<gray>/<dark_green>{max_hunger}"
-      - "<gray>库存: <yellow>{items}<gray>/<gold>{max_items} <gray>| 累计: <aqua>{stat}"
+      - "<gray>库存: <yellow>{items}<gray>/<gold>{max_items} <gray>| 累计: <aqua>{stat_formatted}"
       - "<gray>位置: <white>{world} ({x}, {y}, {z})"
       - ""
-      - "<green>左键 <gray>» 打开控制面板"
+      - "<green>左键 <gray>» 远程打开控制面板"
       - "<yellow>右键 <gray>» 传送过去 (<gold>{teleport_price}<gray>)"
-    empty-name: "<gray>还没有已放置的工偶"
-    empty-lore:
-      - "<gray>可前往工偶商店购买并放置"
-  admin-minions:
-    title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>全服工偶 <gray>(<yellow>{count}<gray>)"
-    title-filtered: "<red>{target_name} 的工偶 <gray>(<yellow>{count}<gray>)"
-    entry-name: "<gold>{name} <gray>[<aqua>{owner}<gray>]"
-    entry-lore:
+    mine-empty-name: "<gray>当前筛选下没有工偶"
+    mine-empty-lore:
+      - "<gray>可切换下方筛选条件，或前往工偶商店购买并部署"
+    shop-entry-name: "<gradient:#38bdf8:#34d399>{job_name}"
+    shop-entry-lore:
+      - ""
+      - "<gray>最高等级: <gold>Lv.{max_level} <gray>| 价格: <gold>{price}"
+      - "<green>点击购买"
+    shop-empty-name: "<gray>商店暂无可购工偶"
+    shop-empty-lore:
+      - "<gray>管理员尚未在商店上架工种"
+    logs-entry-name: "<gradient:#38bdf8:#34d399>[{type}] <white>{actor}"
+    logs-entry-lore:
+      - "<gray>内容: <yellow>{detail}"
+      - "<gray>时间: <dark_gray>{time}"
+    logs-empty-name: "<gray>暂无操作记录"
+    logs-empty-lore:
+      - "<gray>产生放置、升级或售卖记录后会显示在这里"
+    admin-entry-name: "<gold>{name} <gray>[<aqua>{owner}<gray>]"
+    admin-entry-lore:
       - "<gray>工种: <white>{job_name} <gray>| 等级: <gold>Lv.{level}"
       - "<gray>状态: {status} <gray>| 饱食度: <green>{hunger}<gray>/<dark_green>{max_hunger}"
-      - "<gray>库存: <yellow>{items}<gray>/<gold>{max_items} <gray>| 累计: <aqua>{stat}"
+      - "<gray>库存: <yellow>{items}<gray>/<gold>{max_items} <gray>| 累计: <aqua>{stat_formatted}"
       - "<gray>位置: <white>{world} ({x}, {y}, {z})"
       - ""
       - "<green>左键 <gray>» 打开控制面板"
       - "<yellow>右键 <gray>» 传送过去"
-    empty-name: "<gray>暂无工偶数据"
-    empty-lore:
-      - "<gray>当前筛选条件下没有工偶"
-  shop:
-    title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>工偶商店"
-    entry-name: "<gradient:#38bdf8:#34d399>{job_name}"
-    entry-lore:
-      - "<gray>最高等级: <gold>Lv.{max_level}"
-      - "<gray>价格: <gold>{price}"
-      - ""
-      - "<green>点击购买"
-    empty-name: "<gray>商店暂无可购工偶"
-    empty-lore:
-      - "<gray>当前没有上架的工种"
+    admin-empty-name: "<gray>暂无工偶数据"
+    admin-empty-lore:
+      - "<gray>当前条件下没有全服工偶记录"
+    filter-name: "<aqua>状态筛选 <gray>[{filter_label}<gray>]"
+    filter-lore:
+      - "<gray>在 全部 / 工作中 / 饥饿中 / 已暂停 / 满仓 之间切换"
+      - "<yellow>点击切换筛选条件"
+    batch-exp-name: "<light_purple>一键提取全部经验"
+    batch-exp-lore:
+      - "<gray>全部工偶累计可提取经验: <yellow>{total_exp}"
+      - "<green>点击一次性收齐全部经验"
+    batch-feed-name: "<gold>一键金币喂饱全部"
+    batch-feed-lore:
+      - "<gray>待喂食工偶: <aqua>{batch_feed_count} <gray>名"
+      - "<gray>预计总费用: <gold>{batch_feed_cost}"
+      - "<yellow>点击确认批量喂食"
+    batch-toggle-name: "<white>一键暂停/恢复 <gray>[{batch_toggle_label}<gray>]"
+    batch-toggle-lore:
+      - "<gray>工作中: <green>{working_count} <gray>| 已暂停: <red>{paused_count}"
+      - "<yellow>点击切换全部工偶工作状态"
   minion:
     title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>{name}"
     info-name: "<gradient:#38bdf8:#34d399>{name} <gray>[<gold>Lv.{level}/{max_level}<gray>]"
@@ -278,113 +363,74 @@ ui-menus:
       - "<gray>主人: <white>{owner} <gray>| 工种: <aqua>{job_name}"
       - "<gray>状态: {status}"
       - "<gray>饱食度: <green>{hunger}<gray>/<dark_green>{max_hunger} <gray>| 经验: <yellow>{exp}"
-      - "<gray>库存: <yellow>{items}<gray>/<gold>{max_items} <gray>| 累计: <aqua>{stat}"
-      - "<gray>工作间隔: <white>{interval_sec} 秒 <gray>| 范围: <white>{range} 格"
+      - "<gray>库存: <yellow>{items}<gray>/<gold>{max_items} <gray>| 累计: <aqua>{stat_formatted}"
+      - "<gray>有效间隔: <white>{interval_sec} 秒 <gray>| 范围: <white>{range} 格"
       - "<gray>绑定箱子: {chest}"
       - "<gray>朝向: <yellow>{facing} <gray>| 位置: <white>{world} ({x},{y},{z})"
+    working-name: "<aqua>快速启停 <gray>[{status}<gray>]"
+    working-lore:
+      - "<gray>一键切换该工偶的暂停或工作状态"
+      - "<yellow>点击切换"
+    tool-name: "<aqua>附魔工具槽 <gray>(直接拖入)"
+    tool-lore:
+      - "<gray>将兼容的附魔工具直接拖入此槽位即可生效"
+      - "<gray>支持时运、精准采集、效率、抢夺、海之眷顾等附魔"
+      - "<green>点击/拖入 <gray>» 实时装备或取回工具"
     storage-name: "<gold>打开仓库"
     storage-lore:
       - "<gray>当前库存: <yellow>{items}<gray>/<gold>{max_items}"
-      - "<gray>可取出、熔炼或出售物品"
-      - "<green>点击打开"
-    upgrade-name: "<green>升级工偶"
+      - "<gray>可售估值: <gold>{total_worth}"
+      - "<green>点击取出、熔炼或出售物品"
+    upgrade-name: "<green>升级工偶 <gray>[<gold>Lv.{level} <dark_gray>→ <gold>{max_level}<gray>]"
     upgrade-lore:
-      - "<gray>当前等级: <gold>Lv.{level} <gray>/ {max_level}"
       - "<gray>升级费用: <gold>{upgrade_price}"
-      - "<yellow>点击升级"
-    rotate-name: "<aqua>旋转朝向"
-    rotate-lore:
-      - "<gray>当前朝向: <yellow>{facing}"
-      - "<green>点击顺时针旋转 90°"
+      - ""
     exp-name: "<light_purple>提取经验"
     exp-lore:
-      - "<gray>可提取: <yellow>{exp}"
+      - "<gray>当前累计可提取: <yellow>{exp}"
       - "<green>点击提取"
     feed-money-name: "<gold>金币补满饱食度"
     feed-money-lore:
       - "<gray>当前饱食度: <green>{hunger}<gray>/<dark_green>{max_hunger}"
       - "<gray>费用: <gold>{feed_price}"
       - "<yellow>点击付费喂饱"
-    feed-food-name: "<green>放入食物喂食"
-    feed-food-lore:
-      - "<gray>打开喂食槽放入食物"
-      - "<gray>未消耗的食物在关闭时返还"
+    loadout-name: "<gold>模块、燃料与食物补给"
+    loadout-lore:
+      - "<gray>已装模块: <aqua>{active_modules}<gray>/<white>{unlocked_slots} <gray>(上限 {max_slots})"
+      - "<gray>安装压缩机、熔炼、售卖、扩容、加速燃料或投喂食物"
+      - "<green>点击进入补给装配面板"
     chest-name: "<yellow>绑定箱子"
     chest-lore:
       - "<gray>当前绑定: {chest}"
       - "<green>左键 <gray>» 选择目标箱子"
       - "<red>Shift+点击 <gray>» 解除绑定"
+    rotate-name: "<aqua>旋转朝向"
+    rotate-lore:
+      - "<gray>当前朝向: <yellow>{facing}"
+      - "<green>点击顺时针旋转 90°"
     teleport-name: "<aqua>传送到工偶位置"
     teleport-lore:
       - "<gray>坐标: <white>{world} ({x}, {y}, {z})"
       - "<gray>费用: <gold>{teleport_price}"
-    settings-name: "<white>开关与改名"
-    settings-lore:
-      - "<gray>头顶文字: <white>{hologram} <gray>| 粒子: <white>{particle}"
-      - "<gray>内部存储: <white>{storage_state}"
-      - "<yellow>点击设置"
-    trust-name: "<aqua>信任成员"
-    trust-lore:
-      - "<gray>已信任人数: <yellow>{trusted_count}"
-      - "<green>点击管理可操作此工偶的玩家"
-    skins-name: "<light_purple>外观皮肤"
-    skins-lore:
+    customize-name: "<light_purple>外观与特效"
+    customize-lore:
       - "<gray>当前皮肤: <aqua>{skin}"
-      - "<yellow>点击更换外观"
-    particles-name: "<gold>工作粒子"
-    particles-lore:
       - "<gray>当前粒子: <aqua>{particle_type}"
-      - "<green>点击更换特效"
+      - "<yellow>点击切换预设皮肤与工作粒子（支持粒子预览）"
+    manage-name: "<white>设置与信任成员"
+    manage-lore:
+      - "<gray>全息: <white>{hologram} <gray>| 粒子: <white>{particle} <gray>| 存储: <white>{storage_state}"
+      - "<gray>已信任成员: <yellow>{trusted_count} <gray>人"
+      - "<yellow>点击管理开关、改名与协作权限"
     pickup-name: "<red>回收工偶"
     pickup-lore:
-      - "<gray>收回为背包物品"
+      - "<gray>收回为背包物品（保留等级与附魔工具/常驻模块）"
       - "<yellow>未取出的仓库物品会掉落在原地"
-    tool-name: "<aqua>附魔工具槽"
-    tool-lore:
-      - "<gray>为工偶装备附魔工具（支持时运、精准采集、抢夺、效率等）"
-      - "<green>左键 <gray>» 装备主手工具"
-      - "<yellow>右键 <gray>» 取回当前工具"
-    upgrades-name: "<gold>模块与燃料槽"
-    upgrades-lore:
-      - "<gray>安装压缩机、自动熔炼、自动出售、范围扩张或燃料"
-      - "<green>点击打开"
-  upgrades:
-    title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>模块槽 <gray>- <white>{name}"
-    slot-1-name: "<green>模块槽 #1 <gray>(Lv.1 解锁)"
-    slot-1-lore:
-      - "<gray>当前: {slot_0}"
-      - "<gray>左键 <white>» 安装或替换主手模块/燃料"
-      - "<gray>右键 <white>» 卸下常驻模块"
-    slot-2-name: "<green>模块槽 #2 <gray>(Lv.2 解锁)"
-    slot-2-lore:
-      - "<gray>当前: {slot_1}"
-      - "<gray>左键 <white>» 安装或替换主手模块/燃料"
-      - "<gray>右键 <white>» 卸下常驻模块"
-    slot-3-name: "<green>模块槽 #3 <gray>(Lv.3 解锁)"
-    slot-3-lore:
-      - "<gray>当前: {slot_2}"
-      - "<gray>左键 <white>» 安装或替换主手模块/燃料"
-      - "<gray>右键 <white>» 卸下常驻模块"
-    slot-4-name: "<green>模块槽 #4 <gray>(Lv.4 解锁)"
-    slot-4-lore:
-      - "<gray>当前: {slot_3}"
-      - "<gray>左键 <white>» 安装或替换主手模块/燃料"
-      - "<gray>右键 <white>» 卸下常驻模块"
-    slot-5-name: "<green>模块槽 #5 <gray>(Lv.5 解锁)"
-    slot-5-lore:
-      - "<gray>当前: {slot_4}"
-      - "<gray>左键 <white>» 安装或替换主手模块/燃料"
-      - "<gray>右键 <white>» 卸下常驻模块"
-    slot-6-name: "<green>模块槽 #6 <gray>(Lv.6 解锁)"
-    slot-6-lore:
-      - "<gray>当前: {slot_5}"
-      - "<gray>左键 <white>» 安装或替换主手模块/燃料"
-      - "<gray>右键 <white>» 卸下常驻模块"
   storage:
     title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>工偶仓库 <gray>({items}/{max_items})"
     entry-lore:
       - ""
-      - "<gray>数量: <yellow>{amount}"
+      - "<gray>数量: <yellow>{amount} <gray>| 估值: <gold>{total_price} <dark_gray>(单价 {unit_price})"
       - "<green>左键 <gray>» 取 1 个 <gray>| <yellow>右键 <gray>» 取 1 组"
       - "<aqua>Shift+右键 <gray>» 全部取出 <gray>| <gold>Shift+左键 <gray>» 出售此项"
     empty-name: "<gray>仓库为空"
@@ -397,16 +443,108 @@ ui-menus:
     smelt-name: "<gold>一键熔炼"
     smelt-lore:
       - "<gray>熔炼仓库内可烧炼物品"
-      - "<yellow>部分工种需升级解锁"
+      - "<yellow>部分工种需升级或装配熔炼模块解锁"
     take-all-name: "<green>全部取出"
     take-all-lore:
       - "<gray>尽量将仓库物品收入背包"
     sell-all-name: "<aqua>一键出售"
     sell-all-lore:
-      - "<gray>按价格表出售仓库中可售物品"
+      - "<gray>当前仓库可售预估: <gold>{total_worth}"
       - "<yellow>收益归工偶主人所有"
-  settings:
-    title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>工偶设置"
+  loadout:
+    title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>补给与模块 <gray>- <white>{name}"
+    slot-1-name: "<green>模块槽 #1 <gray>(Lv.{slot_0_unlock_lvl} 解锁)"
+    slot-1-lore:
+      - "<gray>当前: {slot_0}"
+      - "<green>左键 <gray>» 装入光标抓取（或主手）的模块/燃料"
+      - "<yellow>右键 <gray>» 卸下常驻模块"
+    slot-2-name: "<green>模块槽 #2 <gray>(Lv.{slot_1_unlock_lvl} 解锁)"
+    slot-2-lore:
+      - "<gray>当前: {slot_1}"
+      - "<green>左键 <gray>» 装入光标抓取（或主手）的模块/燃料"
+      - "<yellow>右键 <gray>» 卸下常驻模块"
+    slot-3-name: "<green>模块槽 #3 <gray>(Lv.{slot_2_unlock_lvl} 解锁)"
+    slot-3-lore:
+      - "<gray>当前: {slot_2}"
+      - "<green>左键 <gray>» 装入光标抓取（或主手）的模块/燃料"
+      - "<yellow>右键 <gray>» 卸下常驻模块"
+    slot-4-name: "<green>模块槽 #4 <gray>(Lv.{slot_3_unlock_lvl} 解锁)"
+    slot-4-lore:
+      - "<gray>当前: {slot_3}"
+      - "<green>左键 <gray>» 装入光标抓取（或主手）的模块/燃料"
+      - "<yellow>右键 <gray>» 卸下常驻模块"
+    slot-5-name: "<green>模块槽 #5 <gray>(Lv.{slot_4_unlock_lvl} 解锁)"
+    slot-5-lore:
+      - "<gray>当前: {slot_4}"
+      - "<green>左键 <gray>» 装入光标抓取（或主手）的模块/燃料"
+      - "<yellow>右键 <gray>» 卸下常驻模块"
+    slot-6-name: "<green>模块槽 #6 <gray>(Lv.{slot_5_unlock_lvl} 解锁)"
+    slot-6-lore:
+      - "<gray>当前: {slot_5}"
+      - "<green>左键 <gray>» 装入光标抓取（或主手）的模块/燃料"
+      - "<yellow>右键 <gray>» 卸下常驻模块"
+    confirm-feed-name: "<green>确认投喂食物"
+    confirm-feed-lore:
+      - "<gray>当前饱食度: <green>{hunger}<gray>/<dark_green>{max_hunger}"
+      - "<gray>消耗上方 7 格内放入的食物恢复饱食度"
+      - "<yellow>未消耗的食物在关闭界面时自动返还"
+    feed-money-name: "<gold>金币一键喂满"
+    feed-money-lore:
+      - "<gray>当前饱食度: <green>{hunger}<gray>/<dark_green>{max_hunger}"
+      - "<gray>补满费用: <gold>{feed_price}"
+      - "<yellow>点击直接使用金币填满"
+    back-name: "<aqua>返回工偶面板（返还食物）"
+  customize:
+    title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>外观与特效"
+    tab-skins: "<light_purple>预设皮肤"
+    tab-skins-active: "<light_purple><bold>▸ 预设皮肤</bold>"
+    tab-skins-lore:
+      - "<gray>当前皮肤: <aqua>{skin}"
+      - "<yellow>点击切换到皮肤列表"
+    tab-particles: "<gold>工作粒子"
+    tab-particles-active: "<gold><bold>▸ 工作粒子</bold>"
+    tab-particles-lore:
+      - "<gray>当前粒子: <aqua>{particle_type}"
+      - "<yellow>点击切换到粒子列表"
+    skin-entry-name: "<gradient:#38bdf8:#34d399>{skin_name}</gradient>"
+    skin-entry-lore:
+      - ""
+      - "<gray>模型: <white>{model} <gray>| 状态: {status}"
+      - "<green>点击穿戴此皮肤"
+    skin-selected-lore:
+      - ""
+      - "<gray>模型: <white>{model} <gray>| <aqua>★ 当前穿戴中"
+    skin-empty-name: "<gray>暂无可用皮肤"
+    skin-empty-lore:
+      - "<gray>管理员尚未在 settings/cosmetics.yml 配置皮肤"
+    skin-reset-name: "<yellow>恢复职业默认外观"
+    skin-reset-lore:
+      - "<gray>清除自定义皮肤，恢复工种等级进化外观"
+    particle-entry-name: "<gradient:#38bdf8:#34d399>{particle_name}</gradient>"
+    particle-entry-lore:
+      - ""
+      - "<gray>状态: {status} <gray>| 费用: <gold>{price}"
+      - "<green>左键 <gray>» 选用此特效"
+      - "<aqua>右键 <gray>» 免费临时预览效果"
+    particle-selected-lore:
+      - ""
+      - "<aqua>★ 当前使用中"
+      - "<aqua>右键 <gray>» 再次预览效果"
+    particle-empty-name: "<gray>暂无粒子选项"
+    particle-empty-lore:
+      - "<gray>当前没有可选工作粒子"
+  manage:
+    title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>设置与信任"
+    tab-settings: "<white>开关与改名"
+    tab-settings-active: "<aqua><bold>▸ 开关与改名</bold>"
+    tab-settings-lore:
+      - "<gray>控制工作状态、全息、粒子、内部存储与改名"
+      - "<yellow>点击切换到基础设置"
+    tab-trusted: "<aqua>信任成员 <gray>(<yellow>{trusted_count}<gray>)"
+    tab-trusted-active: "<aqua><bold>▸ 信任成员</bold> <gray>(<yellow>{trusted_count}<gray>)"
+    tab-trusted-lore:
+      - "<gray>添加或移除可协助操作此工偶的好友"
+      - "<yellow>点击切换到信任列表"
     working-name: "<aqua>工作开关 <gray>[{status}<gray>]"
     working-lore:
       - "<gray>控制工偶是否继续干活"
@@ -428,83 +566,46 @@ ui-menus:
       - "<gray>当前名称: <white>{name}"
       - "<green>左键 <gray>» 输入新名称"
       - "<gold>右键 <gray>» 恢复默认名称"
-  manage-users:
-    title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>信任成员"
-    entry-name: "<aqua>{target}"
-    entry-lore:
-      - "<gray>权限: <green>可管理此工偶"
+    trusted-entry-name: "<aqua>{target}"
+    trusted-entry-lore:
+      - "<gray>权限: <green>可打开并管理此工偶"
       - "<red>点击移出信任名单"
-    empty-name: "<gray>暂无信任成员"
-    empty-lore:
-      - "<gray>点击左上角按钮添加好友"
-    add-name: "<green>添加信任成员"
-    add-lore:
-      - "<gray>输入在线玩家名"
+    trusted-empty-name: "<gray>暂无信任成员"
+    trusted-empty-lore:
+      - "<gray>点击下方绿色按钮添加好友"
+    trusted-add-name: "<green>添加信任成员"
+    trusted-add-lore:
+      - "<gray>输入玩家名将其加入协作名单"
       - "<yellow>对方将可以打开并管理此工偶"
-  skins:
-    title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>外观皮肤"
-    entry-name: "<gradient:#38bdf8:#34d399>{skin_name}</gradient>"
-    entry-lore:
-      - "<gray>编号: <aqua>{skin_id}"
-      - "<gray>状态: <yellow>{status}"
-      - "<green>点击切换"
-    empty-name: "<gray>暂无可用皮肤"
-    empty-lore:
-      - "<gray>管理员尚未配置皮肤"
-    reset-name: "<yellow>恢复默认外观"
-    reset-lore:
-      - "<gray>清除自定义皮肤"
-  particles:
-    title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>工作粒子"
-    entry-name: "<gradient:#38bdf8:#34d399>{particle}"
-    entry-lore:
-      - "<green>点击选用"
-    entry-selected-lore:
-      - "<aqua>当前使用中"
-    empty-name: "<gray>暂无粒子选项"
-    empty-lore:
-      - "<gray>当前没有可选粒子"
-  feed-food:
-    title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>食物投喂"
-    confirm-name: "<green>确认喂食"
-    confirm-lore:
-      - "<gray>消耗上方格子里的食物恢复饱食度"
-      - "<yellow>未消耗的食物在关闭时返还"
-    back-name: "<aqua>返回（返还物品）"
-  logs:
-    title: "<gradient:#38bdf8:#34d399>AetherMinions</gradient> <dark_gray>» <white>操作记录"
-    entry-name: "<gradient:#38bdf8:#34d399>[{type}] <white>{actor}"
-    entry-lore:
-      - "<gray>内容: <yellow>{detail}"
-      - "<gray>时间: <dark_gray>{time}"
-    empty-name: "<gray>暂无操作记录"
-    empty-lore:
-      - "<gray>产生放置、升级或售卖记录后会显示在这里"
 
+# --- 命令帮助、子命令描述与补全提示 ---
 command:
-  invalid-job: "<red>未知的工偶职业：<white><job></white>。"
+  invalid-job: "<red>未知的工偶职业：<white>{job}</white>。"
   module:
     compactor: "<gold>压缩模块</gold>"
     auto_smelter: "<gold>自动熔炼模块</gold>"
     auto_seller: "<gold>自动售卖模块</gold>"
     range_expander: "<aqua>范围扩展模块</aqua>"
+    storage_expander: "<green>扩容模块</green>"
     fuel_coal: "<gray>煤炭燃料</gray>"
     fuel_lava: "<gold>岩浆燃料</gold>"
     fuel_plasma: "<light_purple>等离子燃料</light_purple>"
   desc:
-    root: "打开工偶主菜单"
-    list: "打开我的工偶列表菜单"
+    root: "打开工偶中心菜单"
+    list: "打开我的工偶列表与批量管理"
     shop: "打开工偶商店"
     openinv: "按序号打开指定工偶仓库"
     logs: "查看个人工偶操作记录"
-    admin-root: "打开工偶管理菜单"
+    admin-root: "打开全服工偶管理面板"
     admin-list: "查看全服或指定玩家的工偶"
     admin-openshop: "为指定玩家打开工偶商店"
     admin-logs: "查看全服工偶操作记录"
     admin-give: "给予玩家指定职业与等级的工偶"
     admin-giveupgrade: "给予玩家工偶升级模块或燃料"
-    admin-reload: "重载配置、语言、菜单、工种与皮肤"
-    admin-stats: "查看异步分片与在线工偶统计"
+    admin-reload: "重载配置、语言、菜单、工种与外观"
+    admin-recovery: "核销待对账售卖物品"
+    test-hook-delay: "配置事务测试延迟"
+    admin-stats: "查看运行线程与在线工偶统计"
   help-header: "<gradient:#38bdf8:#34d399><bold>═══ /<root> 命令帮助</bold></gradient> <gray>(<page>/<total_pages> · 共 <total> 条)</gray>"
   help-entry: " <btn_suggest:'/<root> <literal> ':'<gray>点击自动填充命令</gray>'><aqua>/<root> <usage></aqua></btn_suggest> <dark_gray>[<category>]</dark_gray> <gray><desc></gray>"
   help-empty: "<gray>当前没有可用的子命令。"

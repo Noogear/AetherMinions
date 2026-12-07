@@ -22,16 +22,17 @@ import com.aether.common.format.NumberFormatUtil;
 import io.github.retrooper.packetevents.util.SpigotConversionUtil;
 import com.aether.packet.PacketItemFactory;
 import com.aether.hook.skin.SkinService;
+import com.aether.minions.config.JobBehaviorSpec;
 import com.aether.minions.config.JobSpec;
+import com.aether.minions.hook.MachineDeposits;
 import com.aether.minions.config.MainConfig;
 import com.aether.config.paper.MessageBundle;
 import com.aether.minions.config.MinionPoseSpec;
 import com.aether.minions.config.PluginConfig;
-import com.aether.minions.config.SkinsConfig;
 import com.aether.minions.job.JobServices;
 import com.aether.minions.job.JobStrategy;
 import com.aether.minions.job.RegionJobSupport;
-import com.aether.minions.packet.AnimationStyle;
+import com.aether.minions.job.UpgradeModuleService;
 import com.aether.packet.EntityIdAllocator;
 import com.aether.minions.packet.MinionSceneNode;
 import com.aether.packet.PacketInteractionRouter;
@@ -48,6 +49,9 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.function.BooleanSupplier;
 import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -77,8 +81,12 @@ public final class MinionActor {
     public record UpgradeResult(boolean success, String messageKey, int newLevel, double paid) {
     }
 
-    public record SellSummary(int itemsSold, double grossMoney, double netMoney, double taxPercent) {
-        public static final SellSummary EMPTY = new SellSummary(0, 0.0, 0.0, 0.0);
+    public record SellSummary(int itemsSold, double grossMoney, double netMoney, double taxPercent, boolean reviewRequired) {
+        public static final SellSummary EMPTY = new SellSummary(0, 0.0, 0.0, 0.0, false);
+        public static final SellSummary REVIEW = new SellSummary(0, 0.0, 0.0, 0.0, true);
+        public SellSummary(int itemsSold, double grossMoney, double netMoney, double taxPercent) {
+            this(itemsSold, grossMoney, netMoney, taxPercent, false);
+        }
     }
 
     final UUID id;
@@ -105,6 +113,8 @@ public final class MinionActor {
     MinionSettings settings;
     final Set<UUID> trustedPlayers = new LinkedHashSet<>();
     final List<MinionStorageEntry> storage = new ArrayList<>();
+    final List<MinionStorageEntry> recoveryEscrow = new ArrayList<>();
+    final List<MinionStorageEntry> reviewEscrow = new ArrayList<>();
     final List<MinionUpgradeEntry> upgrades = new ArrayList<>();
     final SlidingWindowCounter salesTracker = new SlidingWindowCounter();
     static final int FLAG_COMPACTOR = 1;
@@ -113,8 +123,21 @@ public final class MinionActor {
     static final int FLAG_RANGE_EXPANDER = 1 << 3;
 
     @Nullable byte[] customToolBytes;
-    @Nullable ItemStack cachedCustomTool;
+    volatile @Nullable ItemStack cachedCustomTool;
     long lastWorkAt;
+    public static final com.aether.runtime.tx.TransactionGate TRANSACTIONS = new com.aether.runtime.tx.TransactionGate();
+    private volatile boolean salePaused;
+    private long nextSaleAttemptMs;
+    private long saleRetryGeneration;
+    private long lastSaleNoticeMs;
+    private int saleFailures;
+    @Nullable String saleStatusKey;
+    private volatile long linkedChestUnsellableRev = -1L;
+    private volatile long linkedChestUnsellableConfigRev = -1L;
+    int batchMutationDepth = 0;
+    boolean pendingSnapshotDirty = false;
+    boolean pendingHoloDirty = false;
+    int pendingDirtyMask = 0;
     volatile boolean dormant = false;
 
     // Event-driven compiled tick state (zero per-tick NBT deserialization, zero map/list scans)
@@ -125,6 +148,10 @@ public final class MinionActor {
     int compiledUpgradeFlags = 0;
     long nextFuelExpiryMs = Long.MAX_VALUE;
     int compiledEffectiveInterval = 40;
+    int compiledMaxStorage = 64;
+    double compiledStorageMultiplier = 1.0;
+    double compiledHungerCostMultiplier = 1.0;
+    int compiledWaterRescanTicks = 200;
     boolean compiledToolBlocked = false;
 
     long revision = 1L;
@@ -170,7 +197,10 @@ public final class MinionActor {
         }
         if (stored.storage() != null) {
             this.storage.addAll(stored.storage());
+            this.storageOps.rebuildStorageIndex();
         }
+        this.recoveryEscrow.addAll(stored.recoveryEscrow());
+        this.reviewEscrow.addAll(stored.reviewEscrow());
         this.toolSupported = false;
         this.customToolBytes = stored.customToolBytes();
         this.cachedCustomTool = ToolSupport.deserializeTool(this.customToolBytes);
@@ -222,8 +252,37 @@ public final class MinionActor {
         this.dormant = dormant;
         if (dormant) {
             this.lastWorkAt = System.currentTimeMillis();
-            services.markDirty(id);
+            services.markDirty(id, MinionStorage.DIRTY_CORE);
         }
+        services.onActorDormancyChanged(id, dormant);
+    }
+
+    public void wakeFromDormancy() {
+        if (this.dormant) {
+            setDormant(false);
+        }
+    }
+
+    int consumePendingDirtyMask() {
+        int mask = this.pendingDirtyMask;
+        this.pendingDirtyMask = 0;
+        return mask == 0 ? MinionStorage.DIRTY_CORE : mask;
+    }
+
+    public int effectiveMaxStorage() {
+        return compiledMaxStorage;
+    }
+
+    boolean hasAutoCompactFlag() {
+        return (compiledUpgradeFlags & FLAG_COMPACTOR) != 0;
+    }
+
+    boolean hasAutoSmeltFlag() {
+        return (compiledUpgradeFlags & FLAG_AUTO_SMELTER) != 0;
+    }
+
+    boolean hasAutoSellFlag() {
+        return (compiledUpgradeFlags & FLAG_AUTO_SELLER) != 0;
     }
 
     public long lastWorkAt() {
@@ -265,8 +324,9 @@ public final class MinionActor {
         }
         recompileTickState(services.config());
         applyEquipmentToSceneNode();
-        publishChange(true);
+        publishChange(true, MinionStorage.DIRTY_CORE);
         syncVisualAndAlertState(services.config().main(), resolveLevelSpec());
+        wakeFromDormancy();
         if (nextTool != null && !nextTool.getType().isAir()) {
             log(actorId, actorName, MinionLogType.TOOL_EQUIP, nextTool.getType().name());
         } else if (previous != null) {
@@ -313,35 +373,52 @@ public final class MinionActor {
         this.compiledConfigRev = cfg.revision();
         this.compiledJob = cfg.job(jobId);
         this.compiledLevel = compiledJob != null ? compiledJob.levelConfig(level) : null;
-        this.toolSupported = ToolSupport.supportsTool(compiledJob);
+        MainConfig.ToolSettings toolCfg = cfg.main().gameplay().tools();
+        this.toolSupported = ToolSupport.supportsTool(compiledJob, toolCfg);
 
         int flags = 0;
         long earliestExpiry = Long.MAX_VALUE;
-        double fuelSpeedMul = 1.0;
+        double moduleSpeedMul = 1.0;
+        double moduleStorageMul = 1.0;
+        double moduleHungerMul = 1.0;
         long now = System.currentTimeMillis();
         for (int i = 0, n = upgrades.size(); i < n; i++) {
             MinionUpgradeEntry u = upgrades.get(i);
-            if (u.isExpired(now)) {
-                continue;
-            }
+            if (u.isExpired(now)) continue;
             if (u.isTimed() && u.expireAt() < earliestExpiry) {
                 earliestExpiry = u.expireAt();
             }
-            var spec = com.aether.minions.job.UpgradeModuleService.find(u.moduleId());
+            var spec = UpgradeModuleService.find(u.moduleId());
             if (spec != null) {
-                switch (spec.type()) {
-                    case COMPACTOR -> flags |= FLAG_COMPACTOR;
-                    case AUTO_SMELTER -> flags |= FLAG_AUTO_SMELTER;
-                    case AUTO_SELLER -> flags |= FLAG_AUTO_SELLER;
-                    case RANGE_EXPANDER -> flags |= FLAG_RANGE_EXPANDER;
-                    case FUEL -> fuelSpeedMul = Math.min(fuelSpeedMul, spec.speedMultiplier());
-                }
+                if (spec.autoCompact()) flags |= FLAG_COMPACTOR;
+                if (spec.autoSmelt()) flags |= FLAG_AUTO_SMELTER;
+                if (spec.autoSell()) flags |= FLAG_AUTO_SELLER;
+                if (spec.extraRange() > 0) flags |= FLAG_RANGE_EXPANDER;
+                if (spec.speedMultiplier() != 1.0) moduleSpeedMul *= spec.speedMultiplier();
+                if (spec.storageMultiplier() != 1.0) moduleStorageMul *= spec.storageMultiplier();
+                if (spec.hungerCostMultiplier() != 1.0) moduleHungerMul *= spec.hungerCostMultiplier();
             }
         }
+        var upgCfg = cfg.upgrades();
+        moduleSpeedMul = Math.max(upgCfg.minSpeedMultiplier(), Math.min(upgCfg.maxSpeedMultiplier(), moduleSpeedMul));
+        moduleStorageMul = Math.max(0.1, Math.min(upgCfg.maxStorageMultiplier(), moduleStorageMul));
+        moduleHungerMul = Math.max(0.0, Math.min(5.0, moduleHungerMul));
+
         this.compiledUpgradeFlags = flags;
         this.nextFuelExpiryMs = earliestExpiry;
+        this.compiledStorageMultiplier = moduleStorageMul;
+        this.compiledHungerCostMultiplier = moduleHungerMul;
+        int baseMaxStorage = compiledLevel != null ? compiledLevel.maxStorage() : 64;
+        this.compiledMaxStorage = Math.max(1, (int) Math.round(baseMaxStorage * moduleStorageMul));
 
-        MainConfig.ToolSettings toolCfg = cfg.main().gameplay().tools();
+        if (compiledJob != null && "fisher".equalsIgnoreCase(compiledJob.strategy())) {
+            this.compiledWaterRescanTicks = compiledJob.behaviorAs(
+                JobBehaviorSpec.FisherBehavior.class, JobBehaviorSpec.FisherBehavior.DEFAULT
+            ).waterRescanTicks();
+        } else {
+            this.compiledWaterRescanTicks = 200;
+        }
+
         this.compiledToolBlocked = toolCfg.enabled() && toolSupported
             && ((toolCfg.requirePlayerTool() && cachedCustomTool == null)
                 || ToolSupport.isDepletedForWork(cachedCustomTool, toolCfg));
@@ -349,7 +426,7 @@ public final class MinionActor {
         int baseInterval = compiledLevel != null ? compiledLevel.actionIntervalTicks() : 40;
         double toolSpeedMul = ToolSupport.speedMultiplier(strategy.id(), cachedCustomTool, toolCfg);
         int minInterval = Math.max(1, cfg.main().gameplay().minActionIntervalTicks());
-        this.compiledEffectiveInterval = Math.max(minInterval, (int) Math.round(baseInterval * toolSpeedMul * fuelSpeedMul));
+        this.compiledEffectiveInterval = Math.max(minInterval, (int) Math.round(baseInterval * toolSpeedMul * moduleSpeedMul));
     }
 
     public @Nullable MinionUpgradeEntry installUpgrade(UUID actorId, String actorName, MinionUpgradeEntry next) {
@@ -364,7 +441,8 @@ public final class MinionActor {
             upgrades.add(next);
         }
         recompileTickState(services.config());
-        publishChange(true);
+        publishChange(true, MinionStorage.DIRTY_CORE | MinionStorage.DIRTY_UPGRADES);
+        wakeFromDormancy();
         log(actorId, actorName, MinionLogType.UPGRADE_EQUIP, next.moduleId() + "@" + next.slotIndex());
         return previous;
     }
@@ -374,7 +452,8 @@ public final class MinionActor {
             if (upgrades.get(i).slotIndex() == slotIndex) {
                 MinionUpgradeEntry removed = upgrades.remove(i);
                 recompileTickState(services.config());
-                publishChange(true);
+                publishChange(true, MinionStorage.DIRTY_CORE | MinionStorage.DIRTY_UPGRADES);
+                wakeFromDormancy();
                 log(actorId, actorName, MinionLogType.UPGRADE_UNEQUIP, removed.moduleId() + "@" + slotIndex);
                 return removed;
             }
@@ -401,30 +480,26 @@ public final class MinionActor {
         return out;
     }
 
-    public int applyOfflineCatchup(int cycles, int hungerConsumed, List<ItemStack> producedDrops, int expGained, double directSellGross, int directSellItems) {
-        if (cycles <= 0 && producedDrops.isEmpty() && directSellItems <= 0) {
+    public int applyOfflineCatchup(int cycles, int hungerConsumed, List<ItemStack> producedDrops, int expGained) {
+        if (recoveryRequired() || cycles <= 0 && producedDrops.isEmpty()) {
             this.lastWorkAt = System.currentTimeMillis();
             return 0;
         }
         JobSpec job = resolveJobSpec();
         JobSpec.JobLevelSpec lv = job != null ? job.levelConfig(level) : null;
-        int maxStorage = lv != null ? lv.maxStorage() : 64;
+        int maxStorage = effectiveMaxStorage();
         if (hungerConsumed > 0) {
             this.hunger = Math.max(0, this.hunger - hungerConsumed);
         }
         this.stats += Math.max(0, cycles);
         this.exp += Math.max(0, expGained);
         int inserted = 0;
-        if (directSellItems > 0 && directSellGross > 0.0 && lv != null) {
-            finalizeEconomySale(directSellItems, directSellGross, lv);
-            inserted += directSellItems;
-        }
         if (!producedDrops.isEmpty()) {
             StorageInsertResult res = insertIntoStorageWithOverflow(producedDrops, maxStorage);
             inserted += res.inserted();
         }
         this.lastWorkAt = System.currentTimeMillis();
-        publishChange(true);
+        publishChange(true, inserted > 0 ? (MinionStorage.DIRTY_CORE | MinionStorage.DIRTY_STORAGE) : MinionStorage.DIRTY_CORE);
         syncVisualAndAlertState(services.config().main(), lv);
         log(ownerId, ownerName, MinionLogType.OFFLINE_CATCHUP, "cycles=" + cycles + ",items=" + inserted);
         return inserted;
@@ -490,13 +565,17 @@ public final class MinionActor {
 
         if (waterScanned && "fisher".equals(strategy.id())) {
             waterRescanTicks++;
-            if (waterRescanTicks >= 200) {
+            if (waterRescanTicks >= compiledWaterRescanTicks) {
                 waterRescanTicks = 0;
                 waterScanned = false;
             }
         }
 
-        if (!settings.working()) {
+        boolean canSleep = main.performance().enableDormancy()
+            && animStep == 0 && activeTalkTicksRemaining == 0 && focusHoldTicksRemaining == 0;
+
+        if (!settings.working() || recoveryRequired()) {
+            if (canSleep) setDormant(true);
             return;
         }
         if (nextFuelExpiryMs != Long.MAX_VALUE) {
@@ -504,20 +583,24 @@ public final class MinionActor {
             if (now >= nextFuelExpiryMs) {
                 if (upgrades.removeIf(u -> u.isExpired(now))) {
                     recompileTickState(cfg);
-                    publishChange(false);
+                    publishChange(false, MinionStorage.DIRTY_CORE | MinionStorage.DIRTY_UPGRADES);
                 }
             }
         }
         if (main.gameplay().requireOwnerOnlineToWork() && !services.isOwnerOnline(ownerId)) {
+            if (canSleep && !services.hasEntityViewers(id)) setDormant(true);
             return;
         }
         if (!services.isChunkLoaded(position)) {
+            if (canSleep) setDormant(true);
             return;
         }
         if (!main.gameplay().disableHunger() && hunger <= 0) {
+            if (canSleep && !services.hasEntityViewers(id)) setDormant(true);
             return;
         }
         if (compiledToolBlocked) {
+            if (canSleep && !services.hasEntityViewers(id)) setDormant(true);
             return;
         }
 
@@ -529,7 +612,7 @@ public final class MinionActor {
             actionTicks = 0;
             boolean blockedByFullStorage = strategy.requiresAvailableStorage()
                 && !lv.autoSell()
-                && !hasActiveUpgrade("auto_seller")
+                && !hasAutoSellFlag()
                 && settings.storageEnabled()
                 && linkedChest == null
                 && remainingStorageCapacity(lv) <= 0
@@ -537,7 +620,7 @@ public final class MinionActor {
             if (blockedByFullStorage) {
                 return;
             }
-            if (!main.gameplay().disableArmAnimation()) {
+            if (!main.gameplay().disableArmAnimation() && services.hasEntityViewers(id)) {
                 this.animStep = 1;
             }
             strategy.executeAsyncTick(this, job, lv, cachedSnapshot, services);
@@ -548,6 +631,17 @@ public final class MinionActor {
         if (disabled || sceneNode == null || animStep <= 0) {
             return;
         }
+        if (!services.hasEntityViewers(id)) {
+            animStep = 0;
+            sceneNode.applyArmAnimationStep(0);
+            sceneNode.primary().clearDirtyFlags();
+            return;
+        }
+        int totalSteps = sceneNode.animationDurationTicks();
+        if (totalSteps <= 0) {
+            animStep = 0;
+            return;
+        }
         PacketWrapper<?> swingPacket = sceneNode.applyArmAnimationStep(animStep);
         if (swingPacket != null) {
             services.sendNodeUpdatePackets(id, List.of(swingPacket));
@@ -555,7 +649,7 @@ public final class MinionActor {
             flushDirtyNodePackets();
         }
         animStep++;
-        if (animStep > MinionSceneNode.ANIMATION_TOTAL_STEPS) {
+        if (animStep > totalSteps) {
             animStep = 0;
             PacketWrapper<?> resetPacket = sceneNode.applyArmAnimationStep(0);
             if (resetPacket != null) {
@@ -572,6 +666,9 @@ public final class MinionActor {
         }
         focusHoldTicksRemaining--;
         if (focusHoldTicksRemaining == 0 && sceneNode != null) {
+            if (!services.hasEntityViewers(id)) {
+                return;
+            }
             List<PacketWrapper<?>> reset = sceneNode.buildResetFacingPackets();
             if (!reset.isEmpty()) {
                 services.sendNodeUpdatePackets(id, reset);
@@ -592,7 +689,7 @@ public final class MinionActor {
 
     void advanceIdleHeadLook(MainConfig main, JobSpec.JobLevelSpec lv) {
         boolean idleLookAllowed = compiledJob != null ? compiledJob.allowsIdleHeadLook() : strategy.allowsIdleHeadLook();
-        if (focusHoldTicksRemaining > 0 || !idleLookAllowed || sceneNode == null) {
+        if (focusHoldTicksRemaining > 0 || !idleLookAllowed || sceneNode == null || !services.hasEntityViewers(id)) {
             return;
         }
         moveTicks++;
@@ -611,7 +708,8 @@ public final class MinionActor {
     }
 
     void advanceTalkTrigger(MainConfig main, JobSpec.JobLevelSpec lv) {
-        if (main.gameplay().disableTalk() || sceneNode == null || !settings.hologramEnabled() || !main.hologram().enabled()) {
+        if (main.gameplay().disableTalk() || sceneNode == null || !settings.hologramEnabled()
+            || !main.hologram().enabled() || !services.hasHologramViewers(id)) {
             return;
         }
         talkTicks++;
@@ -647,8 +745,13 @@ public final class MinionActor {
         JobSpec.JobLevelSpec lv = job.levelConfig(level);
         MainConfig main = services.config().main();
         boolean changed = false;
+        List<ItemStack> finalDrops = outcome.drops();
+        beginMutationBatch();
+        try {
 
-        int hungerCost = job.resolveHungerCost(main.gameplay().hungerCostPerCycle());
+        int baseHungerCost = job.resolveHungerCost(main.gameplay().hungerCostPerCycle());
+        int hungerCost = (int) Math.round(baseHungerCost * compiledHungerCostMultiplier);
+        int dirtyBits = MinionStorage.DIRTY_CORE;
         if (outcome.consumeHunger() && !main.gameplay().disableHunger() && hunger > 0 && hungerCost > 0) {
             hunger = Math.max(0, hunger - hungerCost);
             changed = true;
@@ -659,19 +762,25 @@ public final class MinionActor {
             changed = true;
             MainConfig.ToolSettings toolCfg = main.gameplay().tools();
             if (toolCfg.enabled() && toolCfg.consumeDurability() && customToolBytes != null
-                && ToolSupport.supportsTool(job)) {
+                && ToolSupport.supportsTool(job, toolCfg)) {
                 ItemStack currentTool = this.cachedCustomTool;
                 ToolSupport.DurabilityOutcome dmg = ToolSupport.consumeDurability(
                     currentTool, outcome.workCount(), this.exp, toolCfg
                 );
-                if (dmg.expConsumed() > 0) {
+                boolean accepted = !dmg.changed()
+                    || !(services instanceof com.aether.minions.runtime.MinionRuntime runtime)
+                    || runtime.syncToolWear(id, currentTool, dmg.updatedTool());
+                if (accepted && dmg.expConsumed() > 0) {
                     this.exp = Math.max(0, this.exp - dmg.expConsumed());
                 }
-                if (dmg.changed()) {
+                if (accepted && dmg.changed()) {
                     this.cachedCustomTool = dmg.updatedTool();
                     this.customToolBytes = ToolSupport.serializeTool(dmg.updatedTool());
                     recompileTickState(services.config());
-                    applyEquipmentToSceneNode();
+                    // Skip redundant equipment broadcast on routine durability wear unless broken
+                    if (dmg.status() == ToolSupport.DurabilityStatus.BROKEN) {
+                        applyEquipmentToSceneNode();
+                    }
                     if (dmg.status() == ToolSupport.DurabilityStatus.PAUSED_LOW_DURABILITY) {
                         this.settings = this.settings.withWorking(false);
                         log(id, customName, MinionLogType.TOOL_BREAK, "PAUSED_LOW_DURABILITY");
@@ -696,53 +805,27 @@ public final class MinionActor {
         }
 
         if (outcome.preSoldCount() > 0 && outcome.preSoldGross() > 0.0) {
-            SellSummary preSold = finalizeEconomySale(outcome.preSoldCount(), outcome.preSoldGross(), lv);
-            if (preSold.itemsSold() > 0) {
-                changed = true;
-            }
+            finalizeEconomySale(outcome.preSoldCount(), outcome.preSoldGross(), lv).thenAccept(summary -> {
+                if (summary.itemsSold() == 0) recoverUnsoldItems(outcome.preSaleItems(), summary.reviewRequired());
+            });
         }
 
-        List<ItemStack> finalDrops = outcome.drops();
         if (!finalDrops.isEmpty()) {
-            boolean effectiveAutoSmelt = lv.autoSmelt() || hasActiveUpgrade("auto_smelter");
+            boolean effectiveAutoSmelt = lv.autoSmelt() || hasAutoSmeltFlag();
             if (effectiveAutoSmelt && (!outcome.dropsPreProcessed() || !main.gameplay().smeltBeforeChest())) {
-                finalDrops = com.aether.minions.job.RegionJobSupport.applySmeltMapping(finalDrops, services.config().smeltMap());
+                finalDrops = RegionJobSupport.applySmeltMapping(finalDrops, services.config().smeltMap());
             }
-            List<ItemStack> unplaced;
-            boolean effectiveAutoSell = lv.autoSell() || hasActiveUpgrade("auto_seller");
+            boolean effectiveAutoSell = lv.autoSell() || hasAutoSellFlag();
             if (effectiveAutoSell && (!outcome.dropsPreProcessed() || !main.gameplay().sellBeforeChest())) {
-                List<ItemStack> unsold = sellDirectStacksReturningRemainder(finalDrops, lv);
-                if (unsold.size() < finalDrops.size()) {
-                    changed = true;
-                }
-                unplaced = unsold;
-            } else {
-                unplaced = finalDrops;
-            }
-
-            if (!unplaced.isEmpty()) {
-                List<ItemStack> overflow;
-                if (settings.storageEnabled()) {
-                    StorageInsertResult inserted = insertIntoStorageWithOverflow(unplaced, lv.maxStorage());
-                    if (inserted.inserted() > 0) {
-                        if (hasActiveUpgrade("compactor")) {
-                            com.aether.minions.job.UpgradeModuleService.compactStorageInPlace(storage);
-                        }
-                        changed = true;
+                storageOps.sellDirectStacksReturningRemainder(finalDrops, lv).thenAccept(unplaced -> {
+                    if (storeDrops(unplaced, main, job, lv)) {
+                        publishChange(true, MinionStorage.DIRTY_CORE | MinionStorage.DIRTY_STORAGE);
+                        syncVisualAndAlertState(main, lv);
                     }
-                    overflow = inserted.overflow();
-                } else {
-                    overflow = unplaced;
-                }
-
-                if (!overflow.isEmpty() && shouldDropOverflow(main) && services.regionDispatcher() != null) {
-                    List<ItemStack> dropPayload = List.copyOf(overflow);
-                    long cooldownMs = job.extras().collectorOverflowCooldownMs();
-                    services.regionDispatcher().submitChunkTask(
-                        position,
-                        () -> com.aether.minions.job.RegionJobSupport.dropItemsAtPosition(position, dropPayload, cooldownMs)
-                    );
-                }
+                });
+            } else if (storeDrops(finalDrops, main, job, lv)) {
+                changed = true;
+                dirtyBits |= MinionStorage.DIRTY_STORAGE;
             }
         }
 
@@ -750,7 +833,8 @@ public final class MinionActor {
         if (outcome.focusPoint() != null
             && sceneNode != null
             && main.gameplay().visuals().targetLookTracking()
-            && trackLook) {
+            && trackLook
+            && services.hasEntityViewers(id)) {
             List<PacketWrapper<?>> look = sceneNode.buildLookAtPackets(outcome.focusPoint());
             if (!look.isEmpty()) {
                 services.sendNodeUpdatePackets(id, look);
@@ -758,8 +842,8 @@ public final class MinionActor {
             }
         }
 
-        if (!outcome.effectPoints().isEmpty() && settings.particleEnabled()) {
-            JobSpec.ParticleSpec ps = job.particle();
+        if (!outcome.effectPoints().isEmpty() && settings.particleEnabled() && services.hasEntityViewers(id)) {
+            JobSpec.ParticleSpec ps = lv.appearance().particle();
             String selected = settings.selectedParticle() != null ? settings.selectedParticle() : ps.type();
             if (ThreadLocalRandom.current().nextDouble(100.0) <= ps.chancePercent()) {
                 services.emitParticles(id, selected, outcome.effectPoints(), ps.count());
@@ -767,8 +851,11 @@ public final class MinionActor {
         }
 
         if (changed) {
-            publishChange(true);
+            publishChange(true, dirtyBits);
             syncVisualAndAlertState(main, lv);
+        }
+        } finally {
+            endMutationBatch();
         }
 
         if (outcome.workCount() > 0 || !finalDrops.isEmpty() || outcome.expGained() > 0) {
@@ -781,54 +868,154 @@ public final class MinionActor {
         }
     }
 
-    boolean shouldDropOverflow(MainConfig main) {
-        if (!settings.storageEnabled()) {
-            return main.gameplay().dropWhenStorageDisabled();
+    private boolean storeDrops(List<ItemStack> items, MainConfig main, JobSpec job, JobSpec.JobLevelSpec lv) {
+        if (items.isEmpty()) return false;
+        StorageInsertResult inserted = settings.storageEnabled()
+            ? insertIntoStorageWithOverflow(items, effectiveMaxStorage())
+            : new StorageInsertResult(0, items);
+        if (inserted.inserted() > 0 && !storageSalePending() && hasAutoCompactFlag()) {
+            if (UpgradeModuleService.compactStorageInPlace(storage) > 0) {
+                storageOps.rebuildStorageIndex();
+            }
         }
+        if (!inserted.overflow().isEmpty() && shouldDropOverflow(main) && services.regionDispatcher() != null) {
+            List<ItemStack> payload = List.copyOf(inserted.overflow());
+            long cooldown = job.behaviorAs(
+                JobBehaviorSpec.CollectorBehavior.class, JobBehaviorSpec.CollectorBehavior.DEFAULT
+            ).overflowCooldownMs();
+            services.regionDispatcher().submitChunkTask(position,
+                    () -> RegionJobSupport.dropItemsAtPosition(position, payload, cooldown));
+        }
+        return inserted.inserted() > 0;
+    }
+
+    boolean shouldDropOverflow(MainConfig main) {
+        if (!settings.storageEnabled()) return main.gameplay().dropWhenStorageDisabled();
         return main.gameplay().overflowPolicy() == MainConfig.OverflowPolicy.DROP;
     }
 
-    public SellSummary recordExternalSaleQuiet(int itemsSold, double grossMoney) {
-        if (itemsSold <= 0 || grossMoney <= 0.0) {
-            return SellSummary.EMPTY;
-        }
-        JobSpec job = resolveJobSpec();
-        if (job == null) {
-            return SellSummary.EMPTY;
-        }
-        JobSpec.JobLevelSpec lv = job.levelConfig(level);
-        SellSummary summary = finalizeEconomySale(itemsSold, grossMoney, lv);
-        if (summary.itemsSold() > 0) {
-            log(id, customName, MinionLogType.SELL, summary.itemsSold() + " -> " + formatNumber(summary.netMoney()));
-        }
+    public SellSummary recordExternalSale(int itemsSold, double gross, JobSpec.JobLevelSpec level,
+                                          MachineDeposits.Result settlement) {
+        var summary = storageOps.recordSettledSale(itemsSold, gross, level, settlement);
+        log(id, customName, MinionLogType.SELL, summary.itemsSold() + " -> " + formatNumber(summary.netMoney()));
         return summary;
     }
 
-    public void recordExternalSale(int itemsSold, double grossMoney) {
-        if (itemsSold <= 0 || grossMoney <= 0.0) {
-            return;
+    public static double netSaleAmount(double gross, JobSpec.JobLevelSpec level) {
+        return MinionStorageAndEconomyOps.netSaleAmount(gross, level);
+    }
+
+    public boolean isSalePaused() {
+        return salePaused || System.currentTimeMillis() < nextSaleAttemptMs;
+    }
+
+    public boolean isPausedForStats() {
+        return !settings.working() || recoveryRequired() || isSalePaused();
+    }
+
+    public @Nullable String saleStatusKey() {
+        return saleStatusKey;
+    }
+
+    public int recoveryEscrowCount() {
+        int sum = 0;
+        for (MinionStorageEntry e : recoveryEscrow) {
+            sum += e.amount();
         }
-        JobSpec job = resolveJobSpec();
-        if (job == null) {
-            return;
+        return sum;
+    }
+
+    public int reviewEscrowCount() {
+        int sum = 0;
+        for (MinionStorageEntry e : reviewEscrow) {
+            sum += e.amount();
         }
-        JobSpec.JobLevelSpec lv = job.levelConfig(level);
-        SellSummary summary = finalizeEconomySale(itemsSold, grossMoney, lv);
-        if (summary.itemsSold() > 0) {
-            stats += summary.itemsSold();
-            publishChange(true);
-            if (job.extras().sellerNotify() && summary.netMoney() >= job.extras().sellerMinNotifyMoney()) {
-                services.notifyOwner(
-                    ownerId,
-                    "storage.seller-auto-sold",
-                    MessageBundle.unparsed("name", customName),
-                    MessageBundle.unparsed("amount", String.valueOf(summary.itemsSold())),
-                    MessageBundle.unparsed("money", formatNumber(summary.netMoney())),
-                    MessageBundle.unparsed("tax", String.valueOf(summary.taxPercent()))
-                );
-            }
+        return sum;
+    }
+
+    public boolean isLinkedChestUnchangedUnsellable(long chestRevision, long configRevision) {
+        return chestRevision >= 0L
+                && linkedChestUnsellableRev == chestRevision
+                && linkedChestUnsellableConfigRev == configRevision;
+    }
+
+    public void markLinkedChestUnsellable(long chestRevision, long configRevision) {
+        if (chestRevision >= 0L) {
+            this.linkedChestUnsellableRev = chestRevision;
+            this.linkedChestUnsellableConfigRev = configRevision;
         }
     }
+
+    public void clearLinkedChestUnsellable() {
+        this.linkedChestUnsellableRev = -1L;
+        this.linkedChestUnsellableConfigRev = -1L;
+    }
+
+    public void beginMutationBatch() {
+        batchMutationDepth++;
+    }
+
+    public void endMutationBatch() {
+        if (batchMutationDepth > 0 && --batchMutationDepth == 0) {
+            visuals.flushPendingMutations();
+        }
+    }
+
+    public void retrySale(long generation, boolean bankSpaceFreed) {
+        if (generation != saleRetryGeneration) return;
+        salePaused = false;
+        nextSaleAttemptMs = 0L;
+        actionTicks = compiledEffectiveInterval;
+        if (bankSpaceFreed) {
+            saleFailures = 0;
+            clearLinkedChestUnsellable();
+            wakeFromDormancy();
+        }
+    }
+
+    public void recordSaleRoute(@Nullable String error, @Nullable UUID islandId) {
+        UUID fullBankIsland = "bank-cap-reached".equals(error) ? islandId : null;
+        String state = switch (error == null ? "" : error) {
+            case "bank-cap-reached" -> "ui-labels.status-bank-full";
+            case "machine-no-access" -> "ui-labels.status-no-machine-access";
+            case "settlement-unknown" -> "ui-labels.status-review-locked";
+            default -> null;
+        };
+        long generation = ++saleRetryGeneration;
+        if (state != null) {
+            var now = System.currentTimeMillis();
+            long seconds = switch (Math.min(2, saleFailures++)) {
+                case 0 -> 2;
+                case 1 -> 10;
+                default -> 60;
+            };
+            nextSaleAttemptMs = now + seconds * 1_000L;
+            salePaused = true;
+            if (services instanceof com.aether.minions.runtime.MinionRuntime runtime) {
+                runtime.scheduleSaleRetry(this, fullBankIsland, seconds, generation);
+            }
+            if (!state.equals(saleStatusKey) && (lastSaleNoticeMs == 0L || now - lastSaleNoticeMs >= 300_000L) && services.plugin() != null) {
+                Player owner = Bukkit.getPlayer(ownerId);
+                if (owner != null) {
+                    lastSaleNoticeMs = now;
+                    owner.getScheduler().run(services.plugin(), task -> services.config().messages().send(owner, state), null);
+                }
+            }
+        } else {
+            if (services instanceof com.aether.minions.runtime.MinionRuntime runtime) {
+                runtime.cancelSaleRetry(id());
+            }
+            saleFailures = 0;
+            salePaused = false;
+            nextSaleAttemptMs = 0L;
+        }
+        boolean statusChanged = !java.util.Objects.equals(saleStatusKey, state);
+        saleStatusKey = state;
+        if (statusChanged && services instanceof com.aether.minions.runtime.MinionRuntime rt) {
+            rt.invalidatePlayerPapiCaches(ownerId);
+        }
+    }
+
 
     public void updateOwnerNameIfChanged(String newName) {
         if (newName != null && !newName.isBlank() && !newName.equals(this.ownerName)) {
@@ -843,8 +1030,9 @@ public final class MinionActor {
         int clamped = Math.max(0, Math.min(max, nextHunger));
         int delta = Math.max(0, clamped - this.hunger);
         this.hunger = clamped;
-        publishChange(true);
+        publishChange(true, MinionStorage.DIRTY_CORE);
         syncVisualAndAlertState(services.config().main(), compiledLevel);
+        wakeFromDormancy();
         if (delta > 0) {
             services.dispatchEvent(new MinionFeedEvent(cachedSnapshot, delta, sourceId, byMoney));
         }
@@ -862,16 +1050,27 @@ public final class MinionActor {
             return 0;
         }
         this.hunger = next;
-        publishChange(true);
+        publishChange(true, MinionStorage.DIRTY_CORE);
+        wakeFromDormancy();
         services.dispatchEvent(new MinionFeedEvent(cachedSnapshot, gained, sourceMinionId, false));
         services.appendLog(new MinionLogEntry(id, ownerId, sourceMinionId, "Feeder", MinionLogType.FEED, "+" + gained, System.currentTimeMillis()));
         return gained;
     }
 
     public void toggleWorking(UUID actorId, String actorName) {
-        this.settings = settings.withWorking(!settings.working());
-        publishChange(true);
+        setWorking(actorId, actorName, !settings.working());
+    }
+
+    public void setWorking(UUID actorId, String actorName, boolean working) {
+        if (this.settings.working() == working) {
+            return;
+        }
+        this.settings = settings.withWorking(working);
+        publishChange(true, MinionStorage.DIRTY_CORE);
         syncVisualAndAlertState(services.config().main(), resolveLevelSpec());
+        if (working) {
+            wakeFromDormancy();
+        }
     }
 
     public void toggleHologram(UUID actorId, String actorName) {
@@ -936,20 +1135,21 @@ public final class MinionActor {
 
     public void addTrusted(UUID actorId, String actorName, UUID trustedUuid, String targetName) {
         if (!trustedUuid.equals(ownerId) && trustedPlayers.add(trustedUuid)) {
-            publishChange(false);
+            publishChange(false, MinionStorage.DIRTY_CORE | MinionStorage.DIRTY_TRUSTED);
             log(actorId, actorName, MinionLogType.TRUST_ADD, targetName);
         }
     }
 
     public void removeTrusted(UUID actorId, String actorName, UUID trustedUuid, @Nullable String targetName) {
         if (trustedPlayers.remove(trustedUuid)) {
-            publishChange(false);
+            publishChange(false, MinionStorage.DIRTY_CORE | MinionStorage.DIRTY_TRUSTED);
             log(actorId, actorName, MinionLogType.TRUST_REMOVE, targetName != null ? targetName : trustedUuid.toString());
         }
     }
 
     public void linkChest(UUID actorId, String actorName, @Nullable BlockPos chestPos) {
         this.linkedChest = chestPos;
+        clearLinkedChestUnsellable();
         publishChange(false);
         log(
             actorId,
@@ -972,18 +1172,45 @@ public final class MinionActor {
     public List<ItemStack> takeStorageEntry(UUID entryId, int maxUnits) { return storageOps.takeStorageEntry(entryId, maxUnits); }
     public List<ItemStack> takeAllStorage() { return storageOps.takeAllStorage(); }
     public void refundUnplacedItems(List<ItemStack> leftovers) { storageOps.refundUnplacedItems(leftovers); }
+    public void recoverUnsoldItems(List<ItemStack> items, boolean review) { storageOps.recoverUnsoldItems(items, review); }
+    boolean recoveryRequired() { return !recoveryEscrow.isEmpty() || !reviewEscrow.isEmpty(); }
+    public int resolveSaleReview(boolean release) {
+        int entries = reviewEscrow.size();
+        if (entries == 0) return 0;
+        if (release) recoveryEscrow.addAll(reviewEscrow);
+        reviewEscrow.clear();
+        saleStatusKey = null;
+        nextSaleAttemptMs = 0;
+        publishChange(true, MinionStorage.DIRTY_CORE | MinionStorage.DIRTY_STORAGE);
+        wakeFromDormancy();
+        return entries;
+    }
+
     public int smeltStorage() { return storageOps.smeltStorage(); }
     public int dropAllStorage(UUID actorId, String actorName) { return storageOps.dropAllStorage(actorId, actorName); }
-    public SellSummary sellSingleEntry(UUID entryId, UUID actorId, String actorName, OfflinePlayer seller) { return storageOps.sellSingleEntry(entryId, actorId, actorName, seller); }
-    public SellSummary sellAllStorage(UUID actorId, String actorName, OfflinePlayer seller) { return storageOps.sellAllStorage(actorId, actorName, seller); }
-    public UpgradeResult upgrade(Player actorPlayer) { return storageOps.upgrade(actorPlayer); }
+    public boolean storageSalePending() { return storageOps.storageSalePending(); }
+    public boolean saleBlocksPickup() {
+        return !reviewEscrow.isEmpty() || storageOps.storageSalePending() || storageOps.payoutPending()
+                || "seller".equals(jobId) && regionJobInFlight.get();
+    }
+    public CompletableFuture<SellSummary> sellSingleEntry(
+            UUID entryId, UUID actorId, String actorName, OfflinePlayer seller) {
+        return storageOps.sellStorage(entryId, actorId, actorName, seller);
+    }
+    public CompletableFuture<SellSummary> sellAllStorage(UUID actorId, String actorName, OfflinePlayer seller) {
+        return storageOps.sellStorage(null, actorId, actorName, seller);
+    }
+    public CompletableFuture<UpgradeResult> upgrade(
+            Player player, Executor global, BooleanSupplier stillActive) {
+        return storageOps.upgrade(player, global, stillActive);
+    }
     public void applySkin(UUID actorId, String actorName, @Nullable String nextSkinId) { storageOps.applySkin(actorId, actorName, nextSkinId); }
     public void refreshAppearanceOnReload() { storageOps.refreshAppearanceOnReload(); }
-    public MinionStorage.StoredMinion toStoredMinion() { return storageOps.toStoredMinion(); }
+    public MinionStorage.StoredMinion toStoredMinion() { return storageOps.toStoredMinion(MinionStorage.DIRTY_ALL); }
+    public MinionStorage.StoredMinion toStoredMinion(int dirtyMask) { return storageOps.toStoredMinion(dirtyMask); }
     public int totalStoredItems() { return storageOps.totalStoredItems(); }
     public int remainingStorageCapacity(JobSpec.JobLevelSpec lv) { return storageOps.remainingStorageCapacity(lv); }
-    List<ItemStack> sellDirectStacksReturningRemainder(List<ItemStack> stacks, JobSpec.JobLevelSpec lv) { return storageOps.sellDirectStacksReturningRemainder(stacks, lv); }
-    SellSummary finalizeEconomySale(int itemsSold, double gross, JobSpec.JobLevelSpec lv) { return storageOps.finalizeEconomySale(itemsSold, gross, lv); }
+    CompletableFuture<SellSummary> finalizeEconomySale(int itemsSold, double gross, JobSpec.JobLevelSpec lv) { return storageOps.finalizeEconomySale(itemsSold, gross, lv); }
     StorageInsertResult insertIntoStorageWithOverflow(List<ItemStack> stacks, int maxItems) { return storageOps.insertIntoStorageWithOverflow(stacks, maxItems); }
     int insertIntoStorage(List<ItemStack> stacks, int maxItems) { return storageOps.insertIntoStorage(stacks, maxItems); }
     void applyVisualStateInitial() { visuals.applyVisualStateInitial(); }
@@ -995,7 +1222,8 @@ public final class MinionActor {
     @Nullable SkinSource resolveDesiredSkinSource() { return visuals.resolveDesiredSkinSource(); }
     void refreshHologram(boolean skipSendIfClean) { visuals.refreshHologram(skipSendIfClean); }
     void flushDirtyNodePackets() { visuals.flushDirtyNodePackets(); }
-    void publishChange(boolean refreshHolo) { visuals.publishChange(refreshHolo); }
+    void publishChange(boolean refreshHolo) { visuals.publishChange(refreshHolo, MinionStorage.DIRTY_CORE); }
+    void publishChange(boolean refreshHolo, int dirtyBits) { visuals.publishChange(refreshHolo, dirtyBits); }
     MinionSnapshot buildSnapshot() { return visuals.buildSnapshot(); }
     @Nullable JobSpec resolveJobSpec() { return visuals.resolveJobSpec(); }
     void log(UUID actorId, String actorName, MinionLogType type, String detail) { visuals.log(actorId, actorName, type, detail); }

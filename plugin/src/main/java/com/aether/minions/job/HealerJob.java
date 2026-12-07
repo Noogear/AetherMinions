@@ -3,6 +3,7 @@ package com.aether.minions.job;
 import com.aether.minions.actor.MinionActor;
 import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.MinionSnapshot;
+import com.aether.minions.config.JobBehaviorSpec;
 import com.aether.minions.config.JobSpec;
 import io.papermc.paper.registry.RegistryAccess;
 import io.papermc.paper.registry.RegistryKey;
@@ -76,12 +77,13 @@ public final class HealerJob implements JobStrategy {
         if (center == null) {
             return;
         }
-        JobSpec.JobExtras extras = job.extras();
-        double range = Math.max(extras.healerMinRange(), level.range() + UpgradeModuleService.extraRange(snapshot));
-        double healAmount = extras.healerBaseAmount() + (extras.healerLevelStep() * Math.max(0, level.level() - 1));
+        JobBehaviorSpec.HealerBehavior behavior = job.behaviorAs(
+            JobBehaviorSpec.HealerBehavior.class, JobBehaviorSpec.HealerBehavior.DEFAULT);
+        double range = Math.max(behavior.minRange(), level.range() + UpgradeModuleService.extraRange(snapshot));
+        double healAmount = behavior.baseAmount() + (behavior.levelStep() * Math.max(0, level.level() - 1));
 
         int healedCount = 0;
-        boolean allPlayers = "ALL_PLAYERS".equalsIgnoreCase(extras.healerTargetMode());
+        boolean allPlayers = "ALL_PLAYERS".equalsIgnoreCase(behavior.targetMode());
         List<BlockPos> points = new ArrayList<>();
         for (Entity entity : world.getNearbyEntities(center, range, range, range)) {
             if (!(entity instanceof Player player) || !player.isValid() || player.isDead()) {
@@ -97,13 +99,13 @@ public final class HealerJob implements JobStrategy {
                 player.setHealth(Math.min(maxHealth, player.getHealth() + healAmount));
                 acted = true;
             }
-            int foodGain = extras.healerFoodRestore();
+            int foodGain = behavior.foodRestore();
             if (foodGain > 0 && player.getFoodLevel() < 20) {
                 player.setFoodLevel(Math.min(20, player.getFoodLevel() + foodGain));
                 acted = true;
             }
-            List<JobSpec.HealerEffectSpec> customEffects = extras.healerEffects();
-            for (JobSpec.HealerEffectSpec eff : customEffects) {
+            List<JobBehaviorSpec.HealerEffectSpec> customEffects = behavior.effects();
+            for (JobBehaviorSpec.HealerEffectSpec eff : customEffects) {
                 if (level.level() >= eff.minLevel() && eff.durationTicks() > 0) {
                     PotionEffectType type = resolvePotionEffect(eff.potionEffect());
                     if (type != null) {

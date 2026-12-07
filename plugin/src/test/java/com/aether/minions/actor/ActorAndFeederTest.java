@@ -166,12 +166,43 @@ class ActorAndFeederTest {
             CountDownLatch paidFailLatch = new CountDownLatch(1);
             final MinionActor.UpgradeResult[] paidRes = new MinionActor.UpgradeResult[1];
             shard.execute(() -> {
-                paidRes[0] = hungryMiner.upgrade(ownerProxy);
-                paidFailLatch.countDown();
+                hungryMiner.upgrade(ownerProxy, Runnable::run, () -> true).thenAccept(result -> {
+                    paidRes[0] = result;
+                    paidFailLatch.countDown();
+                });
             });
             assertTrue(paidFailLatch.await(3, TimeUnit.SECONDS));
             assertFalse(paidRes[0].success());
             assertEquals("upgrade.no-money", paidRes[0].messageKey());
+
+            var wallet = org.mockito.Mockito.mock(VaultEconomyBridge.class);
+            services.economy = wallet;
+            var active = new java.util.concurrent.atomic.AtomicBoolean(true);
+            var refunds = new AtomicInteger();
+            org.mockito.Mockito.when(wallet.withdrawRefundable(org.mockito.ArgumentMatchers.eq(ownerProxy),
+                    org.mockito.ArgumentMatchers.anyDouble())).thenAnswer(call -> {
+                assertFalse(shard.inEventLoop(), "Vault must run off the actor shard");
+                active.set(false);
+                return (java.util.function.BooleanSupplier) () -> {
+                    refunds.incrementAndGet();
+                    return true;
+                };
+            });
+            var global = new java.util.concurrent.LinkedBlockingQueue<Runnable>();
+            var upgrade = new java.util.concurrent.CompletableFuture<MinionActor.UpgradeResult>();
+            int previous = hungryMiner.snapshot().level();
+            shard.execute(() -> hungryMiner.upgrade(ownerProxy, global::add, active::get).thenAccept(upgrade::complete));
+            Runnable debit = global.poll(3, TimeUnit.SECONDS);
+            assertNotNull(debit);
+            org.mockito.Mockito.verifyNoInteractions(wallet);
+            debit.run();
+            Runnable refund = global.poll(3, TimeUnit.SECONDS);
+            assertNotNull(refund);
+            assertEquals(0, refunds.get());
+            refund.run();
+            assertEquals("upgrade.changed", upgrade.get(3, TimeUnit.SECONDS).messageKey());
+            assertEquals(previous, hungryMiner.snapshot().level());
+            assertEquals(1, refunds.get());
         } finally {
             shards.shutdownAll(1500L);
         }
@@ -182,7 +213,7 @@ class ActorAndFeederTest {
         final OnlineOwnerRegistry owners = new OnlineOwnerRegistry();
         final LoadedChunkRegistry chunks = new LoadedChunkRegistry();
         final WorthService worth;
-        final VaultEconomyBridge economy = new VaultEconomyBridge();
+        VaultEconomyBridge economy = new VaultEconomyBridge();
         final List<MinionActor> actors = new CopyOnWriteArrayList<>();
         final List<MinionLogEntry> logs = new CopyOnWriteArrayList<>();
 

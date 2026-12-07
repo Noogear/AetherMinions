@@ -4,6 +4,7 @@ import com.aether.common.cooldown.CooldownManager;
 import com.aether.minions.actor.MinionActor;
 import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.MinionSnapshot;
+import com.aether.minions.config.JobBehaviorSpec;
 import com.aether.minions.config.JobSpec;
 import org.bukkit.plugin.Plugin;
 
@@ -77,10 +78,11 @@ public final class FeederJob implements JobStrategy {
         BlockPos origin = snapshot.position();
         int effectiveRange = level.range() + UpgradeModuleService.extraRange(snapshot);
         double rangeSq = (double) effectiveRange * (double) effectiveRange;
-        JobSpec.JobExtras extras = job.extras();
-        boolean fullMode = "FULL".equalsIgnoreCase(extras.feederMode());
-        int fixedFeedAmount = extras.feederFixedAmount() > 0
-            ? extras.feederFixedAmount()
+        JobBehaviorSpec.FeederBehavior behavior = job.behaviorAs(
+            JobBehaviorSpec.FeederBehavior.class, JobBehaviorSpec.FeederBehavior.DEFAULT);
+        boolean fullMode = "FULL".equalsIgnoreCase(behavior.mode());
+        int fixedFeedAmount = behavior.fixedAmount() > 0
+            ? behavior.fixedAmount()
             : Math.max(10, level.level() * 10);
 
         List<BlockPos> points = new ArrayList<>();
@@ -98,7 +100,7 @@ public final class FeederJob implements JobStrategy {
                 continue;
             }
             candidatesScanned++;
-            if (!extras.feederFeedOtherFeeders() && "feeder".equalsIgnoreCase(candidate.strategy().id())) {
+            if (!behavior.feedOtherFeeders() && "feeder".equalsIgnoreCase(candidate.strategy().id())) {
                 skippedOtherFeeder++;
                 continue;
             }

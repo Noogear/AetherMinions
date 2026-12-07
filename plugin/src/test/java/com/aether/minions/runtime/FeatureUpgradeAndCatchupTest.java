@@ -73,12 +73,14 @@ class FeatureUpgradeAndCatchupTest {
         assertEquals(1, UpgradeModuleService.unlockedSlotCount(1));
         assertEquals(2, UpgradeModuleService.unlockedSlotCount(2));
         assertEquals(3, UpgradeModuleService.unlockedSlotCount(3));
-        assertEquals(3, UpgradeModuleService.unlockedSlotCount(10));
+        assertEquals(4, UpgradeModuleService.unlockedSlotCount(4));
+        assertEquals(4, UpgradeModuleService.unlockedSlotCount(10));
 
         assertNotNull(UpgradeModuleService.find("compactor"));
         assertNotNull(UpgradeModuleService.find("auto_smelter"));
         assertNotNull(UpgradeModuleService.find("auto_seller"));
         assertNotNull(UpgradeModuleService.find("range_expander"));
+        assertNotNull(UpgradeModuleService.find("storage_expander"));
         assertNotNull(UpgradeModuleService.find("fuel_coal"));
         assertNotNull(UpgradeModuleService.find("fuel_lava"));
         assertNotNull(UpgradeModuleService.find("fuel_plasma"));
@@ -120,6 +122,7 @@ class FeatureUpgradeAndCatchupTest {
             false,
             base.gameplay().disableTalk(),
             base.gameplay().disableArmAnimation(),
+            base.gameplay().smartHandInteract(),
             base.gameplay().talkDurationSeconds(),
             base.gameplay().teleportPrice(),
             base.gameplay().maxChestLinkDistance(),
@@ -143,7 +146,6 @@ class FeatureUpgradeAndCatchupTest {
             base.gameplay().minPlacementDistance(),
             base.gameplay().auditLogRetentionDays(),
             base.gameplay().auditLogMaxRows(),
-            base.gameplay().preferDialog(),
             base.gameplay().allowOfflineTrust(),
             base.gameplay().minActionIntervalTicks(),
             base.gameplay().hungerCostPerCycle(),
@@ -155,15 +157,15 @@ class FeatureUpgradeAndCatchupTest {
             base.commands(),
             base.database(),
             base.performance(),
+            base.balance(),
             gpEnabled,
+            base.featurePermissions(),
             base.hologram(),
             base.defaults(),
             base.worldFilter(),
             base.placeLimits(),
             base.hooks(),
             base.defaultPlaceItem(),
-            base.smeltConversions(),
-            base.feedFoods(),
             base.protection(),
             base.numberFormatting()
         );
@@ -204,6 +206,7 @@ class FeatureUpgradeAndCatchupTest {
                 0.15,
                 2.5,
                 5,
+                4.0,
                 com.aether.minions.config.UpgradesConfig.defaults().modules(),
                 com.aether.minions.config.UpgradesConfig.defaults().compactorRecipes()
             );

@@ -4,7 +4,7 @@ import com.aether.item.CustomBlockRegistry;
 import com.aether.minions.actor.MinionActor;
 import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.MinionSnapshot;
-import com.aether.packet.PacketItemFactory;
+import com.aether.minions.config.JobBehaviorSpec;
 import com.aether.minions.config.JobSpec;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -71,7 +71,8 @@ public final class FarmerJob implements JobStrategy {
             return;
         }
 
-        JobSpec.JobExtras extras = job.extras();
+        JobBehaviorSpec.FarmerBehavior behavior = job.behaviorAs(
+            JobBehaviorSpec.FarmerBehavior.class, JobBehaviorSpec.FarmerBehavior.DEFAULT);
         Player owner = Bukkit.getPlayer(snapshot.ownerId());
         int range = level.range() + UpgradeModuleService.extraRange(snapshot);
         List<Block> cropsToHarvest = new ArrayList<>();
@@ -102,8 +103,8 @@ public final class FarmerJob implements JobStrategy {
                             continue;
                         }
                     }
-                    if (extras.harvestTallCrops() && isTallCropBase(cropMat)) {
-                        for (int dy = extras.farmerTallCropMaxHeight(); dy >= 1; dy--) {
+                    if (behavior.harvestTallCrops() && behavior.tallCrops().contains(cropMat)) {
+                        for (int dy = behavior.tallCropMaxHeight(); dy >= 1; dy--) {
                             Block upper = world.getBlockAt(tx, origin.y() + dy, tz);
                             Material upMat = upper.getType();
                             if (upMat == cropMat
@@ -122,11 +123,11 @@ public final class FarmerJob implements JobStrategy {
                     }
                 }
 
-                if (extras.tillSoil() && cropMat.isAir()) {
+                if (behavior.tillSoil() && cropMat.isAir()) {
                     Block below = world.getBlockAt(tx, origin.y() - 1, tz);
                     Material belowMat = below.getType();
-                    boolean soilMatched = extras.soilTargets().contains(belowMat.name());
-                    if (extras.soilFilterMode().allows(soilMatched)
+                    boolean soilMatched = behavior.soilTargets().contains(belowMat.name());
+                    if (behavior.soilFilterMode().allows(soilMatched)
                         && belowMat != Material.FARMLAND
                         && RegionJobSupport.canPlaceBlock(services, snapshot, owner, below)) {
                         soilsToTill.add(below);
@@ -148,7 +149,7 @@ public final class FarmerJob implements JobStrategy {
 
         for (Block soil : soilsToTill) {
             soil.setType(Material.FARMLAND, false);
-            if (extras.hydrateFarmland() && soil.getBlockData() instanceof Farmland farmland) {
+            if (behavior.hydrateFarmland() && soil.getBlockData() instanceof Farmland farmland) {
                 farmland.setMoisture(farmland.getMaximumMoisture());
                 soil.setBlockData(farmland, false);
             }
@@ -165,16 +166,16 @@ public final class FarmerJob implements JobStrategy {
                 drops.addAll(RegionJobSupport.breakBlockAndCollectDrops(crop, customId, handTool, true));
             } else {
                 if (mat == Material.SWEET_BERRY_BUSH) {
-                    int minBerries = Math.max(1, extras.sweetBerryMin());
-                    int maxBerries = Math.max(minBerries, extras.sweetBerryMax());
+                    int minBerries = Math.max(1, behavior.sweetBerryMin());
+                    int maxBerries = Math.max(minBerries, behavior.sweetBerryMax());
                     int berryCount = minBerries == maxBerries
                         ? minBerries
                         : ThreadLocalRandom.current().nextInt(minBerries, maxBerries + 1);
-                    drops.add(new ItemStack(Material.SWEET_BERRIES, berryCount));
+                    drops.add(ItemStack.of(Material.SWEET_BERRIES, berryCount));
                 } else {
                     drops.addAll(crop.getDrops(handTool));
                 }
-                resetOrClearCrop(crop, mat, extras.replantCrops());
+                resetOrClearCrop(crop, mat, behavior);
             }
             if (points.size() < 24) {
                 points.add(new BlockPos(origin.world(), crop.getX(), crop.getY(), crop.getZ()));
@@ -188,10 +189,6 @@ public final class FarmerJob implements JobStrategy {
             services, world, snapshot, job, level, owner, drops
         );
         actor.submitWorkOutcome(WorkOutcome.processed(cropsToHarvest.size(), processed, exp, points, !cropsToHarvest.isEmpty()));
-    }
-
-    private static boolean isTallCropBase(Material mat) {
-        return mat == Material.SUGAR_CANE || mat == Material.CACTUS || mat == Material.BAMBOO;
     }
 
     private static boolean isHarvestableCrop(Block block, Material mat) {
@@ -211,8 +208,8 @@ public final class FarmerJob implements JobStrategy {
         return false;
     }
 
-    private static void resetOrClearCrop(Block crop, Material mat, boolean replantCrops) {
-        if (isTallCropBase(mat) || mat == Material.MELON || mat == Material.PUMPKIN || mat == Material.TORCHFLOWER) {
+    private static void resetOrClearCrop(Block crop, Material mat, JobBehaviorSpec.FarmerBehavior behavior) {
+        if (behavior.tallCrops().contains(mat) || mat == Material.MELON || mat == Material.PUMPKIN || mat == Material.TORCHFLOWER) {
             crop.setType(Material.AIR, true);
             return;
         }
@@ -222,7 +219,7 @@ public final class FarmerJob implements JobStrategy {
                 up.setType(Material.AIR, false);
             }
         }
-        if (replantCrops && crop.getBlockData() instanceof Ageable ageable) {
+        if (behavior.replantCrops() && crop.getBlockData() instanceof Ageable ageable) {
             ageable.setAge(mat == Material.SWEET_BERRY_BUSH ? 1 : 0);
             crop.setBlockData(ageable, true);
         } else {

@@ -1,16 +1,12 @@
 # 工偶内部仓库
-# 数据源: minions:storage (条目自动使用仓库内物品原型)
-# 菜单占位符: {name}, {items}, {max_items}, {level}, {max_level}, {status} 等 (完整工偶变量见 minion.yml)
-# 条目占位符: {amount}
-# 分页占位符: {page.current}, {page.total}, {page.has_prev}, {page.has_next}
-# 动作: call: take-item [1|stack|all|sell] / call: take-item-one / call: take-item-stack /
-#       call: take-item-all / call: sell-item / call: drop-all / call: smelt-all /
-#       call: take-all / call: sell-all / page: prev / page: next / back
+# 列表数据绑定: minions:storage（自动显示仓库内物品原型并追加下方 lore）
+# 菜单占位符: {name}, {items}, {items_formatted}, {max_items}, {max_items_formatted}, {total_worth}
+# 条目占位符: {amount}, {unit_price}, {total_price}
+# 编辑提示: layout 每行固定 9 列；<lang:...> 对应 lang/*.yml；sound: preset:... 对应 settings/cosmetics.yml
 title: '<lang:ui-menus.storage.title>'
 title-update: 0
 options:
   min-click-delay: 100
-  shared-pane: false
 events:
   open:
   - 'sound: preset:menu-open'
@@ -42,12 +38,13 @@ icons:
       right:
       - 'sound: preset:ui-click'
       - 'call: take-item stack'
-      shift-right:
+      shift-left,shift-right:
       - 'sound: preset:ui-click'
-      - 'call: take-item all'
-      shift-left:
-      - 'sound: preset:ui-click'
-      - 'call: sell-item'
+      - condition: '{click} == SHIFT_LEFT'
+        actions:
+        - 'call: sell-item'
+        deny:
+        - 'call: take-item all'
   X:
     display:
       material: BARRIER
@@ -63,7 +60,7 @@ icons:
     actions:
       all:
       - 'sound: preset:ui-click'
-      - 'call: drop-all'
+      - 'open: confirm drop-all <lang:ui-menus.confirm.drop-all-title> <lang:ui-menus.confirm.drop-all-body> danger'
   S:
     display:
       material: BLAST_FURNACE
@@ -90,10 +87,23 @@ icons:
       name: '<lang:ui-menus.storage.sell-all-name>'
       lore:
       - '<lang:ui-menus.storage.sell-all-lore>'
+    icons:
+    - condition: '{state} == confirm'
+      display:
+        glow: true
+        name: '<lang:ui-menus.confirm.inline-sell-all>'
+        lore:
+        - '<lang:ui-menus.confirm.sell-all-body>'
+        - '<lang:ui-menus.confirm.inline-lore>'
+      actions:
+        all:
+        - 'clear-state'
+        - 'sound: preset:ui-click'
+        - 'call: sell-all'
     actions:
       all:
       - 'sound: preset:ui-click'
-      - 'call: sell-all'
+      - 'state: confirm'
   '<':
     icons:
     - condition: '{page.has_prev} == false'

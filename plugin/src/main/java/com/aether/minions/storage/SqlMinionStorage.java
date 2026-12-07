@@ -48,6 +48,7 @@ public final class SqlMinionStorage implements MinionStorage {
     private final Path dataRoot;
     private final DatabaseConfig dbConfig;
     private final Executor ioExecutor;
+    private final @Nullable com.aether.loop.BackgroundIoExecutor sqliteWriter;
     private final String minionsTable;
     private final String upgradesTable;
     private final String storageTable;
@@ -57,9 +58,11 @@ public final class SqlMinionStorage implements MinionStorage {
     public SqlMinionStorage(File dataFolder, DatabaseConfig settings, Executor ioExecutor) {
         Objects.requireNonNull(dataFolder, "dataFolder");
         Objects.requireNonNull(settings, "settings");
-        this.ioExecutor = Objects.requireNonNull(ioExecutor, "ioExecutor");
-        this.dataRoot = dataFolder.toPath();
         this.dbConfig = settings.withDefaultPrefix("aetherminions_");
+        this.sqliteWriter = "SQLITE".equals(dbConfig.normalizedType())
+                ? new com.aether.loop.BackgroundIoExecutor("AetherMinions-SQLite", 1) : null;
+        this.ioExecutor = sqliteWriter != null ? sqliteWriter : Objects.requireNonNull(ioExecutor, "ioExecutor");
+        this.dataRoot = dataFolder.toPath();
         this.database = new AetherDatabase(dataFolder.toPath(), dbConfig, "AetherMinionsPool");
         this.minionsTable = database.table("minions");
         this.upgradesTable = database.table("upgrades");
@@ -103,24 +106,6 @@ public final class SqlMinionStorage implements MinionStorage {
                         public void apply(Connection conn, SqlDialect dialect, String prefix) throws SQLException {
                             try (Statement st = conn.createStatement()) {
                                 createSchema(st, dialect);
-                            }
-                        }
-                    },
-                    new SchemaMigration() {
-                        @Override
-                        public int version() {
-                            return 2;
-                        }
-
-                        @Override
-                        public void apply(Connection conn, SqlDialect dialect, String prefix) throws SQLException {
-                            try (Statement st = conn.createStatement()) {
-                                if (!SchemaMigrator.columnExists(conn, minionsTable, "custom_tool")) {
-                                    st.execute("ALTER TABLE " + minionsTable + " ADD COLUMN custom_tool " + dialect.blobType());
-                                }
-                                if (!SchemaMigrator.columnExists(conn, minionsTable, "last_work_at")) {
-                                    st.execute("ALTER TABLE " + minionsTable + " ADD COLUMN last_work_at BIGINT NOT NULL DEFAULT 0");
-                                }
                             }
                         }
                     }
@@ -180,13 +165,14 @@ public final class SqlMinionStorage implements MinionStorage {
               entry_id VARCHAR(36) PRIMARY KEY,
               minion_id VARCHAR(36) NOT NULL,
               item_bytes %s NOT NULL,
-              amount INT NOT NULL
+              amount INT NOT NULL,
+              recovery_escrow BOOLEAN NOT NULL DEFAULT FALSE,
+              review_required BOOLEAN NOT NULL DEFAULT FALSE
             )
             """.formatted(storageTable, blob));
-        try {
-            st.execute("CREATE INDEX idx_" + storageTable + "_minion ON " + storageTable + "(minion_id)");
-        } catch (SQLException ignored) {
-        }
+        SchemaMigrator.ensureIndex(st.getConnection(), dialect, storageTable, "idx_" + storageTable + "_minion", false, "minion_id");
+        SchemaMigrator.ensureIndex(st.getConnection(), dialect, minionsTable, "idx_" + minionsTable + "_owner", false, "owner_id");
+        SchemaMigrator.ensureIndex(st.getConnection(), dialect, minionsTable, "idx_" + minionsTable + "_world_pos", false, "world", "x", "z");
 
         st.execute("""
             CREATE TABLE IF NOT EXISTS %s (
@@ -209,10 +195,8 @@ public final class SqlMinionStorage implements MinionStorage {
               created_at BIGINT NOT NULL
             )
             """.formatted(logsTable, autoId));
-        try {
-            st.execute("CREATE INDEX idx_" + logsTable + "_owner_time ON " + logsTable + "(owner_id, created_at DESC)");
-        } catch (SQLException ignored) {
-        }
+        SchemaMigrator.ensureIndex(st.getConnection(), dialect, logsTable, "idx_" + logsTable + "_owner_time",
+                false, "owner_id", "created_at DESC");
     }
 
     @Override
@@ -229,7 +213,9 @@ public final class SqlMinionStorage implements MinionStorage {
             }
 
             Map<UUID, List<MinionStorageEntry>> storageByMinion = new HashMap<>();
-            try (PreparedStatement ps = conn.prepareStatement("SELECT entry_id, minion_id, item_bytes, amount FROM " + storageTable);
+            Map<UUID, List<MinionStorageEntry>> escrowByMinion = new HashMap<>();
+            Map<UUID, List<MinionStorageEntry>> reviewByMinion = new HashMap<>();
+            try (PreparedStatement ps = conn.prepareStatement("SELECT entry_id, minion_id, item_bytes, amount, recovery_escrow, review_required FROM " + storageTable);
                  ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     UUID entryId = UUID.fromString(rs.getString(1));
@@ -240,8 +226,10 @@ public final class SqlMinionStorage implements MinionStorage {
                         try {
                             ItemStack item = InventorySerializer.deserializeItem(raw);
                             if (item != null) {
-                                storageByMinion.computeIfAbsent(minionId, ignored -> new ArrayList<>())
-                                    .add(new MinionStorageEntry(entryId, item, amount));
+                                MinionStorageEntry entry = new MinionStorageEntry(entryId, item, amount, raw);
+                                var inventory = rs.getBoolean(6) ? reviewByMinion : rs.getBoolean(5) ? escrowByMinion : storageByMinion;
+                                inventory.computeIfAbsent(minionId, ignored -> new ArrayList<>())
+                                    .add(entry);
                             }
                         } catch (Throwable ignored) {
                         }
@@ -308,7 +296,9 @@ public final class SqlMinionStorage implements MinionStorage {
                         storageByMinion.getOrDefault(id, List.of()),
                         customTool,
                         lastWorkAt,
-                        upgradesByMinion.getOrDefault(id, List.of())
+                        upgradesByMinion.getOrDefault(id, List.of()),
+                        escrowByMinion.getOrDefault(id, List.of()),
+                        reviewByMinion.getOrDefault(id, List.of())
                     ));
                 }
             }
@@ -321,8 +311,14 @@ public final class SqlMinionStorage implements MinionStorage {
         if (minions == null || minions.isEmpty()) {
             return CompletableFuture.completedFuture(null);
         }
-        List<StoredMinion> snapshot = List.copyOf(minions);
-        return CompletableFuture.runAsync(() -> withTransaction(conn -> {
+        List<StoredMinion> pending = List.copyOf(minions);
+        return CompletableFuture.runAsync(() -> pending.stream()
+                .gather(java.util.stream.Gatherers.windowFixed(256))
+                .forEach(this::saveChunk), ioExecutor);
+    }
+
+    private void saveChunk(List<StoredMinion> snapshot) {
+        withTransaction(conn -> {
             String upsertSql = database.dialect().upsertSql(
                 minionsTable,
                 List.of(
@@ -342,13 +338,21 @@ public final class SqlMinionStorage implements MinionStorage {
 
             try (PreparedStatement ps = conn.prepareStatement(upsertSql);
                  PreparedStatement delStorage = conn.prepareStatement("DELETE FROM " + storageTable + " WHERE minion_id = ?");
-                 PreparedStatement insStorage = conn.prepareStatement("INSERT INTO " + storageTable + " (entry_id, minion_id, item_bytes, amount) VALUES (?, ?, ?, ?)");
+                 PreparedStatement insStorage = conn.prepareStatement("INSERT INTO " + storageTable + " (entry_id, minion_id, item_bytes, amount, recovery_escrow, review_required) VALUES (?, ?, ?, ?, ?, ?)");
                  PreparedStatement delTrusted = conn.prepareStatement("DELETE FROM " + trustedTable + " WHERE minion_id = ?");
                  PreparedStatement insTrusted = conn.prepareStatement("INSERT INTO " + trustedTable + " (minion_id, player_id) VALUES (?, ?)");
                  PreparedStatement delUpgrades = conn.prepareStatement("DELETE FROM " + upgradesTable + " WHERE minion_id = ?");
                  PreparedStatement insUpgrades = conn.prepareStatement("INSERT INTO " + upgradesTable + " (minion_id, slot_index, module_id, item_bytes, expire_at) VALUES (?, ?, ?, ?, ?)")) {
 
+                boolean hasStorageBatch = false;
+                boolean hasStorageInsert = false;
+                boolean hasTrustedBatch = false;
+                boolean hasTrustedInsert = false;
+                boolean hasUpgradesBatch = false;
+                boolean hasUpgradesInsert = false;
+
                 for (StoredMinion m : snapshot) {
+                    int mask = m.dirtyMask() == 0 ? DIRTY_ALL : m.dirtyMask();
                     ps.setString(1, m.id().toString());
                     ps.setString(2, m.ownerId().toString());
                     ps.setString(3, m.ownerName());
@@ -389,50 +393,73 @@ public final class SqlMinionStorage implements MinionStorage {
                     ps.addBatch();
 
                     String idStr = m.id().toString();
-                    delStorage.setString(1, idStr);
-                    delStorage.addBatch();
-                    for (MinionStorageEntry entry : m.storage()) {
-                        if (entry.amount() <= 0) continue;
-                        byte[] bytes = InventorySerializer.serializeItem(entry.prototype());
-                        if (bytes == null) continue;
-                        insStorage.setString(1, entry.entryId().toString());
-                        insStorage.setString(2, idStr);
-                        insStorage.setBytes(3, bytes);
-                        insStorage.setInt(4, entry.amount());
-                        insStorage.addBatch();
+                    if ((mask & DIRTY_STORAGE) != 0) {
+                        delStorage.setString(1, idStr);
+                        delStorage.addBatch();
+                        hasStorageBatch = true;
+                        hasStorageInsert |= storeItems(insStorage, idStr, m.storage(), false, false);
+                        hasStorageInsert |= storeItems(insStorage, idStr, m.recoveryEscrow(), true, false);
+                        hasStorageInsert |= storeItems(insStorage, idStr, m.reviewEscrow(), true, true);
                     }
 
-                    delTrusted.setString(1, idStr);
-                    delTrusted.addBatch();
-                    for (UUID trusted : m.trustedPlayers()) {
-                        insTrusted.setString(1, idStr);
-                        insTrusted.setString(2, trusted.toString());
-                        insTrusted.addBatch();
+                    if ((mask & DIRTY_TRUSTED) != 0) {
+                        delTrusted.setString(1, idStr);
+                        delTrusted.addBatch();
+                        hasTrustedBatch = true;
+                        for (UUID trusted : m.trustedPlayers()) {
+                            insTrusted.setString(1, idStr);
+                            insTrusted.setString(2, trusted.toString());
+                            insTrusted.addBatch();
+                            hasTrustedInsert = true;
+                        }
                     }
 
-                    delUpgrades.setString(1, idStr);
-                    delUpgrades.addBatch();
-                    if (m.upgrades() != null) {
-                        for (MinionUpgradeEntry upg : m.upgrades()) {
-                            insUpgrades.setString(1, idStr);
-                            insUpgrades.setInt(2, upg.slotIndex());
-                            insUpgrades.setString(3, upg.moduleId());
-                            insUpgrades.setBytes(4, upg.itemBytes());
-                            insUpgrades.setLong(5, upg.expireAt());
-                            insUpgrades.addBatch();
+                    if ((mask & DIRTY_UPGRADES) != 0) {
+                        delUpgrades.setString(1, idStr);
+                        delUpgrades.addBatch();
+                        hasUpgradesBatch = true;
+                        if (m.upgrades() != null) {
+                            for (MinionUpgradeEntry upg : m.upgrades()) {
+                                insUpgrades.setString(1, idStr);
+                                insUpgrades.setInt(2, upg.slotIndex());
+                                insUpgrades.setString(3, upg.moduleId());
+                                insUpgrades.setBytes(4, upg.itemBytes());
+                                insUpgrades.setLong(5, upg.expireAt());
+                                insUpgrades.addBatch();
+                                hasUpgradesInsert = true;
+                            }
                         }
                     }
                 }
                 ps.executeBatch();
-                delStorage.executeBatch();
-                delTrusted.executeBatch();
-                delUpgrades.executeBatch();
-                insStorage.executeBatch();
-                insTrusted.executeBatch();
-                insUpgrades.executeBatch();
+                if (hasStorageBatch) delStorage.executeBatch();
+                if (hasTrustedBatch) delTrusted.executeBatch();
+                if (hasUpgradesBatch) delUpgrades.executeBatch();
+                if (hasStorageInsert) insStorage.executeBatch();
+                if (hasTrustedInsert) insTrusted.executeBatch();
+                if (hasUpgradesInsert) insUpgrades.executeBatch();
             }
             return null;
-        }), ioExecutor);
+        });
+    }
+
+    private static boolean storeItems(PreparedStatement insStorage, String idStr,
+                                      List<MinionStorageEntry> entries, boolean escrow, boolean review) throws SQLException {
+        boolean any = false;
+        for (MinionStorageEntry entry : entries) {
+            if (entry.amount() <= 0) continue;
+            if (com.aether.item.ItemComponents.isAir(entry.material())) continue;
+            byte[] bytes = entry.serializedBytesReadOnly();
+            insStorage.setString(1, entry.entryId().toString());
+            insStorage.setString(2, idStr);
+            insStorage.setBytes(3, bytes);
+            insStorage.setInt(4, entry.amount());
+            insStorage.setBoolean(5, escrow);
+            insStorage.setBoolean(6, review);
+            insStorage.addBatch();
+            any = true;
+        }
+        return any;
     }
 
     @Override
@@ -461,26 +488,33 @@ public final class SqlMinionStorage implements MinionStorage {
         if (logs == null || logs.isEmpty()) {
             return CompletableFuture.completedFuture(null);
         }
-        List<MinionLogEntry> batch = List.copyOf(logs);
-        return CompletableFuture.runAsync(() -> withTransaction(conn -> {
-            try (PreparedStatement ps = conn.prepareStatement("""
-                     INSERT INTO %s (minion_id, owner_id, actor_id, actor_name, log_type, detail, created_at)
-                     VALUES (?, ?, ?, ?, ?, ?, ?)
-                     """.formatted(logsTable))) {
-                for (MinionLogEntry entry : batch) {
-                    ps.setString(1, entry.minionId().toString());
-                    ps.setString(2, entry.ownerId().toString());
-                    ps.setString(3, entry.actorId().toString());
-                    ps.setString(4, entry.actorName());
-                    ps.setString(5, entry.logType().name());
-                    setNullableString(ps, 6, entry.detail());
-                    ps.setLong(7, entry.timestampMs());
-                    ps.addBatch();
-                }
-                ps.executeBatch();
+        List<MinionLogEntry> all = List.copyOf(logs);
+        return CompletableFuture.runAsync(() -> {
+            String sql = """
+                    INSERT INTO %s (minion_id, owner_id, actor_id, actor_name, log_type, detail, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """.formatted(logsTable);
+            var chunks = all.stream().gather(java.util.stream.Gatherers.windowFixed(256)).iterator();
+            while (chunks.hasNext()) {
+                List<MinionLogEntry> batch = chunks.next();
+                withTransaction(conn -> {
+                    try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                        for (MinionLogEntry entry : batch) {
+                            ps.setString(1, entry.minionId().toString());
+                            ps.setString(2, entry.ownerId().toString());
+                            ps.setString(3, entry.actorId().toString());
+                            ps.setString(4, entry.actorName());
+                            ps.setString(5, entry.logType().name());
+                            setNullableString(ps, 6, entry.detail());
+                            ps.setLong(7, entry.timestampMs());
+                            ps.addBatch();
+                        }
+                        ps.executeBatch();
+                    }
+                    return null;
+                });
             }
-            return null;
-        }), ioExecutor);
+        }, ioExecutor);
     }
 
     @Override
@@ -593,6 +627,7 @@ public final class SqlMinionStorage implements MinionStorage {
 
     @Override
     public void close() {
+        if (sqliteWriter != null) sqliteWriter.shutdownAndAwait(10_000L);
         database.close();
     }
 

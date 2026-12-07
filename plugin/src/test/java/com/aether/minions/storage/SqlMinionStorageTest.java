@@ -93,6 +93,25 @@ class SqlMinionStorageTest {
             assertEquals(1, page1.size());
             assertEquals(MinionLogType.PLACE, page1.get(0).logType());
 
+            // Verify SQL v2 dirty bitmask selective persistence: DIRTY_CORE preserves trusted table without rewriting it
+            MinionStorage.StoredMinion coreOnlyUpdate = new MinionStorage.StoredMinion(
+                minionId, ownerId, "Alice", "miner", "Alice 的二级矿工",
+                new BlockPos("world", 120, 64, -45), MinionFacing.SOUTH,
+                4, 999L, 55, 140, "cyber-knight",
+                new BlockPos("world", 122, 64, -45),
+                new MinionSettings(true, false, true, "CRIT", true),
+                Set.of(), // intentionally empty; DIRTY_TRUSTED is NOT set so existing DB trusted row stays intact
+                List.of(), null, System.currentTimeMillis(), List.of(), List.of(), List.of(),
+                MinionStorage.DIRTY_CORE
+            );
+            storage.saveBatch(List.of(coreOnlyUpdate)).get(5, TimeUnit.SECONDS);
+            MinionStorage.StoredMinion afterCoreOnly = storage.loadAll().get(5, TimeUnit.SECONDS).getFirst();
+            assertEquals("Alice 的二级矿工", afterCoreOnly.customName());
+            assertEquals(4, afterCoreOnly.level());
+            assertEquals(999L, afterCoreOnly.stats());
+            assertTrue(afterCoreOnly.trustedPlayers().contains(friendId),
+                "DIRTY_CORE-only batch must skip deleting/rewriting unmodified trusted child table");
+
             storage.deleteMinion(minionId).get(5, TimeUnit.SECONDS);
             assertTrue(storage.loadAll().get(5, TimeUnit.SECONDS).isEmpty());
         } finally {

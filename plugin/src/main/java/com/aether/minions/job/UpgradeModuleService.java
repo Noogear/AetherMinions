@@ -1,15 +1,21 @@
 package com.aether.minions.job;
 
+import com.aether.runtime.PaperMaterials;
+import com.aether.config.paper.MessageBundle;
+import com.aether.item.GuiItemSpec;
+import com.aether.math.MathEngine;
 import com.aether.minions.api.model.MinionSnapshot;
 import com.aether.minions.api.model.MinionStorageEntry;
 import com.aether.minions.api.model.MinionUpgradeEntry;
+import com.aether.minions.config.UpgradesConfig;
+import com.aether.packet.PacketItemFactory;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
+import com.aether.item.ItemComponents;
 import org.bukkit.persistence.PersistentDataType;
 import org.jetbrains.annotations.Nullable;
 
@@ -22,93 +28,117 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Built-in Paper-native upgrade module & fuel catalog for minion plugin slots.
- * Supports 5 module families: COMPACTOR, AUTO_SMELTER, AUTO_SELLER, FUEL (coal/lava/plasma),
- * and RANGE_EXPANDER, identified via PDC tag or vanilla fuel fallback.
+ * Composable v2 upgrade module & fuel catalog backed by {@code settings/upgrades.yml}.
+ * Eliminates hardcoded module enums and fuel IDs: any module can combine speed, range,
+ * storage capacity, hunger reduction, auto-compact, auto-smelt, auto-sell, duration, and
+ * vanilla material aliases.
  */
 public final class UpgradeModuleService {
 
     public static final NamespacedKey MODULE_KEY = new NamespacedKey("aetherminions", "upgrade_module");
-    public static final int MAX_SLOTS = 3;
-
-    public enum ModuleType {
-        COMPACTOR,
-        AUTO_SMELTER,
-        AUTO_SELLER,
-        FUEL,
-        RANGE_EXPANDER
-    }
+    public static final int DEFAULT_MAX_SLOTS = 4;
 
     public record ModuleSpec(
         String id,
-        ModuleType type,
+        GuiItemSpec itemSpec,
         Material icon,
         String displayName,
         String description,
         long durationMillis,
-        double speedMultiplier,
-        int extraRange
+        List<String> vanillaAliases,
+        UpgradesConfig.ModuleEffects effects
     ) {
-        public boolean isTimed() {
-            return durationMillis > 0L;
-        }
+        public boolean isTimed() { return durationMillis > 0L; }
+        public double speedMultiplier() { return effects.speedMultiplier(); }
+        public int extraRange() { return effects.extraRange(); }
+        public double storageMultiplier() { return effects.storageMultiplier(); }
+        public double hungerCostMultiplier() { return effects.hungerCostMultiplier(); }
+        public boolean autoCompact() { return effects.autoCompact(); }
+        public boolean autoSmelt() { return effects.autoSmelt(); }
+        public boolean autoSell() { return effects.autoSell(); }
     }
-
-    private static volatile int maxSlots = MAX_SLOTS;
-    private static volatile com.aether.math.MathEngine.CompiledMathExpression slotUnlockCompiled =
-        com.aether.minions.config.UpgradesConfig.DEFAULT_SLOT_FORMULA.compileFor("max_slots", "level");
-    private static volatile int maxExtraRangeCap = 2;
-    private static volatile Map<String, ModuleSpec> MODULES = Map.of();
-    private static volatile Map<Material, CompactionRule> COMPACTION_RULES = Map.of();
 
     public record CompactionRule(Material output, int inputPerOutput) {
     }
 
+    private static volatile int maxSlots = DEFAULT_MAX_SLOTS;
+    private static volatile MathEngine.CompiledMathExpression slotUnlockCompiled =
+        UpgradesConfig.DEFAULT_SLOT_FORMULA.compileFor("max_slots", "level");
+    private static volatile double minSpeedMul = 0.25;
+    private static volatile double maxSpeedMul = 2.0;
+    private static volatile int maxExtraRangeCap = 3;
+    private static volatile double maxStorageMulCap = 4.0;
+    private static volatile Map<String, ModuleSpec> MODULES = Map.of();
+    private static volatile Map<Material, ModuleSpec> VANILLA_ALIAS_MAP = Map.of();
+    private static volatile Map<Material, CompactionRule> COMPACTION_RULES = Map.of();
+
     static {
-        applyConfig(com.aether.minions.config.UpgradesConfig.defaults());
+        applyConfig(UpgradesConfig.defaults());
     }
 
-    /** Rebuilds the runtime module catalog and compactor recipes from upgrades.yml on load/reload. */
-    public static void applyConfig(@Nullable com.aether.minions.config.UpgradesConfig cfg) {
-        com.aether.minions.config.UpgradesConfig active = cfg != null ? cfg : com.aether.minions.config.UpgradesConfig.defaults();
-        maxSlots = Math.max(1, Math.min(6, active.maxSlots()));
+    private UpgradeModuleService() {
+    }
+
+    /** Rebuilds runtime module catalog, vanilla alias table, and compactor recipes on load/reload. */
+    public static void applyConfig(@Nullable UpgradesConfig cfg) {
+        UpgradesConfig active = cfg != null ? cfg : UpgradesConfig.defaults();
+        maxSlots = Math.max(1, Math.min(9, active.maxSlots()));
         var formula = active.slotUnlockFormula() != null
             ? active.slotUnlockFormula()
-            : com.aether.minions.config.UpgradesConfig.DEFAULT_SLOT_FORMULA;
+            : UpgradesConfig.DEFAULT_SLOT_FORMULA;
         try {
             slotUnlockCompiled = formula.compileFor("max_slots", "level");
         } catch (Throwable ignored) {
-            slotUnlockCompiled = com.aether.minions.config.UpgradesConfig.DEFAULT_SLOT_FORMULA.compileFor("max_slots", "level");
+            slotUnlockCompiled = UpgradesConfig.DEFAULT_SLOT_FORMULA.compileFor("max_slots", "level");
         }
+        minSpeedMul = active.minSpeedMultiplier();
+        maxSpeedMul = active.maxSpeedMultiplier();
         maxExtraRangeCap = Math.max(0, active.maxExtraRange());
-        double minFuelMul = active.minFuelMultiplier();
-        double maxFuelMul = active.maxFuelMultiplier();
+        maxStorageMulCap = Math.max(1.0, active.maxStorageMultiplier());
 
         Map<String, ModuleSpec> builtModules = new LinkedHashMap<>();
-        for (Map.Entry<String, com.aether.minions.config.UpgradesConfig.ModuleEntry> e : active.modules().entrySet()) {
+        Map<Material, ModuleSpec> builtAliases = new EnumMap<>(Material.class);
+
+        for (Map.Entry<String, UpgradesConfig.ModuleEntry> e : active.modules().entrySet()) {
             String key = e.getKey().trim().toLowerCase(Locale.ROOT);
             var entry = e.getValue();
             if (key.isEmpty() || entry == null) continue;
             long durMs = Math.max(0L, entry.durationSeconds()) * 1000L;
-            double speed = (Double.isFinite(entry.speedMultiplier()) && entry.speedMultiplier() > 0.0)
-                ? Math.max(minFuelMul, Math.min(maxFuelMul, entry.speedMultiplier()))
-                : 1.0;
-            builtModules.put(key, new ModuleSpec(
+            UpgradesConfig.ModuleEffects rawEff = entry.effects() != null ? entry.effects() : UpgradesConfig.ModuleEffects.NONE;
+            double clampedSpeed = Math.max(minSpeedMul, Math.min(maxSpeedMul, rawEff.speedMultiplier()));
+            UpgradesConfig.ModuleEffects eff = new UpgradesConfig.ModuleEffects(
+                clampedSpeed,
+                Math.max(0, rawEff.extraRange()),
+                Math.max(0.1, rawEff.storageMultiplier()),
+                Math.max(0.0, rawEff.hungerCostMultiplier()),
+                rawEff.autoCompact(),
+                rawEff.autoSmelt(),
+                rawEff.autoSell()
+            );
+            ModuleSpec spec = new ModuleSpec(
                 key,
-                entry.resolveType(),
-                entry.resolveIcon(),
-                entry.displayName() != null ? entry.displayName() : key,
-                entry.description() != null ? entry.description() : "",
+                entry.item() != null ? entry.item() : GuiItemSpec.simple("NETHER_STAR"),
+                entry.resolveIconMaterial(),
+                entry.displayName(),
+                entry.description(),
                 durMs,
-                speed,
-                Math.max(0, entry.extraRange())
-            ));
+                entry.vanillaAliases(),
+                eff
+            );
+            builtModules.put(key, spec);
+            for (String alias : entry.vanillaAliases()) {
+                Material m = PaperMaterials.find(alias.trim());
+                if (m != null && m != Material.AIR) {
+                    builtAliases.putIfAbsent(m, spec);
+                }
+            }
         }
         MODULES = Map.copyOf(builtModules);
+        VANILLA_ALIAS_MAP = builtAliases.isEmpty() ? Map.of() : Map.copyOf(builtAliases);
 
         Map<Material, CompactionRule> builtRecipes = new EnumMap<>(Material.class);
-        for (Map.Entry<String, com.aether.minions.config.UpgradesConfig.CompactionEntry> e : active.compactorRecipes().entrySet()) {
-            Material input = Material.matchMaterial(e.getKey().trim());
+        for (Map.Entry<String, UpgradesConfig.CompactionEntry> e : active.compactorRecipes().entrySet()) {
+            Material input = PaperMaterials.find(e.getKey().trim());
             var entry = e.getValue();
             if (input == null || entry == null) continue;
             Material output = entry.resolveOutput();
@@ -116,20 +146,14 @@ public final class UpgradeModuleService {
                 builtRecipes.put(input, new CompactionRule(output, entry.inputPerOutput()));
             }
         }
-        COMPACTION_RULES = Map.copyOf(builtRecipes);
+        COMPACTION_RULES = builtRecipes.isEmpty() ? Map.of() : Map.copyOf(builtRecipes);
     }
 
-    private UpgradeModuleService() {
-    }
-
-    public static Map<String, ModuleSpec> allModules() {
-        return MODULES;
-    }
+    public static Map<String, ModuleSpec> allModules() { return MODULES; }
+    public static int maxSlots() { return maxSlots; }
 
     public static @Nullable ModuleSpec find(@Nullable String id) {
-        if (id == null || id.isBlank()) {
-            return null;
-        }
+        if (id == null || id.isBlank()) return null;
         return MODULES.get(id.trim().toLowerCase(Locale.ROOT));
     }
 
@@ -144,80 +168,107 @@ public final class UpgradeModuleService {
         }
     }
 
-    /** Creates a localized, MiniMessage-rendered tagged module ItemStack. */
+    /** Finds the minimum job level that unlocks 0-based {@code slotIndex} according to the configured formula. */
+    public static int minUnlockLevelForSlot(int slotIndex, int maxJobLevel) {
+        int needed = slotIndex + 1;
+        int cap = Math.max(1, Math.min(100, Math.max(maxJobLevel, maxSlots + 2)));
+        for (int lvl = 1; lvl <= cap; lvl++) {
+            if (unlockedSlotCount(lvl) >= needed) {
+                return lvl;
+            }
+        }
+        return needed;
+    }
+
+    /** Creates a localized, MiniMessage-rendered tagged module ItemStack (supports custom item models). */
     public static ItemStack buildModuleItem(
         ModuleSpec spec,
         int amount,
-        @Nullable com.aether.config.paper.MessageBundle messages
+        @Nullable MessageBundle messages
     ) {
-        ItemStack stack = new ItemStack(spec.icon(), Math.max(1, Math.min(64, amount)));
-        ItemMeta meta = stack.getItemMeta();
-        if (meta != null) {
-            Component nameComp = messages != null
-                ? messages.deserialize(spec.displayName()).decoration(TextDecoration.ITALIC, false)
-                : Component.text(spec.displayName(), NamedTextColor.AQUA).decoration(TextDecoration.ITALIC, false);
-            Component descComp = messages != null
-                ? messages.deserialize(spec.description()).decoration(TextDecoration.ITALIC, false)
-                : Component.text(spec.description(), NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false);
-            Component hintComp = messages != null
-                ? messages.render("ui-labels.upgrade-item-hint").decoration(TextDecoration.ITALIC, false)
-                : Component.text("Place in a minion module slot to activate", NamedTextColor.GREEN).decoration(TextDecoration.ITALIC, false);
-            meta.displayName(nameComp);
-            meta.lore(List.of(descComp, hintComp));
-            meta.getPersistentDataContainer().set(MODULE_KEY, PersistentDataType.STRING, spec.id());
-            stack.setItemMeta(meta);
+        return buildModuleItem(spec, amount, messages, null);
+    }
+
+    public static ItemStack buildModuleItem(
+        ModuleSpec spec,
+        int amount,
+        @Nullable MessageBundle messages,
+        @Nullable PacketItemFactory itemFactory
+    ) {
+        int clampedAmt = Math.max(1, Math.min(64, amount));
+        ItemStack stack;
+        if (itemFactory != null && spec.itemSpec() != null) {
+            stack = itemFactory.toBukkit(spec.itemSpec(), null, (String) null);
+            if (stack == null || stack.getType() == Material.AIR) {
+                stack = ItemStack.of(spec.icon(), clampedAmt);
+            } else {
+                stack.setAmount(clampedAmt);
+            }
+        } else {
+            stack = ItemStack.of(spec.icon(), clampedAmt);
         }
+        Component nameComp = messages != null
+            ? messages.deserialize(spec.displayName()).decoration(TextDecoration.ITALIC, false)
+            : Component.text(spec.displayName(), NamedTextColor.AQUA).decoration(TextDecoration.ITALIC, false);
+        Component descComp = messages != null
+            ? messages.deserialize(spec.description()).decoration(TextDecoration.ITALIC, false)
+            : Component.text(spec.description(), NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false);
+        Component hintComp = messages != null
+            ? messages.render("ui-labels.upgrade-item-hint").decoration(TextDecoration.ITALIC, false)
+            : Component.text("Place in a minion module slot to activate", NamedTextColor.GREEN).decoration(TextDecoration.ITALIC, false);
+        ItemComponents.setCustomName(stack, nameComp);
+        ItemComponents.setLore(stack, List.of(descComp, hintComp));
+        stack.editPersistentDataContainer(pdc -> pdc.set(MODULE_KEY, PersistentDataType.STRING, spec.id()));
         return stack;
     }
 
-    /** Resolves a ModuleSpec from a PDC-tagged item or supported vanilla fuel (COAL_BLOCK / LAVA_BUCKET). */
     public static @Nullable ModuleSpec resolveFromItem(@Nullable ItemStack stack) {
         return resolveFromItem(stack, true);
     }
 
-    /** Resolves a ModuleSpec from a PDC-tagged item or optionally vanilla fuel blocks/buckets. */
+    /** Resolves a ModuleSpec from PDC tag first, then configured {@code vanilla-aliases}. */
     public static @Nullable ModuleSpec resolveFromItem(@Nullable ItemStack stack, boolean allowVanillaFuels) {
         if (stack == null || stack.getType() == Material.AIR || stack.getAmount() <= 0) {
             return null;
         }
-        ItemMeta meta = stack.getItemMeta();
-        if (meta != null) {
-            String tagged = meta.getPersistentDataContainer().get(MODULE_KEY, PersistentDataType.STRING);
-            if (tagged != null) {
-                return find(tagged);
-            }
+        String tagged = stack.getPersistentDataContainer().get(MODULE_KEY, PersistentDataType.STRING);
+        if (tagged != null) {
+            return find(tagged);
         }
         if (!allowVanillaFuels) {
             return null;
         }
-        // Vanilla fuel convenience fallback so players can also burn regular coal blocks / lava buckets
-        return switch (stack.getType()) {
-            case COAL_BLOCK -> find("fuel_coal");
-            case LAVA_BUCKET -> find("fuel_lava");
-            default -> null;
-        };
+        return VANILLA_ALIAS_MAP.get(stack.getType());
     }
 
-    public static int maxSlots() {
-        return maxSlots;
+    public static boolean hasAutoCompact(@Nullable MinionSnapshot snapshot) {
+        return hasEffect(snapshot, ModuleSpec::autoCompact);
     }
 
-    public static boolean hasActiveModule(@Nullable MinionSnapshot snapshot, ModuleType type) {
-        if (snapshot == null || type == null || snapshot.upgrades().isEmpty()) {
+    public static boolean hasAutoSmelt(@Nullable MinionSnapshot snapshot) {
+        return hasEffect(snapshot, ModuleSpec::autoSmelt);
+    }
+
+    public static boolean hasAutoSell(@Nullable MinionSnapshot snapshot) {
+        return hasEffect(snapshot, ModuleSpec::autoSell);
+    }
+
+    private static boolean hasEffect(@Nullable MinionSnapshot snapshot, java.util.function.Predicate<ModuleSpec> predicate) {
+        if (snapshot == null || snapshot.upgrades().isEmpty()) {
             return false;
         }
         long now = System.currentTimeMillis();
         for (MinionUpgradeEntry u : snapshot.upgrades()) {
             if (u.isExpired(now)) continue;
             ModuleSpec spec = find(u.moduleId());
-            if (spec != null && spec.type() == type) {
+            if (spec != null && predicate.test(spec)) {
                 return true;
             }
         }
         return false;
     }
 
-    public static int extraRange(MinionSnapshot snapshot) {
+    public static int extraRange(@Nullable MinionSnapshot snapshot) {
         if (snapshot == null || snapshot.upgrades().isEmpty()) {
             return 0;
         }
@@ -233,57 +284,103 @@ public final class UpgradeModuleService {
         return Math.min(maxExtraRangeCap, bonus);
     }
 
+    public static double speedMultiplier(@Nullable MinionSnapshot snapshot) {
+        if (snapshot == null || snapshot.upgrades().isEmpty()) {
+            return 1.0;
+        }
+        long now = System.currentTimeMillis();
+        double combined = 1.0;
+        for (MinionUpgradeEntry u : snapshot.upgrades()) {
+            if (u.isExpired(now)) continue;
+            ModuleSpec spec = find(u.moduleId());
+            if (spec != null && spec.speedMultiplier() != 1.0) {
+                combined *= spec.speedMultiplier();
+            }
+        }
+        return Math.max(minSpeedMul, Math.min(maxSpeedMul, combined));
+    }
+
+    public static double storageMultiplier(@Nullable MinionSnapshot snapshot) {
+        if (snapshot == null || snapshot.upgrades().isEmpty()) {
+            return 1.0;
+        }
+        long now = System.currentTimeMillis();
+        double combined = 1.0;
+        for (MinionUpgradeEntry u : snapshot.upgrades()) {
+            if (u.isExpired(now)) continue;
+            ModuleSpec spec = find(u.moduleId());
+            if (spec != null && spec.storageMultiplier() != 1.0) {
+                combined *= spec.storageMultiplier();
+            }
+        }
+        return Math.max(0.1, Math.min(maxStorageMulCap, combined));
+    }
+
+    public static double hungerCostMultiplier(@Nullable MinionSnapshot snapshot) {
+        if (snapshot == null || snapshot.upgrades().isEmpty()) {
+            return 1.0;
+        }
+        long now = System.currentTimeMillis();
+        double combined = 1.0;
+        for (MinionUpgradeEntry u : snapshot.upgrades()) {
+            if (u.isExpired(now)) continue;
+            ModuleSpec spec = find(u.moduleId());
+            if (spec != null && spec.hungerCostMultiplier() != 1.0) {
+                combined *= spec.hungerCostMultiplier();
+            }
+        }
+        return Math.max(0.0, Math.min(5.0, combined));
+    }
+
     /**
-     * Compacts eligible entries in-place using standard 9->1 / 4->1 block recipes.
-     * Returns the number of output compacted blocks produced.
+     * Compacts eligible entries in-place using configured recipes (supports multi-stage chains up to 4 passes).
+     * Uses zero-clone {@link MinionStorageEntry} helpers.
      */
     public static int compactStorageInPlace(List<MinionStorageEntry> storage) {
-        if (storage == null || storage.isEmpty()) {
+        if (storage == null || storage.isEmpty() || COMPACTION_RULES.isEmpty()) {
             return 0;
         }
-        int totalProduced = 0;
-        List<ItemStack> newlyProduced = new ArrayList<>();
-        for (int i = storage.size() - 1; i >= 0; i--) {
-            MinionStorageEntry entry = storage.get(i);
-            CompactionRule rule = COMPACTION_RULES.get(entry.prototype().getType());
-            if (rule == null || entry.amount() < rule.inputPerOutput()) {
-                continue;
+        int grandTotal = 0;
+        for (int pass = 0; pass < 4; pass++) {
+            int passProduced = 0;
+            List<ItemStack> newlyProduced = new ArrayList<>();
+            for (int i = storage.size() - 1; i >= 0; i--) {
+                MinionStorageEntry entry = storage.get(i);
+                CompactionRule rule = COMPACTION_RULES.get(entry.material());
+                if (rule == null || entry.amount() < rule.inputPerOutput() || entry.hasComponentOverrides()) {
+                    continue;
+                }
+                int produced = entry.amount() / rule.inputPerOutput();
+                int remainder = entry.amount() % rule.inputPerOutput();
+                if (produced <= 0) continue;
+                passProduced += produced;
+                if (remainder <= 0) {
+                    storage.remove(i);
+                } else {
+                    storage.set(i, entry.withAmount(remainder));
+                }
+                newlyProduced.add(ItemStack.of(rule.output(), produced));
             }
-            // Only compact plain vanilla items without custom meta to avoid destroying custom items
-            if (entry.prototype().hasItemMeta()) {
-                continue;
+            if (passProduced <= 0) {
+                break;
             }
-            int produced = entry.amount() / rule.inputPerOutput();
-            int remainder = entry.amount() % rule.inputPerOutput();
-            if (produced <= 0) {
-                continue;
-            }
-            totalProduced += produced;
-            if (remainder <= 0) {
-                storage.remove(i);
-            } else {
-                storage.set(i, new MinionStorageEntry(entry.entryId(), entry.prototype(), remainder));
-            }
-            ItemStack out = new ItemStack(rule.output(), produced);
-            newlyProduced.add(out);
-        }
-        if (totalProduced > 0) {
+            grandTotal += passProduced;
             for (ItemStack out : newlyProduced) {
                 mergeCompacted(storage, out);
             }
         }
-        return totalProduced;
+        return grandTotal;
     }
 
     private static void mergeCompacted(List<MinionStorageEntry> storage, ItemStack produced) {
         for (int i = 0; i < storage.size(); i++) {
             MinionStorageEntry existing = storage.get(i);
-            if (existing.prototype().isSimilar(produced)) {
-                storage.set(i, new MinionStorageEntry(existing.entryId(), existing.prototype(), existing.amount() + produced.getAmount()));
+            if (existing.isSimilarTo(produced)) {
+                storage.set(i, existing.withAmount(existing.amount() + produced.getAmount()));
                 return;
             }
         }
-        ItemStack proto = new ItemStack(produced.getType(), 1);
+        ItemStack proto = ItemStack.of(produced.getType(), 1);
         storage.add(new MinionStorageEntry(UUID.randomUUID(), proto, produced.getAmount()));
     }
 }

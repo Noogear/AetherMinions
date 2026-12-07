@@ -1,19 +1,28 @@
 name: AetherMinions
 version: '${version}'
 main: com.aether.minions.AetherMinionsPlugin
-api-version: '1.21.4'
+api-version: '26.3'
 folia-supported: true
 authors:
   - AetherMinions
-description: 适配 Paper & Folia 1.21.4+ 的高性能分片异步纯发包工偶插件
+description: 适配 Paper & Folia 26.3+ 的高性能工偶插件
 
 dependencies:
   server:
+    AetherLib: {load: BEFORE, required: true, join-classpath: true}
+    AetherSky:
+      load: BEFORE
+      required: false
+      join-classpath: true
     packetevents:
       load: BEFORE
       required: true
       join-classpath: true
     Vault:
+      load: BEFORE
+      required: false
+      join-classpath: true
+    VaultUnlocked:
       load: BEFORE
       required: false
       join-classpath: true
@@ -67,6 +76,13 @@ permissions:
       aetherminions.bypass.limit: true
       aetherminions.bypass.protection: true
       aetherminions.bypass.teleportcost: true
+      aetherminions.feature.smart-hand: true
+      aetherminions.feature.quick-collect: true
+      aetherminions.feature.quick-sell: true
+      aetherminions.feature.batch-feed: true
+      aetherminions.feature.batch-exp: true
+      aetherminions.feature.batch-toggle: true
+      aetherminions.feature.remote-manage: true
   aetherminions.bypass.limit:
     description: 绕过工偶最大放置数量限制
     default: op
@@ -78,4 +94,25 @@ permissions:
     default: op
   aetherminions.limit.default:
     description: 默认工偶放置上限权限组
+    default: true
+  aetherminions.feature.smart-hand:
+    description: 允许在世界内手持食物或燃料直接右键投喂/充能工偶（当 feature-permissions.enforce 开启时生效）
+    default: true
+  aetherminions.feature.quick-collect:
+    description: 允许通过世界快捷点击一键收取工偶库存与经验
+    default: true
+  aetherminions.feature.quick-sell:
+    description: 允许通过世界快捷点击一键出售工偶库存
+    default: true
+  aetherminions.feature.batch-feed:
+    description: 允许在我的工偶列表中使用一键全部金币喂饱
+    default: true
+  aetherminions.feature.batch-exp:
+    description: 允许在我的工偶列表中使用一键提取全部经验
+    default: true
+  aetherminions.feature.batch-toggle:
+    description: 允许在我的工偶列表中使用一键暂停/恢复全部工偶
+    default: true
+  aetherminions.feature.remote-manage:
+    description: 允许在我的工偶列表中远程打开工偶控制面板
     default: true

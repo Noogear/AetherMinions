@@ -1,11 +1,20 @@
-# 矿工工偶配置（沿朝向直线采矿，支持随等级解锁熔炼、出售与全自动熔炼）
+# ==============================================================================
+# 矿工工偶配置 (v2.0 示范文件)
+# 继承 _base.yml 模板，支持公式成长 + 里程碑外观进化 + 完整手写参考示例（见文末注释）
+# ==============================================================================
+extends: "_base"
 strategy: miner
-translated-name: "矿工工偶"
+display-name: "矿工工偶"
 custom-name: "{owner} 的矿工"
-model-type: ARMOR_STAND
-player-skin: "mirror"
+description:
+  - "<gray>沿朝向直线或矿坑剖面自动挖掘矿石与石材"
+  - "<gray>随等级提升外观进化并解锁一键熔炼 / 全自动熔炼"
+
+model:
+  animation: "swing"
+  idle-head-look: false
+
 shop-price: 1500.0
-show-on-shop: true
 feed-money-price: 50.0
 
 place-item:
@@ -13,22 +22,13 @@ place-item:
   name: "<gradient:#38bdf8:#34d399>{job_name} <gray>[<gold>Lv.{level}<gray>]"
   lore:
     - "<gray>擅长沿朝向直线挖掘矿石与石材"
-    - "<gray>等级越高挖掘范围更广，可解锁自动熔炼"
+    - "<gray>等级越高范围更广、战甲外观同步进化"
     - ""
     - "<gray>当前等级: <gold>{level} <gray>| 饱食度: <green>{hunger}<gray>/<dark_green>{max_hunger}"
     - "<gray>累计开采: <yellow>{stat}"
 
 armor:
   color: "#3BAFDA"
-  helmet:
-    material: "PLAYER_HEAD"
-    skin: "mirror"
-  chestplate:
-    material: "LEATHER_CHESTPLATE"
-  leggings:
-    material: "LEATHER_LEGGINGS"
-  boots:
-    material: "LEATHER_BOOTS"
 
 particle:
   type: "CRIT"
@@ -59,78 +59,98 @@ exp:
   EMERALD_ORE: 10
   ANCIENT_DEBRIS: 20
 
-levels:
-  "1":
-    action-ticks: 70
-    move-ticks: 20
-    talk-ticks: 400
-    max-storage: 128
-    max-hunger: 100
-    range: 3
-    upgrade-price: 0
-    hand:
-      material: "STONE_PICKAXE"
-    drop-exp-chance: 25.0
-    smelt-ability: false
-    sell-ability: false
-    auto-smelt: false
-    auto-sell: false
-    sell-multiplier: 1.0
-    tax-percent: 8.0
-  "2":
-    action-ticks: 55
-    move-ticks: 20
-    talk-ticks: 400
-    max-storage: 256
-    max-hunger: 140
-    range: 4
-    upgrade-price: 2500
-    hand:
-      material: "IRON_PICKAXE"
-    drop-exp-chance: 35.0
-    smelt-ability: true
-    sell-ability: false
-    auto-smelt: false
-    auto-sell: false
-    sell-multiplier: 1.0
-    tax-percent: 6.0
-  "3":
-    action-ticks: 40
-    move-ticks: 20
-    talk-ticks: 400
-    max-storage: 512
-    max-hunger: 180
-    range: 5
-    upgrade-price: 6000
-    hand:
-      material: "DIAMOND_PICKAXE"
-    drop-exp-chance: 50.0
-    smelt-ability: true
-    sell-ability: true
-    auto-smelt: false
-    auto-sell: false
-    sell-multiplier: 1.05
-    tax-percent: 5.0
-  "4":
-    action-ticks: 25
-    move-ticks: 20
-    talk-ticks: 400
-    max-storage: 1024
-    max-hunger: 250
-    range: 6
-    upgrade-price: 15000
-    hand:
-      material: "NETHERITE_PICKAXE"
-    drop-exp-chance: 75.0
-    smelt-ability: true
-    sell-ability: true
-    auto-smelt: true
-    auto-sell: false
-    sell-multiplier: 1.15
-    tax-percent: 3.0
+progression:
+  max-level: 4
+  action-ticks: "max(15, round(70 - (level - 1) * 15))"
+  move-ticks: "20"
+  talk-ticks: "400"
+  max-storage: "round(128 * (2 ^ (level - 1)))"
+  max-hunger: "100 + (level - 1) * 50"
+  range: "2 + level"
+  upgrade-price: "level == 1 ? 0 : round(2500 * (2.45 ^ (level - 2)))"
+  drop-exp-chance: "min(90, 25 + (level - 1) * 15)"
+  sell-multiplier: "1.0 + max(0, level - 2) * 0.05"
+  tax-percent: "max(3.0, 8.0 - (level - 1) * 1.5)"
+  # 里程碑覆盖与外观进化（向下累计生效：Lv.3 换装钻石甲后 Lv.4 自动继承，除非 Lv.4 再次覆盖）
+  overrides:
+    "1":
+      hand: { material: "STONE_PICKAXE" }
+    "2":
+      hand: { material: "IRON_PICKAXE" }
+      smelt-ability: true
+      appearance:
+        model:
+          scale: 1.05
+        armor:
+          chestplate: { material: "IRON_CHESTPLATE" }
+          off-hand: { material: "TORCH" }
+    "3":
+      hand: { material: "DIAMOND_PICKAXE" }
+      sell-ability: true
+      appearance:
+        model:
+          scale: 1.12
+        armor:
+          chestplate: { material: "DIAMOND_CHESTPLATE" }
+          boots: { material: "DIAMOND_BOOTS" }
+          off-hand: { material: "LANTERN" }
+    "4":
+      hand: { material: "NETHERITE_PICKAXE" }
+      auto-smelt: true
+      sell-multiplier: 1.15
+      appearance:
+        model:
+          scale: 1.20
+        armor:
+          chestplate: { material: "NETHERITE_CHESTPLATE" }
+          leggings: { material: "NETHERITE_LEGGINGS" }
+          boots: { material: "NETHERITE_BOOTS" }
+          off-hand: { material: "SOUL_LANTERN" }
+        particle:
+          type: "SOUL_FIRE_FLAME"
+          chance: 75.0
+          count: 3
 
-extras:
-  # 采矿扫描模式: LINE(正前方直线) / FRONT_PLANE(前方3格宽垂直剖面) / CUBE(周围三维矿坑)
-  miner-scan-mode: LINE
-  miner-y-offset: 0
-  miner-plane-height: 3
+behavior:
+  # 采矿扫描模式: LINE（正前方直线）/ FRONT_PLANE（前方垂直剖面）/ CUBE（三维矿坑）
+  scan-mode: LINE
+  y-offset: 0
+  plane-width: 3
+  plane-height: 3
+  max-blocks-per-cycle: 0
+
+# ==============================================================================
+# 【完整手写配置参考示例】
+# 如不想依赖公式或想制作基于 PLAYER / ITEM_DISPLAY 模型的独立工种，可复制本文件并参考以下写法：
+#
+# model:
+#   type: ITEM_DISPLAY          # ARMOR_STAND | PLAYER | ITEM_DISPLAY
+#   scale: 1.0                  # ARMOR_STAND / PLAYER 通用等比缩放（0.15 ~ 6.0）
+#   visible: true               # false = 隐身盔甲架，仅展示穿戴装备/头颅
+#   animation: "mech_pulse"     # 引用 settings/cosmetics.yml -> animations
+#   display:                    # 仅 type: ITEM_DISPLAY 生效（兼容 ce:/ia:/nexo:/oraxen:）
+#     item: { material: "ce:crystal_drill" }
+#     scale: [1.0, 1.0, 1.0]
+#     translation: [0.0, 0.85, 0.0]
+#     rotation: [0.0, 0.0, 0.0]
+#     billboard: VERTICAL
+#     transform: FIXED
+#     interpolation-duration: 3
+#     full-bright: true
+#
+# levels:                       # 也可完全手写每一级数值，与 progression 混用时 levels 优先生效
+#   "1":
+#     action-ticks: 70
+#     max-storage: 128
+#     max-hunger: 100
+#     range: 3
+#     upgrade-price: 0
+#     hand: { material: "STONE_PICKAXE" }
+#     drop-exp-chance: 25.0
+#     smelt-ability: false
+#     sell-ability: false
+#     auto-smelt: false
+#     auto-sell: false
+#     sell-multiplier: 1.0
+#     tax-percent: 8.0
+# ==============================================================================

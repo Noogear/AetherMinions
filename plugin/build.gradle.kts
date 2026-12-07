@@ -1,9 +1,6 @@
-plugins {
-    id("com.gradleup.shadow")
-}
-
 dependencies {
-    implementation(project(":api"))
+    compileOnly(project(":api"))
+    testImplementation(project(":api"))
 
     implementation(platform(libs.aether.bom))
     implementation(libs.aether.protection)
@@ -14,7 +11,7 @@ dependencies {
     implementation(libs.aether.loop)
     implementation(libs.aether.runtime)
     implementation(libs.aether.database)
-    implementation("com.zaxxer:HikariCP") {
+    compileOnly("com.zaxxer:HikariCP") {
         exclude(group = "org.slf4j", module = "slf4j-api")
     }
     implementation(libs.aether.packet)
@@ -24,38 +21,29 @@ dependencies {
     implementation(libs.aether.command)
     implementation(libs.aether.math)
 
+    compileOnly(libs.aether.economy)
+    testImplementation(libs.aether.economy)
+    compileOnly(libs.aether.chests.api)
     compileOnly(libs.paper.api)
     compileOnly(libs.packetevents.spigot)
+    compileOnly(libs.caffeine)
 
     testImplementation(libs.paper.api)
-    testImplementation("org.mockito:mockito-core:5.14.2")
+    testImplementation(libs.caffeine)
+    testImplementation("org.mockito:mockito-core:5.23.0")
     testImplementation(libs.packetevents.spigot)
-    testImplementation("io.netty:netty-buffer:4.1.115.Final")
+    testImplementation("io.netty:netty-buffer:4.2.16.Final")
+    testRuntimeOnly("com.zaxxer:HikariCP:6.2.1")
     testImplementation(libs.sqlite.jdbc)
 }
 
-tasks.named<ProcessResources>("processResources") {
-    filteringCharset = "UTF-8"
-    val props = mapOf("version" to project.version.toString())
-    inputs.properties(props)
-    filesMatching("paper-plugin.yml") {
-        expand(props)
-    }
-}
 
 extra["aetherPluginName"] = "AetherMinions"
-extra["aetherRelocatePrefix"] = "com.aether.minions"
-extra["aetherMainClass"] = "com.aether.minions.AetherMinionsPlugin"
-extra["aetherLoaderClass"] = "com.aether.minions.loader.AetherMinionsLoader"
-extra["aetherLoaderExclude"] = "com/aether/minions/loader/**"
-extra["aetherRelocatePackages"] = listOf("protection", "config", "text", "prompt", "action", "common", "loop", "runtime", "database", "packet", "hook", "item", "gui", "command", "math")
-extra["aetherIncludeSparrow"] = true
-extra["aetherSlimProjects"] = listOf(":api")
+extra["aetherPluginProjects"] = listOf(":api")
 
-val dualPackagingScript = listOf(
-    rootProject.projectDir.resolve(".ci-aetherlib/gradle/aether-dual-packaging.gradle"),
-    rootProject.projectDir.parentFile.resolve("AetherLib/gradle/aether-dual-packaging.gradle"),
-    file(System.getProperty("user.home")).resolve(".m2/repository/com/aether/aether-bom/1.0.0-SNAPSHOT/aether-dual-packaging.gradle")
-).firstOrNull { it.exists() }
-    ?: error("Cannot locate aether-dual-packaging.gradle in .ci-aetherlib, ../AetherLib, or mavenLocal")
-apply(from = dualPackagingScript)
+val convention = listOf(
+    rootProject.file(".ci-aetherlib/gradle/aether-plugin-convention.gradle"),
+    rootProject.projectDir.resolve("../AetherLib/gradle/aether-plugin-convention.gradle"),
+    file(System.getProperty("user.home")).resolve(".m2/repository/com/aether/aether-bom/${libs.versions.aetherLib.get()}/aether-plugin-convention.gradle")
+).first { it.isFile }
+apply(from = convention)

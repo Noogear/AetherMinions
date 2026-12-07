@@ -19,6 +19,12 @@ import java.util.concurrent.CompletableFuture;
  */
 public interface MinionStorage {
 
+    int DIRTY_CORE = 1;
+    int DIRTY_STORAGE = 1 << 1;
+    int DIRTY_TRUSTED = 1 << 2;
+    int DIRTY_UPGRADES = 1 << 3;
+    int DIRTY_ALL = DIRTY_CORE | DIRTY_STORAGE | DIRTY_TRUSTED | DIRTY_UPGRADES;
+
     record StoredMinion(
         UUID id,
         UUID ownerId,
@@ -38,8 +44,41 @@ public interface MinionStorage {
         List<MinionStorageEntry> storage,
         @Nullable byte[] customToolBytes,
         long lastWorkAt,
-        List<MinionUpgradeEntry> upgrades
+        List<MinionUpgradeEntry> upgrades,
+        List<MinionStorageEntry> recoveryEscrow,
+        List<MinionStorageEntry> reviewEscrow,
+        int dirtyMask
     ) {
+        public StoredMinion(
+            UUID id,
+            UUID ownerId,
+            String ownerName,
+            String jobId,
+            String customName,
+            BlockPos position,
+            MinionFacing facing,
+            int level,
+            long stats,
+            int exp,
+            int hunger,
+            @Nullable String skinId,
+            @Nullable BlockPos linkedChest,
+            MinionSettings settings,
+            Set<UUID> trustedPlayers,
+            List<MinionStorageEntry> storage,
+            @Nullable byte[] customToolBytes,
+            long lastWorkAt,
+            List<MinionUpgradeEntry> upgrades,
+            List<MinionStorageEntry> recoveryEscrow,
+            List<MinionStorageEntry> reviewEscrow
+        ) {
+            this(
+                id, ownerId, ownerName, jobId, customName, position, facing, level, stats, exp, hunger,
+                skinId, linkedChest, settings, trustedPlayers, storage, customToolBytes, lastWorkAt,
+                upgrades, recoveryEscrow, reviewEscrow, DIRTY_ALL
+            );
+        }
+
         public StoredMinion(
             UUID id,
             UUID ownerId,
@@ -60,7 +99,7 @@ public interface MinionStorage {
         ) {
             this(
                 id, ownerId, ownerName, jobId, customName, position, facing, level, stats, exp, hunger,
-                skinId, linkedChest, settings, trustedPlayers, storage, null, 0L, List.of()
+                skinId, linkedChest, settings, trustedPlayers, storage, null, 0L, List.of(), List.of(), List.of(), DIRTY_ALL
             );
         }
     }

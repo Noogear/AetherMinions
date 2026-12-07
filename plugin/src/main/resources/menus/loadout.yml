@@ -1,0 +1,250 @@
+# 工偶补给与模块装配界面（合并原模块/燃料槽 + 食物投喂槽 + 金币补满）
+# 占位符: {name}, {level}, {hunger}, {max_hunger}, {feed_price},
+#         {slot_0}~{slot_5}, {slot_0_state}~{slot_5_state}, {slot_0_unlock_lvl}~{slot_5_unlock_lvl}
+# 操作提示: 鼠标抓起模块/燃料（或主手持握）后左键模块槽即可装配，右键卸下常驻模块；
+#           下方喂食区放入 settings/economy.yml 定义的食物后点确认，关闭时未消耗食物自动返还。
+# 编辑提示: layout 每行固定 9 列；sound: preset:... 对应 settings/cosmetics.yml
+title: '<lang:ui-menus.loadout.title>'
+title-update: 0
+options:
+  min-click-delay: 100
+events:
+  open:
+  - 'sound: preset:menu-open'
+  close:
+  - 'sound: preset:menu-close'
+layout:
+- '##1#2#3##'
+- '##4#5#6##'
+- '#########'
+- '#.......#'
+- '##C#G#B##'
+icons:
+  '#':
+    display:
+      material: GRAY_STAINED_GLASS_PANE
+      name: ' '
+      hide-tooltip: true
+  '1':
+    icons:
+    - condition: '{slot_0_state} == disabled'
+      display:
+        material: GRAY_STAINED_GLASS_PANE
+        name: ' '
+        hide-tooltip: true
+    - condition: '{slot_0_state} == locked'
+      display:
+        material: RED_STAINED_GLASS_PANE
+        name: '<lang:ui-menus.loadout.slot-1-name>'
+        lore:
+        - '<lang:ui-menus.loadout.slot-1-lore>'
+    - condition: '{slot_0_state} == installed'
+      display:
+        material: LIME_STAINED_GLASS_PANE
+        glow: true
+        name: '<lang:ui-menus.loadout.slot-1-name>'
+        lore:
+        - '<lang:ui-menus.loadout.slot-1-lore>'
+    display:
+      material: LIGHT_GRAY_STAINED_GLASS_PANE
+      name: '<lang:ui-menus.loadout.slot-1-name>'
+      lore:
+      - '<lang:ui-menus.loadout.slot-1-lore>'
+    actions:
+      left:
+      - 'sound: preset:ui-click'
+      - 'call: install-upgrade 0'
+      right:
+      - 'sound: preset:ui-click'
+      - 'call: remove-upgrade 0'
+  '2':
+    icons:
+    - condition: '{slot_1_state} == disabled'
+      display:
+        material: GRAY_STAINED_GLASS_PANE
+        name: ' '
+        hide-tooltip: true
+    - condition: '{slot_1_state} == locked'
+      display:
+        material: RED_STAINED_GLASS_PANE
+        name: '<lang:ui-menus.loadout.slot-2-name>'
+        lore:
+        - '<lang:ui-menus.loadout.slot-2-lore>'
+    - condition: '{slot_1_state} == installed'
+      display:
+        material: LIME_STAINED_GLASS_PANE
+        glow: true
+        name: '<lang:ui-menus.loadout.slot-2-name>'
+        lore:
+        - '<lang:ui-menus.loadout.slot-2-lore>'
+    display:
+      material: LIGHT_GRAY_STAINED_GLASS_PANE
+      name: '<lang:ui-menus.loadout.slot-2-name>'
+      lore:
+      - '<lang:ui-menus.loadout.slot-2-lore>'
+    actions:
+      left:
+      - 'sound: preset:ui-click'
+      - 'call: install-upgrade 1'
+      right:
+      - 'sound: preset:ui-click'
+      - 'call: remove-upgrade 1'
+  '3':
+    icons:
+    - condition: '{slot_2_state} == disabled'
+      display:
+        material: GRAY_STAINED_GLASS_PANE
+        name: ' '
+        hide-tooltip: true
+    - condition: '{slot_2_state} == locked'
+      display:
+        material: RED_STAINED_GLASS_PANE
+        name: '<lang:ui-menus.loadout.slot-3-name>'
+        lore:
+        - '<lang:ui-menus.loadout.slot-3-lore>'
+    - condition: '{slot_2_state} == installed'
+      display:
+        material: LIME_STAINED_GLASS_PANE
+        glow: true
+        name: '<lang:ui-menus.loadout.slot-3-name>'
+        lore:
+        - '<lang:ui-menus.loadout.slot-3-lore>'
+    display:
+      material: LIGHT_GRAY_STAINED_GLASS_PANE
+      name: '<lang:ui-menus.loadout.slot-3-name>'
+      lore:
+      - '<lang:ui-menus.loadout.slot-3-lore>'
+    actions:
+      left:
+      - 'sound: preset:ui-click'
+      - 'call: install-upgrade 2'
+      right:
+      - 'sound: preset:ui-click'
+      - 'call: remove-upgrade 2'
+  '4':
+    icons:
+    - condition: '{slot_3_state} == disabled'
+      display:
+        material: GRAY_STAINED_GLASS_PANE
+        name: ' '
+        hide-tooltip: true
+    - condition: '{slot_3_state} == locked'
+      display:
+        material: RED_STAINED_GLASS_PANE
+        name: '<lang:ui-menus.loadout.slot-4-name>'
+        lore:
+        - '<lang:ui-menus.loadout.slot-4-lore>'
+    - condition: '{slot_3_state} == installed'
+      display:
+        material: LIME_STAINED_GLASS_PANE
+        glow: true
+        name: '<lang:ui-menus.loadout.slot-4-name>'
+        lore:
+        - '<lang:ui-menus.loadout.slot-4-lore>'
+    display:
+      material: LIGHT_GRAY_STAINED_GLASS_PANE
+      name: '<lang:ui-menus.loadout.slot-4-name>'
+      lore:
+      - '<lang:ui-menus.loadout.slot-4-lore>'
+    actions:
+      left:
+      - 'sound: preset:ui-click'
+      - 'call: install-upgrade 3'
+      right:
+      - 'sound: preset:ui-click'
+      - 'call: remove-upgrade 3'
+  '5':
+    icons:
+    - condition: '{slot_4_state} == disabled'
+      display:
+        material: GRAY_STAINED_GLASS_PANE
+        name: ' '
+        hide-tooltip: true
+    - condition: '{slot_4_state} == locked'
+      display:
+        material: RED_STAINED_GLASS_PANE
+        name: '<lang:ui-menus.loadout.slot-5-name>'
+        lore:
+        - '<lang:ui-menus.loadout.slot-5-lore>'
+    - condition: '{slot_4_state} == installed'
+      display:
+        material: LIME_STAINED_GLASS_PANE
+        glow: true
+        name: '<lang:ui-menus.loadout.slot-5-name>'
+        lore:
+        - '<lang:ui-menus.loadout.slot-5-lore>'
+    display:
+      material: LIGHT_GRAY_STAINED_GLASS_PANE
+      name: '<lang:ui-menus.loadout.slot-5-name>'
+      lore:
+      - '<lang:ui-menus.loadout.slot-5-lore>'
+    actions:
+      left:
+      - 'sound: preset:ui-click'
+      - 'call: install-upgrade 4'
+      right:
+      - 'sound: preset:ui-click'
+      - 'call: remove-upgrade 4'
+  '6':
+    icons:
+    - condition: '{slot_5_state} == disabled'
+      display:
+        material: GRAY_STAINED_GLASS_PANE
+        name: ' '
+        hide-tooltip: true
+    - condition: '{slot_5_state} == locked'
+      display:
+        material: RED_STAINED_GLASS_PANE
+        name: '<lang:ui-menus.loadout.slot-6-name>'
+        lore:
+        - '<lang:ui-menus.loadout.slot-6-lore>'
+    - condition: '{slot_5_state} == installed'
+      display:
+        material: LIME_STAINED_GLASS_PANE
+        glow: true
+        name: '<lang:ui-menus.loadout.slot-6-name>'
+        lore:
+        - '<lang:ui-menus.loadout.slot-6-lore>'
+    display:
+      material: LIGHT_GRAY_STAINED_GLASS_PANE
+      name: '<lang:ui-menus.loadout.slot-6-name>'
+      lore:
+      - '<lang:ui-menus.loadout.slot-6-lore>'
+    actions:
+      left:
+      - 'sound: preset:ui-click'
+      - 'call: install-upgrade 5'
+      right:
+      - 'sound: preset:ui-click'
+      - 'call: remove-upgrade 5'
+  '.':
+    slot-type: virtual-inventory
+    inventory: feed-tray
+  C:
+    display:
+      material: GOLDEN_APPLE
+      name: '<lang:ui-menus.loadout.confirm-feed-name>'
+      lore:
+      - '<lang:ui-menus.loadout.confirm-feed-lore>'
+    actions:
+      all:
+      - 'sound: preset:ui-click'
+      - 'call: confirm-feed'
+  G:
+    display:
+      material: GOLD_INGOT
+      name: '<lang:ui-menus.loadout.feed-money-name>'
+      lore:
+      - '<lang:ui-menus.loadout.feed-money-lore>'
+    actions:
+      all:
+      - 'sound: preset:ui-click'
+      - 'call: feed-money'
+  B:
+    display:
+      material: DARK_OAK_DOOR
+      name: '<lang:ui-menus.loadout.back-name>'
+    actions:
+      all:
+      - 'sound: preset:ui-click'
+      - back

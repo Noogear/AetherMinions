@@ -8,7 +8,6 @@ import com.aether.command.annotation.Command;
 import com.aether.command.annotation.Perm;
 import com.aether.command.annotation.Sub;
 import com.aether.command.argument.ArgumentTypeAdapter;
-import com.aether.command.argument.Suggest;
 import com.aether.item.InventoryDrops;
 import com.aether.minions.api.model.MinionSnapshot;
 import com.aether.minions.config.JobSpec;
@@ -16,7 +15,6 @@ import com.aether.minions.gui.SparrowMenuEngine;
 import com.aether.minions.job.UpgradeModuleService;
 import com.aether.minions.runtime.MinionRuntime;
 import com.aether.minions.service.MinionServiceImpl;
-import net.kyori.adventure.text.Component;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -65,9 +63,7 @@ public final class MinionCommands {
             JobSpec.class,
             ArgumentTypeAdapter.wordBuilder(JobSpec.class)
                 .parse(id -> runtime.config().job(id))
-                .suggestItems(ctx -> runtime.config().jobs().values().stream()
-                    .map(job -> Suggest.mm(job.id(), job.translatedName()))
-                    .toList())
+                .suggestItems(ctx -> runtime.config().jobSuggestions())
                 .onInvalidKey("command.invalid-job", "job")
                 .build()
         );
@@ -75,15 +71,7 @@ public final class MinionCommands {
             UpgradeModuleService.ModuleSpec.class,
             ArgumentTypeAdapter.wordBuilder(UpgradeModuleService.ModuleSpec.class)
                 .parse(UpgradeModuleService::find)
-                .suggestItems(ctx -> {
-                    var messages = runtime.config().messages();
-                    var locale = ctx.locale();
-                    return UpgradeModuleService.allModules().values().stream().map(module -> {
-                        var name = messages.render(locale, "command.module." + module.id());
-                        return name.equals(Component.empty())
-                            ? Suggest.mm(module.id(), module.displayName()) : Suggest.item(module.id(), name);
-                    }).toList();
-                })
+                .suggestItems(ctx -> runtime.config().moduleSuggestions(ctx.locale()))
                 .onInvalidKey("admin.upgrade-unknown", "module")
                 .build()
         );
@@ -132,6 +120,40 @@ public final class MinionCommands {
 
     @Command(name = "${cmd.admin}", aliases = {"${cmd.adminAliases}"}, desc = "${cmd.adminDesc}", autoHelp = true)
     final class AdminCommands {
+
+        @Sub(value = "recovery <minion> <decision>", desc = "command.desc.admin-recovery", category = "admin")
+        @Perm("aetherminions.admin")
+        public void recovery(CommandSender sender, String minionId, String decision) {
+            java.util.UUID minion;
+            try {
+                minion = java.util.UUID.fromString(minionId);
+            } catch (IllegalArgumentException invalid) {
+                sender.sendMessage("Invalid minion UUID.");
+                return;
+            }
+            if (!"release".equals(decision) && !"discard".equals(decision)) {
+                sender.sendMessage("Use release for a failed settlement or discard for a paid settlement.");
+                return;
+            }
+            var actor = runtime.actor(minion);
+            if (actor == null) {
+                sender.sendMessage("Minion not found.");
+                return;
+            }
+            actor.shard().execute(() -> {
+                int entries = actor.resolveSaleReview("release".equals(decision));
+                plugin.getLogger().info(sender.getName() + " recorded " + decision + " for " + entries
+                        + " settlement recovery entries on minion " + minion);
+            });
+        }
+
+        @Sub(value = "test-hook delay <gate> <millis>", desc = "command.desc.test-hook-delay", hidden = true)
+        @Perm("aetherminions.admin.inspect")
+        public void testDelay(CommandSender sender, String gate, int millis) {
+            boolean applied = (gate.equals("minions:upgrade") || gate.equals("minions:storage-sale"))
+                && com.aether.minions.actor.MinionActor.TRANSACTIONS.setTestDelay(gate, millis);
+            sender.sendMessage(applied ? "Test delay set for " + gate : "Test delay unavailable or invalid");
+        }
 
         @Sub(value = "", desc = "command.desc.admin-root")
         @Perm("aetherminions.admin.list")
@@ -202,7 +224,9 @@ public final class MinionCommands {
             @Arg(def = "1", min = 1, max = 2304) int amount
         ) {
             int clampedAmount = Math.max(1, Math.min(runtime.config().main().commands().maxGiveAmount(), amount));
-            ItemStack stack = UpgradeModuleService.buildModuleItem(module, clampedAmount, runtime.config().messages());
+            ItemStack stack = UpgradeModuleService.buildModuleItem(
+                module, clampedAmount, runtime.config().messages(), runtime.itemFactory()
+            );
             for (Player target : targets) {
                 runtime.scheduler().runForEntity(
                     target, () -> InventoryDrops.giveOrDropAtPlayer(target, List.of(stack.clone())), null

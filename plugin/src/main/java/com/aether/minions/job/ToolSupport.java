@@ -3,13 +3,19 @@ package com.aether.minions.job;
 import com.aether.item.InventorySerializer;
 import com.aether.minions.config.JobSpec;
 import com.aether.minions.config.MainConfig;
+import io.papermc.paper.datacomponent.DataComponentTypes;
+import io.papermc.paper.registry.RegistryAccess;
+import io.papermc.paper.registry.RegistryKey;
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Tag;
 import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.EntityType;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.Damageable;
-import org.bukkit.inventory.meta.ItemMeta;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -41,39 +47,53 @@ public final class ToolSupport {
     private ToolSupport() {
     }
 
-    /** Whether a job (via custom allowed-tools or its strategy) supports equipping a custom player tool. */
+    /** Whether a job (via custom allowed-tools or its strategy defaults) supports equipping a custom player tool. */
     public static boolean supportsTool(@Nullable JobSpec job) {
+        return supportsTool(job, MainConfig.ToolSettings.DEFAULT);
+    }
+
+    public static boolean supportsTool(@Nullable JobSpec job, @Nullable MainConfig.ToolSettings settings) {
         if (job == null) {
             return false;
         }
-        return !job.allowedTools().isEmpty() || supportsStrategyTool(job.strategy());
-    }
-
-    private static boolean supportsStrategyTool(@Nullable String strategyId) {
-        if (strategyId == null) {
-            return false;
+        if (!job.allowedTools().isEmpty()) {
+            return true;
         }
-        return switch (strategyId.toLowerCase(Locale.ROOT)) {
-            case "miner", "generator", "lumberjack", "farmer", "slayer", "fisher" -> true;
-            default -> false;
-        };
+        MainConfig.ToolSettings ts = settings != null ? settings : MainConfig.ToolSettings.DEFAULT;
+        return !ts.allowedPatternsForStrategy(job.strategy()).isEmpty();
     }
 
     /** Validates whether {@code stack} is a valid tool for the given job specification. */
     public static boolean isValidToolForJob(@Nullable JobSpec job, @Nullable ItemStack stack) {
+        return isValidToolForJob(job, stack, MainConfig.ToolSettings.DEFAULT);
+    }
+
+    public static boolean isValidToolForJob(
+        @Nullable JobSpec job,
+        @Nullable ItemStack stack,
+        @Nullable MainConfig.ToolSettings settings
+    ) {
         if (stack == null || stack.getType() == Material.AIR || stack.getAmount() <= 0) {
             return false;
         }
-        return isValidToolMaterial(job, stack.getType());
+        return isValidToolMaterial(job, stack.getType(), settings);
     }
 
     /** Material-level check for job tool compatibility (safe in headless tests without Bukkit server registry). */
     public static boolean isValidToolMaterial(@Nullable JobSpec job, @Nullable Material material) {
+        return isValidToolMaterial(job, material, MainConfig.ToolSettings.DEFAULT);
+    }
+
+    public static boolean isValidToolMaterial(
+        @Nullable JobSpec job,
+        @Nullable Material material,
+        @Nullable MainConfig.ToolSettings settings
+    ) {
         if (job == null || material == null || material == Material.AIR) {
             return false;
         }
+        String mat = material.name();
         if (!job.allowedTools().isEmpty()) {
-            String mat = material.name();
             for (String pattern : job.allowedTools()) {
                 if (matchesToolPattern(mat, pattern)) {
                     return true;
@@ -81,7 +101,14 @@ public final class ToolSupport {
             }
             return false;
         }
-        return isValidStrategyTool(job.strategy(), material);
+        MainConfig.ToolSettings ts = settings != null ? settings : MainConfig.ToolSettings.DEFAULT;
+        List<String> defaults = ts.allowedPatternsForStrategy(job.strategy());
+        for (String pattern : defaults) {
+            if (matchesToolPattern(mat, pattern)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean matchesToolPattern(String materialName, String rawPattern) {
@@ -105,22 +132,6 @@ public final class ToolSupport {
             return materialName.startsWith(pattern.substring(0, pattern.length() - 1));
         }
         return materialName.equals(pattern);
-    }
-
-    private static boolean isValidStrategyTool(@Nullable String strategyId, Material material) {
-        if (strategyId == null) {
-            return false;
-        }
-        String mat = material.name();
-        return switch (strategyId.toLowerCase(Locale.ROOT)) {
-            case "miner", "generator" -> mat.endsWith("_PICKAXE") || mat.endsWith("_SHOVEL");
-            case "lumberjack" -> mat.endsWith("_AXE");
-            case "farmer" -> mat.endsWith("_HOE");
-            case "slayer" -> mat.endsWith("_SWORD") || mat.endsWith("_AXE")
-                || material == Material.TRIDENT || material == Material.MACE;
-            case "fisher" -> material == Material.FISHING_ROD;
-            default -> false;
-        };
     }
 
     /** Safely deserializes stored tool bytes without throwing on corrupt or offline data. */
@@ -151,18 +162,11 @@ public final class ToolSupport {
         if (tool == null || tool.getType() == Material.AIR) {
             return Integer.MAX_VALUE;
         }
-        int max = tool.getType().getMaxDurability();
-        if (max <= 0) {
+        Integer max = tool.getData(DataComponentTypes.MAX_DAMAGE);
+        if (max == null || max <= 0 || tool.hasData(DataComponentTypes.UNBREAKABLE)) {
             return Integer.MAX_VALUE;
         }
-        ItemMeta meta = tool.getItemMeta();
-        if (meta == null || meta.isUnbreakable()) {
-            return Integer.MAX_VALUE;
-        }
-        if (meta instanceof Damageable dmg) {
-            return Math.max(0, max - dmg.getDamage());
-        }
-        return max;
+        return Math.max(0, max - tool.getDataOrDefault(DataComponentTypes.DAMAGE, 0));
     }
 
     /** Returns true if tool is at or below the prevent-break threshold (1 remaining use). */
@@ -185,13 +189,13 @@ public final class ToolSupport {
         if (level <= 0) {
             return 1.0;
         }
-        double bonusPerLevel = Math.max(0.0, Math.min(0.25, settings.efficiencySpeedBonusPerLevel()));
+        double bonusPerLevel = Math.max(0.0, settings.efficiencySpeedBonusPerLevel());
         double maxReduction = settings.maxSpeedReduction();
         double reduction = Math.min(maxReduction, level * bonusPerLevel);
         return Math.max(Math.max(0.05, 1.0 - maxReduction), 1.0 - reduction);
     }
 
-    /** Computes bonus melee damage respecting configurable Sharpness scaling parameters. */
+    /** Computes bonus melee damage respecting configurable Sharpness/Smite/Bane scaling parameters. */
     public static double slayerBonusDamage(@Nullable ItemStack tool, String entityTypeName, MainConfig.ToolSettings settings) {
         if (tool == null || tool.getType() == Material.AIR) {
             return 0.0;
@@ -204,11 +208,11 @@ public final class ToolSupport {
         }
         int smite = tool.getEnchantmentLevel(Enchantment.SMITE);
         if (smite > 0 && isUndead(entityTypeName)) {
-            bonus += 2.5 * smite;
+            bonus += ts.smiteDamagePerLevel() * smite;
         }
         int bane = tool.getEnchantmentLevel(Enchantment.BANE_OF_ARTHROPODS);
         if (bane > 0 && isArthropod(entityTypeName)) {
-            bonus += 2.5 * bane;
+            bonus += ts.baneDamagePerLevel() * bane;
         }
         return bonus;
     }
@@ -246,17 +250,12 @@ public final class ToolSupport {
         if (tool == null || tool.getType() == Material.AIR || uses <= 0 || !settings.consumeDurability()) {
             return new DurabilityOutcome(DurabilityStatus.UNCHANGED, tool, 0);
         }
-        int max = tool.getType().getMaxDurability();
-        if (max <= 0) {
-            return new DurabilityOutcome(DurabilityStatus.UNCHANGED, tool, 0);
-        }
-        ItemStack copy = tool.clone();
-        ItemMeta meta = copy.getItemMeta();
-        if (meta == null || meta.isUnbreakable() || !(meta instanceof Damageable dmg)) {
+        Integer max = tool.getData(DataComponentTypes.MAX_DAMAGE);
+        if (max == null || max <= 0 || tool.hasData(DataComponentTypes.UNBREAKABLE)) {
             return new DurabilityOutcome(DurabilityStatus.UNCHANGED, tool, 0);
         }
 
-        int unbreaking = settings.respectUnbreaking() ? copy.getEnchantmentLevel(Enchantment.UNBREAKING) : 0;
+        int unbreaking = settings.respectUnbreaking() ? tool.getEnchantmentLevel(Enchantment.UNBREAKING) : 0;
         int damageToApply = 0;
         for (int i = 0; i < uses; i++) {
             if (unbreaking <= 0 || ThreadLocalRandom.current().nextInt(unbreaking + 1) == 0) {
@@ -267,19 +266,19 @@ public final class ToolSupport {
             return new DurabilityOutcome(DurabilityStatus.UNCHANGED, tool, 0);
         }
 
-        int currentDamage = dmg.getDamage();
+        ItemStack copy = tool.clone();
+        int currentDamage = tool.getDataOrDefault(DataComponentTypes.DAMAGE, 0);
         int nextDamage = currentDamage + damageToApply;
 
         // Optional Mending repair from minion stored exp (configurable repair per exp point).
         int expUsed = 0;
         int ratio = Math.max(1, settings.mendingRepairPerExp());
         if (settings.allowMending() && availableMinionExp > 0 && nextDamage > 0
-            && copy.getEnchantmentLevel(Enchantment.MENDING) > 0) {
+            && tool.getEnchantmentLevel(Enchantment.MENDING) > 0) {
             int maxRepair = Math.min(nextDamage, availableMinionExp * ratio);
             expUsed = (maxRepair + ratio - 1) / ratio;
             nextDamage = Math.max(0, nextDamage - maxRepair);
-            dmg.setDamage(nextDamage);
-            copy.setItemMeta(dmg);
+            copy.setData(DataComponentTypes.DAMAGE, nextDamage);
             if (nextDamage <= currentDamage) {
                 return new DurabilityOutcome(DurabilityStatus.REPAIRED_BY_MENDING, copy, expUsed);
             }
@@ -287,23 +286,37 @@ public final class ToolSupport {
 
         if (nextDamage >= max) {
             if (settings.preventBreak()) {
-                dmg.setDamage(Math.max(0, max - 1));
-                copy.setItemMeta(dmg);
+                copy.setData(DataComponentTypes.DAMAGE, Math.max(0, max - 1));
                 return new DurabilityOutcome(DurabilityStatus.PAUSED_LOW_DURABILITY, copy, expUsed);
             }
             return new DurabilityOutcome(DurabilityStatus.BROKEN, null, expUsed);
         }
 
-        dmg.setDamage(nextDamage);
-        copy.setItemMeta(dmg);
+        copy.setData(DataComponentTypes.DAMAGE, nextDamage);
         if (settings.preventBreak() && nextDamage >= max - 1) {
             return new DurabilityOutcome(DurabilityStatus.PAUSED_LOW_DURABILITY, copy, expUsed);
         }
         return new DurabilityOutcome(DurabilityStatus.DAMAGED, copy, expUsed);
     }
 
+    private static @Nullable EntityType resolveEntityType(String raw) {
+        if (Bukkit.getServer() == null) {
+            return null;
+        }
+        NamespacedKey key = NamespacedKey.fromString(raw.trim().toLowerCase(Locale.ROOT));
+        return key == null ? null : RegistryAccess.registryAccess().getRegistry(RegistryKey.ENTITY_TYPE).get(key);
+    }
+
     private static boolean isUndead(String type) {
-        return switch (type.toUpperCase(Locale.ROOT)) {
+        if (type == null || type.isBlank()) {
+            return false;
+        }
+        EntityType et = resolveEntityType(type);
+        if (et != null) {
+            return Tag.ENTITY_TYPES_SENSITIVE_TO_SMITE.isTagged(et);
+        }
+        String upper = type.trim().toUpperCase(Locale.ROOT);
+        return switch (upper) {
             case "ZOMBIE", "ZOMBIE_VILLAGER", "HUSK", "DROWNED", "SKELETON", "STRAY", "BOGGED",
                  "WITHER_SKELETON", "WITHER", "PHANTOM", "ZOMBIFIED_PIGLIN", "ZOGLIN", "SKELETON_HORSE", "ZOMBIE_HORSE" -> true;
             default -> false;
@@ -311,7 +324,15 @@ public final class ToolSupport {
     }
 
     private static boolean isArthropod(String type) {
-        return switch (type.toUpperCase(Locale.ROOT)) {
+        if (type == null || type.isBlank()) {
+            return false;
+        }
+        EntityType et = resolveEntityType(type);
+        if (et != null) {
+            return Tag.ENTITY_TYPES_SENSITIVE_TO_BANE_OF_ARTHROPODS.isTagged(et);
+        }
+        String upper = type.trim().toUpperCase(Locale.ROOT);
+        return switch (upper) {
             case "SPIDER", "CAVE_SPIDER", "SILVERFISH", "ENDERMITE", "BEE" -> true;
             default -> false;
         };

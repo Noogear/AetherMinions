@@ -1,11 +1,18 @@
-# 刷怪工偶配置（在周围安全空位周期性生成目标生物，带生物密度上限防卡服）
+# ==============================================================================
+# 刷怪工偶配置（在周围安全空位周期性生成目标生物，自动控制周边密度上限）
+# ==============================================================================
+extends: "_base"
 strategy: spawner
-translated-name: "刷怪工偶"
+display-name: "刷怪工偶"
 custom-name: "{owner} 的刷怪工偶"
-model-type: ARMOR_STAND
-player-skin: "mirror"
+description:
+  - "<gray>在安全范围内定期生成怪物，可配合猎手工偶搭建刷怪塔"
+  - "<gray>内置周边生物数量密度保护，防卡顿"
+
+model:
+  animation: "swing"
+
 shop-price: 5000.0
-show-on-shop: true
 feed-money-price: 75.0
 
 place-item:
@@ -13,19 +20,12 @@ place-item:
   name: "<gradient:#38bdf8:#34d399>{job_name} <gray>[<gold>Lv.{level}<gray>]"
   lore:
     - "<gray>在安全范围内定期生成怪物，可配合猎手工偶组成刷怪塔"
-    - "<gray>内置周边生物密度上限防止实体卡服"
+    - "<gray>自动控制周边刷怪数量上限"
     - "<gray>等级: <gold>{level} <gray>| 饱食度: <green>{hunger}<gray>/<dark_green>{max_hunger}"
 
 armor:
   color: "#4B0082"
-  helmet:
-    material: "SPAWNER"
-  chestplate:
-    material: "LEATHER_CHESTPLATE"
-  leggings:
-    material: "LEATHER_LEGGINGS"
-  boots:
-    material: "LEATHER_BOOTS"
+  helmet: { material: "SPAWNER" }
 
 particle:
   type: "FLAME"
@@ -38,55 +38,44 @@ filter:
     - "ZOMBIE"
     - "SKELETON"
 
-levels:
-  "1":
-    action-ticks: 140
-    move-ticks: 25
-    talk-ticks: 500
-    max-storage: 64
-    max-hunger: 120
-    range: 2
-    upgrade-price: 0
-    hand:
-      material: "BLAZE_ROD"
-    drop-exp-chance: 0.0
-    smelt-ability: false
-    sell-ability: false
-    auto-smelt: false
-    auto-sell: false
-    sell-multiplier: 1.0
-    tax-percent: 5.0
-  "2":
-    action-ticks: 100
-    move-ticks: 25
-    talk-ticks: 500
-    max-storage: 64
-    max-hunger: 160
-    range: 3
-    upgrade-price: 6000
-    hand:
-      material: "BLAZE_ROD"
-    drop-exp-chance: 0.0
-    smelt-ability: false
-    sell-ability: false
-    auto-smelt: false
-    auto-sell: false
-    sell-multiplier: 1.0
-    tax-percent: 5.0
-  "3":
-    action-ticks: 70
-    move-ticks: 25
-    talk-ticks: 500
-    max-storage: 64
-    max-hunger: 220
-    range: 4
-    upgrade-price: 15000
-    hand:
-      material: "NETHER_STAR"
-    drop-exp-chance: 0.0
-    smelt-ability: false
-    sell-ability: false
-    auto-smelt: false
-    auto-sell: false
-    sell-multiplier: 1.0
-    tax-percent: 5.0
+progression:
+  max-level: 3
+  action-ticks: "max(30, 140 - (level - 1) * 35)"
+  move-ticks: "25"
+  talk-ticks: "500"
+  max-storage: "64"
+  max-hunger: "120 + (level - 1) * 50"
+  range: "1 + level"
+  upgrade-price: "level == 1 ? 0 : (level == 2 ? 6000 : 15000)"
+  drop-exp-chance: "0.0"
+  sell-multiplier: "1.0"
+  tax-percent: "5.0"
+  overrides:
+    "1":
+      hand: { material: "BLAZE_ROD" }
+    "2":
+      appearance:
+        model: { scale: 1.07 }
+        armor:
+          off-hand: { material: "SOUL_TORCH" }
+    "3":
+      hand: { material: "NETHER_STAR" }
+      appearance:
+        model: { scale: 1.16 }
+        armor:
+          chestplate: { material: "NETHERITE_CHESTPLATE" }
+          off-hand: { material: "DRAGON_HEAD" }
+        particle:
+          type: "DRAGON_BREATH"
+          chance: 80.0
+          count: 4
+
+behavior:
+  max-nearby-mobs: 12
+  max-range: 6
+  spawn-count: 1
+  baby: false
+  no-ai: false
+  require-darkness: false
+  max-light-level: 7
+  mobs: []

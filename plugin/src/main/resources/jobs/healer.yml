@@ -1,11 +1,18 @@
-# 治疗增益工偶配置（为范围内主人及受信任成员回复生命、饱食度与生命恢复效果）
+# ==============================================================================
+# 治疗增益工偶配置（为范围内主人及受信任成员回复生命、饱食度与药水增益）
+# ==============================================================================
+extends: "_base"
 strategy: healer
-translated-name: "治疗工偶"
+display-name: "治疗工偶"
 custom-name: "{owner} 的治疗师"
-model-type: PLAYER
-player-skin: "mirror"
+description:
+  - "<gray>定期为附近主人与受信任好友回复血量与饱食度"
+  - "<gray>Lv.3 起额外提供生命恢复增益效果"
+
+model:
+  animation: "feed"
+
 shop-price: 3800.0
-show-on-shop: true
 feed-money-price: 50.0
 
 place-item:
@@ -18,73 +25,51 @@ place-item:
 
 armor:
   color: "#FF69B4"
-  chestplate:
-    material: "LEATHER_CHESTPLATE"
-  leggings:
-    material: "LEATHER_LEGGINGS"
-  boots:
-    material: "LEATHER_BOOTS"
 
 particle:
   type: "HEART"
   chance: 85.0
   count: 3
 
-levels:
-  "1":
-    action-ticks: 100
-    move-ticks: 25
-    talk-ticks: 450
-    max-storage: 64
-    max-hunger: 120
-    range: 4
-    upgrade-price: 0
-    hand:
-      material: "GOLDEN_APPLE"
-    drop-exp-chance: 0.0
-    smelt-ability: false
-    sell-ability: false
-    auto-smelt: false
-    auto-sell: false
-    sell-multiplier: 1.0
-    tax-percent: 5.0
-  "2":
-    action-ticks: 75
-    move-ticks: 25
-    talk-ticks: 450
-    max-storage: 64
-    max-hunger: 160
-    range: 6
-    upgrade-price: 4500
-    hand:
-      material: "GOLDEN_APPLE"
-    drop-exp-chance: 0.0
-    smelt-ability: false
-    sell-ability: false
-    auto-smelt: false
-    auto-sell: false
-    sell-multiplier: 1.0
-    tax-percent: 5.0
-  "3":
-    action-ticks: 55
-    move-ticks: 25
-    talk-ticks: 450
-    max-storage: 64
-    max-hunger: 220
-    range: 8
-    upgrade-price: 10000
-    hand:
-      material: "ENCHANTED_GOLDEN_APPLE"
-    drop-exp-chance: 0.0
-    smelt-ability: false
-    sell-ability: false
-    auto-smelt: false
-    auto-sell: false
-    sell-multiplier: 1.0
-    tax-percent: 5.0
+progression:
+  max-level: 3
+  action-ticks: "max(30, 100 - (level - 1) * 23)"
+  move-ticks: "25"
+  talk-ticks: "450"
+  max-storage: "64"
+  max-hunger: "120 + (level - 1) * 50"
+  range: "2 + level * 2"
+  upgrade-price: "level == 1 ? 0 : (level == 2 ? 4500 : 10000)"
+  drop-exp-chance: "0.0"
+  sell-multiplier: "1.0"
+  tax-percent: "5.0"
+  overrides:
+    "1":
+      hand: { material: "GOLDEN_APPLE" }
+    "2":
+      appearance:
+        model: { scale: 1.06 }
+        armor:
+          off-hand: { material: "GLISTERING_MELON_SLICE" }
+    "3":
+      hand: { material: "ENCHANTED_GOLDEN_APPLE" }
+      appearance:
+        model: { scale: 1.14 }
+        armor:
+          chestplate: { material: "GOLDEN_CHESTPLATE" }
+          off-hand: { material: "TOTEM_OF_UNDYING" }
+        particle:
+          type: "END_ROD"
+          chance: 85.0
+          count: 4
 
-extras:
-  healer-effects:
+behavior:
+  target-mode: OWNER_TRUSTED
+  min-range: 2.0
+  base-amount: 2.0
+  level-step: 1.0
+  food-restore: 2
+  effects:
     - effect: "REGENERATION"
       min-level: 3
       duration-ticks: 100

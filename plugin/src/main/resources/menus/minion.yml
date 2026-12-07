@@ -1,37 +1,37 @@
-# 单个工偶控制面板
-# 占位符: {id}, {name}, {owner}, {job}, {job_name}, {strategy}, {level}, {max_level},
-#         {status}, {stat}, {exp}, {hunger}, {max_hunger}, {items}, {max_items}, {facing},
-#         {world}, {x}, {y}, {z}, {chest}, {upgrade_price}, {feed_price}, {teleport_price},
-#         {interval}, {interval_sec}, {range}, {hologram}, {particle}, {particle_type},
-#         {storage_state}, {skin}, {trusted_count}, {supports_tool},
-#         {working_enabled}, {hologram_enabled}, {particle_enabled}, {storage_enabled}
-# 动作: open: storage / open: feed-food / open: settings / open: manage-users /
-#       open: skins / open: particles / open: upgrades /
-#       call: info / call: upgrade / call: rotate / call: collect-exp / call: feed-money /
-#       call: link-chest / call: unlink-chest / call: teleport / call: pickup /
-#       call: equip-tool / call: unequip-tool / back / close
+# 单个工偶控制面板（按交互频次分层排布 + 实时拖拽工具槽 + 升级 Diff 与外观进化预览）
+# 占位符: {id}, {name}, {owner}, {job}, {job_name}, {level}, {max_level}, {has_next_level},
+#         {next_level}, {next_evolved}, {status}, {stat}, {stat_formatted}, {exp}, {hunger},
+#         {max_hunger}, {items}, {items_formatted}, {max_items}, {max_items_formatted}, {total_worth},
+#         {facing}, {world}, {x}, {y}, {z}, {chest}, {upgrade_price}, {is_high_cost}, {feed_price},
+#         {teleport_price}, {interval}, {interval_sec}, {range}, {active_modules}, {unlocked_slots},
+#         {max_slots}, {hologram}, {particle}, {particle_type}, {storage_state}, {skin}, {trusted_count},
+#         {working_enabled}, {supports_tool}, {upgrade_diff}（多行升级变化预览）
+# 拖拽槽: W 为实时 VirtualInventory（tool-slot），支持工种可直接拖入/Shift点击装备工具
+# 编辑提示: layout 每行固定 9 列；<lang:...> 对应 lang/*.yml；sound: preset:... 对应 settings/cosmetics.yml
 title: '<lang:ui-menus.minion.title>'
 title-update: 0
 options:
   min-click-delay: 100
-  shared-pane: false
 events:
   open:
   - 'sound: preset:menu-open'
   close:
   - 'sound: preset:menu-close'
 layout:
-- '##W#I#O##'
-- '#S#+#R#E#'
-- '#F#M#C#T#'
-- '#G#U#K#P#'
-- '##X#B#Q##'
+- '##W#I#P##'
+- '#S#+#E#F#'
+- '#L#C#R#T#'
+- '##K#G#X##'
+- '###B#Q###'
 icons:
   '#':
     display:
       material: GRAY_STAINED_GLASS_PANE
       name: ' '
       hide-tooltip: true
+  W:
+    slot-type: virtual-inventory
+    inventory: tool-slot
   I:
     display:
       material: head:mirror
@@ -42,6 +42,24 @@ icons:
       all:
       - 'sound: preset:ui-click'
       - 'call: info'
+  P:
+    icons:
+    - condition: '{working_enabled} == true'
+      display:
+        material: LIME_DYE
+        glow: true
+        name: '<lang:ui-menus.minion.working-name>'
+        lore:
+        - '<lang:ui-menus.minion.working-lore>'
+    display:
+      material: RED_DYE
+      name: '<lang:ui-menus.minion.working-name>'
+      lore:
+      - '<lang:ui-menus.minion.working-lore>'
+    actions:
+      all:
+      - 'sound: preset:ui-click'
+      - 'call: toggle-working'
   S:
     display:
       material: CHEST
@@ -58,20 +76,42 @@ icons:
       name: '<lang:ui-menus.minion.upgrade-name>'
       lore:
       - '<lang:ui-menus.minion.upgrade-lore>'
+      - '{upgrade_diff}'
+    icons:
+    - condition: '{state} == confirm && {is_high_cost} == false'
+      display:
+        glow: true
+        name: '<lang:ui-menus.confirm.inline-upgrade>'
+        lore:
+        - '<lang:ui-menus.confirm.upgrade-body>'
+        - '{upgrade_diff}'
+        - '<lang:ui-menus.confirm.inline-lore>'
+      actions:
+        all:
+        - 'clear-state'
+        - 'sound: preset:ui-click'
+        - 'call: upgrade'
+    - condition: '{next_evolved} == true'
+      display:
+        material: EXPERIENCE_BOTTLE
+        glow: true
+        name: '<lang:ui-menus.minion.upgrade-name>'
+        lore:
+        - '<lang:ui-menus.minion.upgrade-lore>'
+        - '{upgrade_diff}'
     actions:
       all:
-      - 'sound: preset:ui-click'
-      - 'call: upgrade'
-  R:
-    display:
-      material: COMPASS
-      name: '<lang:ui-menus.minion.rotate-name>'
-      lore:
-      - '<lang:ui-menus.minion.rotate-lore>'
-    actions:
-      all:
-      - 'sound: preset:ui-click'
-      - 'call: rotate'
+      - condition: '{has_next_level} == false'
+        actions:
+        - 'call: upgrade'
+        deny:
+        - condition: '{is_high_cost} == true'
+          actions:
+          - 'sound: preset:ui-click'
+          - 'open: confirm upgrade <lang:ui-menus.confirm.upgrade-title> <lang:ui-menus.confirm.upgrade-body> danger'
+          deny:
+          - 'sound: preset:ui-click'
+          - 'state: confirm'
   E:
     display:
       material: ENCHANTING_TABLE
@@ -92,16 +132,16 @@ icons:
       all:
       - 'sound: preset:ui-click'
       - 'call: feed-money'
-  M:
+  L:
     display:
-      material: COOKED_BEEF
-      name: '<lang:ui-menus.minion.feed-food-name>'
+      material: NETHER_STAR
+      name: '<lang:ui-menus.minion.loadout-name>'
       lore:
-      - '<lang:ui-menus.minion.feed-food-lore>'
+      - '<lang:ui-menus.minion.loadout-lore>'
     actions:
       all:
       - 'sound: preset:ui-click'
-      - 'open: feed-food'
+      - 'open: loadout'
   C:
     display:
       material: TRAPPED_CHEST
@@ -112,12 +152,19 @@ icons:
       left:
       - 'sound: preset:ui-click'
       - 'call: link-chest'
-      shift-left:
+      shift-left,shift-right:
       - 'sound: preset:ui-click'
       - 'call: unlink-chest'
-      shift-right:
+  R:
+    display:
+      material: COMPASS
+      name: '<lang:ui-menus.minion.rotate-name>'
+      lore:
+      - '<lang:ui-menus.minion.rotate-lore>'
+    actions:
+      all:
       - 'sound: preset:ui-click'
-      - 'call: unlink-chest'
+      - 'call: rotate'
   T:
     display:
       material: ENDER_PEARL
@@ -128,46 +175,26 @@ icons:
       all:
       - 'sound: preset:ui-click'
       - 'call: teleport'
-  G:
-    display:
-      material: COMPARATOR
-      name: '<lang:ui-menus.minion.settings-name>'
-      lore:
-      - '<lang:ui-menus.minion.settings-lore>'
-    actions:
-      all:
-      - 'sound: preset:ui-click'
-      - 'open: settings'
-  U:
-    display:
-      material: WRITABLE_BOOK
-      name: '<lang:ui-menus.minion.trust-name>'
-      lore:
-      - '<lang:ui-menus.minion.trust-lore>'
-    actions:
-      all:
-      - 'sound: preset:ui-click'
-      - 'open: manage-users'
   K:
     display:
       material: LEATHER_CHESTPLATE
-      name: '<lang:ui-menus.minion.skins-name>'
+      name: '<lang:ui-menus.minion.customize-name>'
       lore:
-      - '<lang:ui-menus.minion.skins-lore>'
+      - '<lang:ui-menus.minion.customize-lore>'
     actions:
       all:
       - 'sound: preset:ui-click'
-      - 'open: skins'
-  P:
+      - 'open: customize'
+  G:
     display:
-      material: BLAZE_POWDER
-      name: '<lang:ui-menus.minion.particles-name>'
+      material: COMPARATOR
+      name: '<lang:ui-menus.minion.manage-name>'
       lore:
-      - '<lang:ui-menus.minion.particles-lore>'
+      - '<lang:ui-menus.minion.manage-lore>'
     actions:
       all:
       - 'sound: preset:ui-click'
-      - 'open: particles'
+      - 'open: manage'
   X:
     display:
       material: NETHERITE_PICKAXE
@@ -177,7 +204,7 @@ icons:
     actions:
       all:
       - 'sound: preset:ui-click'
-      - 'call: pickup'
+      - 'open: confirm pickup <lang:ui-menus.confirm.pickup-title> <lang:ui-menus.confirm.pickup-body> danger'
   B:
     display:
       material: DARK_OAK_DOOR
@@ -186,35 +213,6 @@ icons:
       all:
       - 'sound: preset:ui-click'
       - back
-  W:
-    icons:
-    - condition: '{supports_tool} == true'
-      display:
-        material: DIAMOND_PICKAXE
-        name: '<lang:ui-menus.minion.tool-name>'
-        lore:
-        - '<lang:ui-menus.minion.tool-lore>'
-      actions:
-        left:
-        - 'sound: preset:ui-click'
-        - 'call: equip-tool'
-        right:
-        - 'sound: preset:ui-click'
-        - 'call: unequip-tool'
-    display:
-      material: GRAY_STAINED_GLASS_PANE
-      name: ' '
-      hide-tooltip: true
-  O:
-    display:
-      material: NETHER_STAR
-      name: '<lang:ui-menus.minion.upgrades-name>'
-      lore:
-      - '<lang:ui-menus.minion.upgrades-lore>'
-    actions:
-      all:
-      - 'sound: preset:ui-click'
-      - 'open: upgrades'
   Q:
     display:
       material: BARRIER

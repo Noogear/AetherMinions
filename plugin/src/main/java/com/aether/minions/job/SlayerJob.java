@@ -4,6 +4,7 @@ import com.aether.hook.stacker.RoseStackerBridge;
 import com.aether.minions.actor.MinionActor;
 import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.MinionSnapshot;
+import com.aether.minions.config.JobBehaviorSpec;
 import com.aether.minions.config.JobSpec;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -26,7 +27,7 @@ import java.util.UUID;
  */
 public final class SlayerJob implements JobStrategy {
 
-    private static final ThreadLocal<DeathCapture> ACTIVE_CAPTURE = new ThreadLocal<>();
+    private static final ScopedValue<DeathCapture> ACTIVE_CAPTURE = ScopedValue.newInstance();
 
     public static final class DeathCapture {
         final UUID targetEntityId;
@@ -42,7 +43,7 @@ public final class SlayerJob implements JobStrategy {
     }
 
     public static void handleEntityDeathEvent(EntityDeathEvent event) {
-        DeathCapture capture = ACTIVE_CAPTURE.get();
+        DeathCapture capture = ACTIVE_CAPTURE.isBound() ? ACTIVE_CAPTURE.get() : null;
         if (capture == null || !capture.targetEntityId.equals(event.getEntity().getUniqueId())) {
             return;
         }
@@ -103,8 +104,9 @@ public final class SlayerJob implements JobStrategy {
             return;
         }
 
-        JobSpec.JobExtras extras = job.extras();
-        int maxTargets = extras.slayerMaxTargetsPerTick();
+        JobBehaviorSpec.SlayerBehavior behavior = job.behaviorAs(
+            JobBehaviorSpec.SlayerBehavior.class, JobBehaviorSpec.SlayerBehavior.DEFAULT);
+        int maxTargets = behavior.maxTargetsPerTick();
         double range = level.range() + UpgradeModuleService.extraRange(snapshot);
         Location center = origin.toCenterLocation();
         Collection<Entity> nearby = world.getNearbyEntities(center, range, range, range);
@@ -120,13 +122,13 @@ public final class SlayerJob implements JobStrategy {
             if (living.isDead() || living.getHealth() <= 0.0) {
                 continue;
             }
-            if (extras.slayerProtectNamed() && living.customName() != null) {
+            if (behavior.protectNamed() && living.customName() != null) {
                 continue;
             }
-            if (extras.slayerProtectTamed() && living instanceof org.bukkit.entity.Tameable tame && tame.isTamed()) {
+            if (behavior.protectTamed() && living instanceof org.bukkit.entity.Tameable tame && tame.isTamed()) {
                 continue;
             }
-            if (extras.slayerProtectVillagers()
+            if (behavior.protectVillagers()
                 && (living instanceof org.bukkit.entity.Villager || living instanceof org.bukkit.entity.WanderingTrader)) {
                 continue;
             }
@@ -146,7 +148,7 @@ public final class SlayerJob implements JobStrategy {
         Player onlineOwner = Bukkit.getPlayer(snapshot.ownerId());
         boolean collectLoot = snapshot.linkedChest() != null
             || level.autoSell()
-            || UpgradeModuleService.hasActiveModule(snapshot, UpgradeModuleService.ModuleType.AUTO_SELLER)
+            || UpgradeModuleService.hasAutoSell(snapshot)
             || !snapshot.settings().storageEnabled()
             || snapshot.totalStoredItems() < snapshot.maxStorageItems()
             || services.config().main().gameplay().overflowPolicy() == com.aether.minions.config.MainConfig.OverflowPolicy.DROP;
@@ -155,15 +157,15 @@ public final class SlayerJob implements JobStrategy {
         ItemStack customWeapon = toolsCfg.enabled() && snapshot.hasCustomTool()
             ? ToolSupport.deserializeTool(snapshot.customToolBytes())
             : null;
-        double effectiveDamage = computeWeaponDamage(level, extras, toolsCfg);
+        double effectiveDamage = computeWeaponDamage(level, behavior, toolsCfg);
         int fireAspect = customWeapon != null
             ? customWeapon.getEnchantmentLevel(org.bukkit.enchantments.Enchantment.FIRE_ASPECT)
-            : (extras.slayerScaleWithTool() && level.handTool() != null
+            : (behavior.scaleWithTool() && level.handTool() != null
                 ? enchantLevel(level.handTool().enchantments(), "fire_aspect")
                 : 0);
         int looting = customWeapon != null
             ? customWeapon.getEnchantmentLevel(org.bukkit.enchantments.Enchantment.LOOTING)
-            : (extras.slayerScaleWithTool() && level.handTool() != null
+            : (behavior.scaleWithTool() && level.handTool() != null
                 ? enchantLevel(level.handTool().enchantments(), "looting")
                 : 0);
 
@@ -179,18 +181,15 @@ public final class SlayerJob implements JobStrategy {
                 target.setFireTicks(Math.max(target.getFireTicks(), fireAspect * 80));
             }
             DeathCapture capture = new DeathCapture(target.getUniqueId(), collectLoot);
-            ACTIVE_CAPTURE.set(capture);
-            try {
+            ScopedValue.where(ACTIVE_CAPTURE, capture).run(() -> {
                 double targetDamage = effectiveDamage
                     + (customWeapon != null ? ToolSupport.slayerBonusDamage(customWeapon, target.getType().name(), toolsCfg) : 0.0);
-                if (extras.actLikePlayer() && onlineOwner != null) {
+                if (behavior.actLikePlayer() && onlineOwner != null) {
                     target.damage(targetDamage, onlineOwner);
                 } else {
                     target.damage(targetDamage);
                 }
-            } finally {
-                ACTIVE_CAPTURE.remove();
-            }
+            });
 
             BlockPos pos = BlockPos.of(target.getLocation());
             points.add(pos);
@@ -229,11 +228,11 @@ public final class SlayerJob implements JobStrategy {
 
     private static double computeWeaponDamage(
         JobSpec.JobLevelSpec level,
-        JobSpec.JobExtras extras,
+        JobBehaviorSpec.SlayerBehavior behavior,
         com.aether.minions.config.MainConfig.ToolSettings toolsCfg
     ) {
-        double base = extras.slayerDamage();
-        if (!extras.slayerScaleWithTool() || level.handTool() == null) {
+        double base = behavior.damage();
+        if (!behavior.scaleWithTool() || level.handTool() == null) {
             return base;
         }
         double toolBonus = switch (com.aether.item.GuiItems.resolveMaterial(level.handTool().material(), org.bukkit.Material.AIR)) {

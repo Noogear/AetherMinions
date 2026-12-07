@@ -1,12 +1,8 @@
 package com.aether.minions.config;
 
+import com.aether.command.argument.Suggest;
 import com.aether.common.format.NumberFormatUtil;
 import com.aether.common.format.NumberFormatter;
-import com.aether.gui.menu.MenuParser;
-import com.aether.gui.menu.MenuSpec;
-
-import com.aether.config.paper.MessageBundle;
-
 import com.aether.config.bind.SyncMode;
 import com.aether.config.bind.UnknownKeyPolicy;
 import com.aether.config.core.AetherDataLayout;
@@ -17,28 +13,38 @@ import com.aether.config.core.ReloadResult;
 import com.aether.config.core.ResourceProvider;
 import com.aether.config.diagnostic.ConfigDiagnostics;
 import com.aether.config.interpolate.InterpolationMode;
+import com.aether.config.paper.MessageBundle;
 import com.aether.config.paper.PaperDiagnostics;
 import com.aether.config.yaml.YamlFormat;
+import com.aether.gui.menu.MenuParser;
+import com.aether.gui.menu.MenuSpec;
 import com.aether.minions.api.appearance.MinionSkinSpec;
+import com.aether.minions.job.UpgradeModuleService;
+import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
+import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
+import org.jetbrains.annotations.Nullable;
 
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Coordinates all {@code aether-config} handles and {@link DirectoryConfig} catalogs
- * ({@code config.yml}, {@code messages.yml}, {@code sounds.yml}, {@code worth.yml},
- * {@code skins.yml}, {@code jobs/*.yml}, {@code menus/*.yml}).
+ * Coordinates all AetherMinions v2 {@code aether-config} handles and catalogs:
+ * {@code config.yml}, {@code settings/economy.yml}, {@code settings/cosmetics.yml},
+ * {@code settings/upgrades.yml}, {@code lang/*.yml}, {@code jobs/*.yml}, and 7 {@code menus/*.yml}.
  */
 public final class PluginConfig {
 
     private static final String[] DEFAULT_JOB_RESOURCES = {
+        "jobs/_base.yml",
         "jobs/miner.yml",
         "jobs/lumberjack.yml",
         "jobs/farmer.yml",
@@ -53,38 +59,34 @@ public final class PluginConfig {
     };
 
     private static final String[] DEFAULT_MENU_RESOURCES = {
-        "menus/main.yml",
-        "menus/my-minions.yml",
-        "menus/shop.yml",
+        "menus/hub.yml",
         "menus/minion.yml",
         "menus/storage.yml",
-        "menus/settings.yml",
-        "menus/manage-users.yml",
-        "menus/skins.yml",
-        "menus/particles.yml",
-        "menus/feed-food.yml",
-        "menus/logs.yml",
-        "menus/admin-minions.yml",
-        "menus/upgrades.yml",
+        "menus/loadout.yml",
+        "menus/customize.yml",
+        "menus/manage.yml",
         "menus/confirm.yml"
     };
 
+    private volatile List<Suggest.Item> jobSuggestions = List.of();
+    private volatile Map<Locale, List<Suggest.Item>> moduleSuggestions = new ConcurrentHashMap<>();
+
     private final ConfigManager configManager;
     private final ConfigHandle<MainConfig> mainHandle;
-    private final ConfigHandle<SoundsConfig> soundsHandle;
-    private final ConfigHandle<WorthConfig> worthHandle;
-    private final ConfigHandle<SkinsConfig> skinsHandle;
+    private final ConfigHandle<EconomyConfig> economyHandle;
+    private final ConfigHandle<CosmeticsConfig> cosmeticsHandle;
     private final ConfigHandle<UpgradesConfig> upgradesHandle;
-    private final ConfigHandle<ParticlesConfig> particlesHandle;
     private final MessageBundle messageService;
-    private final DirectoryConfig<JobSpec> jobsDirectory;
+    private final JobCatalogLoader jobLoader;
     private final DirectoryConfig<MenuSpec> menusDirectory;
     private final AtomicLong revision = new AtomicLong(1L);
 
+    private volatile Map<String, JobSpec> jobsMap = Map.of();
     private volatile Map<Material, Material> smeltMap = Map.of();
-    private volatile Map<Material, Double> worthMap = Map.of();
+    private volatile EconomyConfig.CompiledWorthTable worthTable = EconomyConfig.CompiledWorthTable.EMPTY;
     private volatile Map<String, MinionSkinSpec> skinSpecs = Map.of();
-    private volatile Map<String, SkinsConfig.SkinEntry> skinEntries = Map.of();
+    private volatile Map<String, CosmeticsConfig.SkinEntry> skinEntries = Map.of();
+    private volatile Map<String, MinionAnimationSpec.CompiledAnimation> compiledAnimations = Map.of();
     private volatile NumberFormatter numberFormatter = NumberFormatter.of(MainConfig.DEFAULT_NUMBER_FORMAT);
 
     public PluginConfig(Plugin plugin) {
@@ -105,11 +107,9 @@ public final class PluginConfig {
         this.configManager = Objects.requireNonNull(configManager, "configManager");
         AetherDataLayout layout = AetherDataLayout.of(dataDir);
         this.mainHandle = configManager.load(MainConfig.class, layout.configFile(), resourceProvider, AetherDataLayout.CONFIG_FILE);
-        this.soundsHandle = configManager.load(SoundsConfig.class, layout.settingFile("sounds"), resourceProvider, layout.settingResource("sounds"));
-        this.worthHandle = configManager.load(WorthConfig.class, layout.settingFile("prices"), resourceProvider, layout.settingResource("prices"));
-        this.skinsHandle = configManager.load(SkinsConfig.class, layout.settingFile("skins"), resourceProvider, layout.settingResource("skins"));
+        this.economyHandle = configManager.load(EconomyConfig.class, layout.settingFile("economy"), resourceProvider, layout.settingResource("economy"));
+        this.cosmeticsHandle = configManager.load(CosmeticsConfig.class, layout.settingFile("cosmetics"), resourceProvider, layout.settingResource("cosmetics"));
         this.upgradesHandle = configManager.load(UpgradesConfig.class, layout.settingFile("upgrades"), resourceProvider, layout.settingResource("upgrades"));
-        this.particlesHandle = configManager.load(ParticlesConfig.class, layout.settingFile("particles"), resourceProvider, layout.settingResource("particles"));
         this.messageService = MessageBundle.loadDefault(
             configManager,
             dataDir,
@@ -118,14 +118,7 @@ public final class PluginConfig {
             "lang/zh_CN.yml",
             "lang/en_US.yml"
         );
-
-        this.jobsDirectory = configManager.directory(dataDir.resolve("jobs"))
-            .<JobSpec>factory(JobSpec::parse)
-            .fileAsEntry(true)
-            .duplicatePolicy(DirectoryConfig.DuplicateKeyPolicy.ERROR_AND_SKIP)
-            .defaults(resourceProvider, DirectoryConfig.DefaultSeedPolicy.FILL_MISSING, DEFAULT_JOB_RESOURCES)
-            .load();
-
+        this.jobLoader = new JobCatalogLoader(configManager, dataDir.resolve("jobs"), resourceProvider, DEFAULT_JOB_RESOURCES);
         this.menusDirectory = configManager.directory(dataDir.resolve("menus"))
             .<MenuSpec>factory(MenuParser::parse)
             .fileAsEntry(true)
@@ -135,16 +128,14 @@ public final class PluginConfig {
 
         ConfigDiagnostics startup = new ConfigDiagnostics();
         startup.addAll(mainHandle.lastDiagnostics());
-        startup.addAll(soundsHandle.lastDiagnostics());
-        startup.addAll(worthHandle.lastDiagnostics());
-        startup.addAll(skinsHandle.lastDiagnostics());
+        startup.addAll(economyHandle.lastDiagnostics());
+        startup.addAll(cosmeticsHandle.lastDiagnostics());
         startup.addAll(upgradesHandle.lastDiagnostics());
-        startup.addAll(particlesHandle.lastDiagnostics());
         startup.addAll(messageService.diagnostics());
-        startup.addAll(jobsDirectory.diagnostics());
         startup.addAll(menusDirectory.diagnostics());
+
         rebuildDerivedCaches(startup);
-        com.aether.minions.job.UpgradeModuleService.applyConfig(upgradesHandle.get());
+        UpgradeModuleService.applyConfig(upgradesHandle.get());
         diagConsumer.accept(startup);
     }
 
@@ -153,7 +144,8 @@ public final class PluginConfig {
             .format(YamlFormat.create())
             .codecs(MinionCodecs::registerDefaults)
             .syncMode(SyncMode.PATCH_MISSING)
-            .unknownKeys(UnknownKeyPolicy.WARN)
+            .unknownKeys(UnknownKeyPolicy.ERROR)
+            .strictMode(true)
             .interpolation(InterpolationMode.ENV_AND_SYS)
             .build();
     }
@@ -161,42 +153,45 @@ public final class PluginConfig {
     public synchronized ConfigDiagnostics reload() {
         ConfigDiagnostics combined = new ConfigDiagnostics();
         ReloadResult<MainConfig> m = mainHandle.reload();
-        ReloadResult<SoundsConfig> s = soundsHandle.reload();
-        ReloadResult<WorthConfig> w = worthHandle.reload();
-        ReloadResult<SkinsConfig> sk = skinsHandle.reload();
+        ReloadResult<EconomyConfig> eco = economyHandle.reload();
+        ReloadResult<CosmeticsConfig> cos = cosmeticsHandle.reload();
         ReloadResult<UpgradesConfig> up = upgradesHandle.reload();
-        ReloadResult<ParticlesConfig> pt = particlesHandle.reload();
         var msg = messageService.reload();
         String normalizedLocale = AetherDataLayout.normalizeLocale(mainHandle.get().locale());
         messageService.setDefaultLocale(Locale.forLanguageTag(normalizedLocale.replace('_', '-')));
-        ReloadResult<Map<String, JobSpec>> jobs = jobsDirectory.reload();
         ReloadResult<Map<String, MenuSpec>> menus = menusDirectory.reload();
 
         combined.addAll(m.diagnostics());
-        combined.addAll(s.diagnostics());
-        combined.addAll(w.diagnostics());
-        combined.addAll(sk.diagnostics());
+        combined.addAll(eco.diagnostics());
+        combined.addAll(cos.diagnostics());
         combined.addAll(up.diagnostics());
-        combined.addAll(pt.diagnostics());
         combined.addAll(msg.diagnostics());
-        combined.addAll(jobs.diagnostics());
         combined.addAll(menus.diagnostics());
 
         rebuildDerivedCaches(combined);
-        com.aether.minions.job.UpgradeModuleService.applyConfig(upgradesHandle.get());
+        UpgradeModuleService.applyConfig(upgradesHandle.get());
+        moduleSuggestions = new ConcurrentHashMap<>();
         revision.incrementAndGet();
         return combined;
     }
 
     private void rebuildDerivedCaches(ConfigDiagnostics diagnostics) {
         MainConfig m = mainHandle.get();
-        this.smeltMap = m.compileSmeltMap(diagnostics);
-        this.worthMap = worthHandle.get().compilePriceMap();
+        EconomyConfig eco = economyHandle.get();
+        CosmeticsConfig cos = cosmeticsHandle.get();
+
+        this.jobsMap = jobLoader.loadAll(m.balance(), diagnostics);
+        this.jobSuggestions = jobsMap.values().stream()
+            .map(job -> Suggest.mm(job.id(), job.translatedName())).toList();
+
+        this.smeltMap = eco.compileSmeltMap(diagnostics);
+        this.worthTable = eco.compileWorthTable(diagnostics);
         this.numberFormatter = NumberFormatter.of(m.numberFormatting());
+        this.compiledAnimations = cos.compileAnimations(m.performance().animationFrameStepTicks());
 
         Map<String, MinionSkinSpec> nextSpecs = new LinkedHashMap<>();
-        Map<String, SkinsConfig.SkinEntry> nextEntries = new LinkedHashMap<>();
-        for (Map.Entry<String, SkinsConfig.SkinEntry> e : skinsHandle.get().skins().entrySet()) {
+        Map<String, CosmeticsConfig.SkinEntry> nextEntries = new LinkedHashMap<>();
+        for (Map.Entry<String, CosmeticsConfig.SkinEntry> e : cos.skins().entrySet()) {
             String key = e.getKey().toLowerCase(Locale.ROOT);
             nextSpecs.put(key, e.getValue().toApiSpec(key));
             nextEntries.put(key, e.getValue());
@@ -205,13 +200,28 @@ public final class PluginConfig {
         this.skinEntries = Collections.unmodifiableMap(nextEntries);
     }
 
-    public ParticlesConfig particles() {
-        return particlesHandle.get();
+    public List<Suggest.Item> jobSuggestions() { return jobSuggestions; }
+
+    public List<Suggest.Item> moduleSuggestions(Locale locale) {
+        return moduleSuggestions.computeIfAbsent(locale, language ->
+            UpgradeModuleService.allModules().values().stream().map(module -> {
+                Component name = messageService.render(language, "command.module." + module.id());
+                return name.equals(Component.empty())
+                    ? Suggest.mm(module.id(), module.displayName()) : Suggest.item(module.id(), name);
+            }).toList());
     }
 
-    public NumberFormatter numberFormatter() {
-        return numberFormatter;
+    public MainConfig main() { return mainHandle.get(); }
+    public EconomyConfig economy() { return economyHandle.get(); }
+    public CosmeticsConfig cosmetics() { return cosmeticsHandle.get(); }
+    public UpgradesConfig upgrades() { return upgradesHandle.get(); }
+    public MessageBundle messages() { return messageService; }
+
+    public void playSound(@Nullable Player player, String key) {
+        cosmeticsHandle.get().playSound(player, key);
     }
+
+    public NumberFormatter numberFormatter() { return numberFormatter; }
 
     public String formatMoney(double value) {
         if (main().gameplay().compactNumberFormat()) {
@@ -227,61 +237,31 @@ public final class PluginConfig {
         return NumberFormatUtil.formatExact(java.math.BigInteger.valueOf(value));
     }
 
-    public UpgradesConfig upgrades() {
-        return upgradesHandle.get();
+    public Map<Material, Material> smeltMap() { return smeltMap; }
+    public EconomyConfig.CompiledWorthTable worthTable() { return worthTable; }
+    public Map<Material, Double> worthMap() { return worthTable.prices().vanillaDoubles(); }
+    public Map<String, MinionSkinSpec> skins() { return skinSpecs; }
+    public Map<String, CosmeticsConfig.SkinEntry> skinEntries() { return skinEntries; }
+
+    public MinionPoseSpec resolvePose(@Nullable String id, MinionPoseSpec fallback) {
+        return cosmeticsHandle.get().resolvePose(id, fallback);
     }
 
-    public MainConfig main() {
-        return mainHandle.get();
+    public MinionAnimationSpec.CompiledAnimation compiledAnimation(@Nullable String id) {
+        if (id == null || id.isBlank()) {
+            return compiledAnimations.getOrDefault("swing", MinionAnimationSpec.CompiledAnimation.NONE);
+        }
+        MinionAnimationSpec.CompiledAnimation found = compiledAnimations.get(id.trim().toLowerCase(Locale.ROOT));
+        return found != null ? found : compiledAnimations.getOrDefault("swing", MinionAnimationSpec.CompiledAnimation.NONE);
     }
 
-    public SoundsConfig sounds() {
-        return soundsHandle.get();
+    public Map<String, JobSpec> jobs() { return jobsMap; }
+
+    public @Nullable JobSpec job(@Nullable String id) {
+        return id != null ? jobsMap.get(id.toLowerCase(Locale.ROOT)) : null;
     }
 
-    public WorthConfig worth() {
-        return worthHandle.get();
-    }
-
-    public MessageBundle messages() {
-        return messageService;
-    }
-
-    public Map<Material, Material> smeltMap() {
-        return smeltMap;
-    }
-
-    public Map<Material, Double> worthMap() {
-        return worthMap;
-    }
-
-    public Map<String, MinionSkinSpec> skins() {
-        return skinSpecs;
-    }
-
-    public Map<String, SkinsConfig.SkinEntry> skinEntries() {
-        return skinEntries;
-    }
-
-    public Map<String, JobSpec> jobs() {
-        return jobsDirectory.all();
-    }
-
-    public JobSpec job(String id) {
-        return jobsDirectory.get(id != null ? id.toLowerCase(Locale.ROOT) : null);
-    }
-
-    public MenuSpec menu(String id) {
-        return menusDirectory.get(id != null ? id.toLowerCase(Locale.ROOT) : null);
-    }
-
-    public Map<String, MenuSpec> menus() {
-        return menusDirectory.all();
-    }
-
-    public long revision() {
-        return revision.get();
-    }
-
-
+    public @Nullable MenuSpec menu(String id) { return menusDirectory.get(id != null ? id.toLowerCase(Locale.ROOT) : null); }
+    public Map<String, MenuSpec> menus() { return menusDirectory.all(); }
+    public long revision() { return revision.get(); }
 }

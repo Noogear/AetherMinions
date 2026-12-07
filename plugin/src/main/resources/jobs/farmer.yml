@@ -1,11 +1,18 @@
-# 农夫工偶配置（自动翻土为湿润耕地，收获成熟作物并重置生长阶段）
+# ==============================================================================
+# 农夫工偶配置（自动翻土为湿润耕地，收获成熟作物并保留幼苗）
+# ==============================================================================
+extends: "_base"
 strategy: farmer
-translated-name: "农夫工偶"
+display-name: "农夫工偶"
 custom-name: "{owner} 的农夫"
-model-type: ARMOR_STAND
-player-skin: "mirror"
+description:
+  - "<gray>自动开垦脚下土壤并收割成熟农作物"
+  - "<gray>收割后保留作物幼苗继续生长，支持高杆作物"
+
+model:
+  animation: "harvest"
+
 shop-price: 1800.0
-show-on-shop: true
 feed-money-price: 45.0
 
 place-item:
@@ -18,85 +25,61 @@ place-item:
 
 armor:
   color: "#E8B923"
-  helmet:
-    material: "PLAYER_HEAD"
-    skin: "mirror"
-  chestplate:
-    material: "LEATHER_CHESTPLATE"
-  leggings:
-    material: "LEATHER_LEGGINGS"
-  boots:
-    material: "LEATHER_BOOTS"
 
 particle:
   type: "HAPPY_VILLAGER"
   chance: 60.0
   count: 2
 
-filter:
-  mode: BLACK_LIST
-  targets: []
-
 exp:
   DEFAULT: 2
 
-levels:
-  "1":
-    action-ticks: 80
-    move-ticks: 40
-    talk-ticks: 420
-    max-storage: 192
-    max-hunger: 100
-    range: 2
-    upgrade-price: 0
-    hand:
-      material: "STONE_HOE"
-    drop-exp-chance: 25.0
-    smelt-ability: false
-    sell-ability: false
-    auto-smelt: false
-    auto-sell: false
-    sell-multiplier: 1.0
-    tax-percent: 8.0
-  "2":
-    action-ticks: 60
-    move-ticks: 35
-    talk-ticks: 420
-    max-storage: 384
-    max-hunger: 150
-    range: 3
-    upgrade-price: 3500
-    hand:
-      material: "IRON_HOE"
-    drop-exp-chance: 40.0
-    smelt-ability: false
-    sell-ability: true
-    auto-smelt: false
-    auto-sell: false
-    sell-multiplier: 1.05
-    tax-percent: 5.0
-  "3":
-    action-ticks: 40
-    move-ticks: 30
-    talk-ticks: 420
-    max-storage: 768
-    max-hunger: 220
-    range: 4
-    upgrade-price: 9000
-    hand:
-      material: "NETHERITE_HOE"
-    drop-exp-chance: 60.0
-    smelt-ability: false
-    sell-ability: true
-    auto-smelt: false
-    auto-sell: false
-    sell-multiplier: 1.15
-    tax-percent: 3.0
+progression:
+  max-level: 3
+  action-ticks: "max(20, 80 - (level - 1) * 20)"
+  move-ticks: "40 - (level - 1) * 5"
+  talk-ticks: "420"
+  max-storage: "round(192 * (2 ^ (level - 1)))"
+  max-hunger: "100 + (level - 1) * 60"
+  range: "1 + level"
+  upgrade-price: "level == 1 ? 0 : (level == 2 ? 3500 : 9000)"
+  drop-exp-chance: "25 + (level - 1) * 17.5"
+  sell-multiplier: "level == 1 ? 1.0 : (level == 2 ? 1.05 : 1.15)"
+  tax-percent: "max(3.0, 8.0 - (level - 1) * 2.5)"
+  overrides:
+    "1":
+      hand: { material: "STONE_HOE" }
+    "2":
+      hand: { material: "IRON_HOE" }
+      sell-ability: true
+      appearance:
+        model: { scale: 1.06 }
+        armor:
+          off-hand: { material: "WHEAT" }
+    "3":
+      hand: { material: "NETHERITE_HOE" }
+      appearance:
+        model: { scale: 1.15 }
+        armor:
+          chestplate: { material: "GOLDEN_CHESTPLATE" }
+          off-hand: { material: "GOLDEN_CARROT" }
+        particle:
+          type: "WAX_ON"
+          chance: 70.0
+          count: 3
 
-extras:
+behavior:
   till-soil: true
   replant-crops: true
+  hydrate-farmland: true
   harvest-tall-crops: true
+  tall-crop-max-height: 3
+  tall-crops:
+    - "SUGAR_CANE"
+    - "CACTUS"
+    - "BAMBOO"
+  sweet-berry-min: 2
+  sweet-berry-max: 3
   soil-filter:
     mode: WHITE_LIST
     targets:

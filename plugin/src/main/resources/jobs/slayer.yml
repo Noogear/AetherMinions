@@ -1,31 +1,34 @@
-# 猎手工偶配置（默认采用 PLAYER 真人模型，攻击范围内允许的生物并安全收取掉落物）
+# ==============================================================================
+# 猎手工偶配置（攻击范围内允许的生物并安全收取战利品与经验）
+# ==============================================================================
+extends: "_base"
 strategy: slayer
-translated-name: "猎手工偶"
+display-name: "猎手工偶"
 custom-name: "{owner} 的猎手"
-model-type: PLAYER
-player-skin: "mirror"
+description:
+  - "<gray>自动攻击周围怪物并精准回收战利品与经验"
+  - "<gray>支持装备附魔武器触发锋利、亡灵杀手与抢夺"
+
+model:
+  animation: "swing"
+
 shop-price: 2500.0
-show-on-shop: true
 feed-money-price: 60.0
 
 place-item:
   material: "DIAMOND_SWORD"
   name: "<gradient:#38bdf8:#34d399>{job_name} <gray>[<gold>Lv.{level}<gray>]"
   lore:
-    - "<gray>使用 <gold>PLAYER 真人玩家模型 <gray>出战"
     - "<gray>自动攻击周围怪物并精准回收战利品与经验"
+    - "<gray>可装备附魔武器触发锋利与抢夺加成"
     - "<gray>等级: <gold>{level} <gray>| 饱食度: <green>{hunger}<gray>/<dark_green>{max_hunger}"
 
 armor:
   color: "#B22222"
-  helmet:
-    material: "IRON_HELMET"
-  chestplate:
-    material: "IRON_CHESTPLATE"
-  leggings:
-    material: "IRON_LEGGINGS"
-  boots:
-    material: "IRON_BOOTS"
+  helmet: { material: "IRON_HELMET" }
+  chestplate: { material: "IRON_CHESTPLATE" }
+  leggings: { material: "IRON_LEGGINGS" }
+  boots: { material: "IRON_BOOTS" }
 
 particle:
   type: "SWEEP_ATTACK"
@@ -57,61 +60,50 @@ exp:
   ENDERMAN: 10
   BLAZE: 12
 
-levels:
-  "1":
-    action-ticks: 60
-    move-ticks: 30
-    talk-ticks: 420
-    max-storage: 192
-    max-hunger: 120
-    range: 3
-    upgrade-price: 0
-    hand:
-      material: "IRON_SWORD"
-    drop-exp-chance: 60.0
-    smelt-ability: false
-    sell-ability: true
-    auto-smelt: false
-    auto-sell: false
-    sell-multiplier: 1.0
-    tax-percent: 6.0
-  "2":
-    action-ticks: 40
-    move-ticks: 25
-    talk-ticks: 420
-    max-storage: 384
-    max-hunger: 180
-    range: 4
-    upgrade-price: 4500
-    hand:
-      material: "DIAMOND_SWORD"
-    drop-exp-chance: 80.0
-    smelt-ability: false
-    sell-ability: true
-    auto-smelt: false
-    auto-sell: false
-    sell-multiplier: 1.1
-    tax-percent: 4.0
-  "3":
-    action-ticks: 25
-    move-ticks: 20
-    talk-ticks: 420
-    max-storage: 768
-    max-hunger: 250
-    range: 5
-    upgrade-price: 12000
-    hand:
-      material: "NETHERITE_SWORD"
-    drop-exp-chance: 100.0
-    smelt-ability: false
-    sell-ability: true
-    auto-smelt: false
-    auto-sell: false
-    sell-multiplier: 1.2
-    tax-percent: 2.0
+progression:
+  max-level: 3
+  action-ticks: "max(15, 60 - (level - 1) * 18)"
+  move-ticks: "30 - (level - 1) * 5"
+  talk-ticks: "420"
+  max-storage: "round(192 * (2 ^ (level - 1)))"
+  max-hunger: "120 + (level - 1) * 65"
+  range: "2 + level"
+  upgrade-price: "level == 1 ? 0 : (level == 2 ? 4500 : 12000)"
+  drop-exp-chance: "min(100, 60 + (level - 1) * 20)"
+  sell-multiplier: "1.0 + (level - 1) * 0.1"
+  tax-percent: "max(2.0, 6.0 - (level - 1) * 2.0)"
+  overrides:
+    "1":
+      hand: { material: "IRON_SWORD" }
+      sell-ability: true
+    "2":
+      hand: { material: "DIAMOND_SWORD" }
+      appearance:
+        model: { scale: 1.08 }
+        armor:
+          helmet: { material: "DIAMOND_HELMET" }
+          chestplate: { material: "DIAMOND_CHESTPLATE" }
+          off-hand: { material: "SHIELD" }
+    "3":
+      hand: { material: "NETHERITE_SWORD" }
+      appearance:
+        model: { scale: 1.18 }
+        armor:
+          helmet: { material: "NETHERITE_HELMET" }
+          chestplate: { material: "NETHERITE_CHESTPLATE" }
+          leggings: { material: "NETHERITE_LEGGINGS" }
+          boots: { material: "NETHERITE_BOOTS" }
+          off-hand: { material: "SHIELD" }
+        particle:
+          type: "FLAME"
+          chance: 75.0
+          count: 3
 
-extras:
-  slayer-damage: 24.0
+behavior:
+  damage: 24.0
   act-like-player: true
-  slayer-scale-with-tool: true
-  slayer-max-targets-per-tick: 6
+  scale-with-tool: true
+  max-targets-per-tick: 6
+  protect-named: false
+  protect-tamed: false
+  protect-villagers: false

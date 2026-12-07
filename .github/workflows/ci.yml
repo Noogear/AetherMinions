@@ -31,12 +31,12 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Set up JDK 21
-        id: java21
+      - name: Set up JDK 25
+        id: java25
         uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 25
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
@@ -57,12 +57,23 @@ jobs:
             chmod +x gradlew
             ./gradlew publishToMavenLocal --no-daemon --stacktrace
           )
-          rm -rf .ci-aetherlib
+
+      - name: Checkout AetherChests
+        uses: actions/checkout@v7
+        with:
+          repository: Noogear/AetherChests
+          path: .ci-aetherchests
+
+      - name: Publish AetherChests API to mavenLocal
+        run: |
+          cd .ci-aetherchests
+          chmod +x gradlew
+          ./gradlew :api:publishToMavenLocal --no-daemon --stacktrace
 
       - name: Run tests and build plugin jars
         run: |
           chmod +x gradlew
-          ./gradlew check :plugin:shadowJar :plugin:slimShadowJar \
+          ./gradlew check :plugin:jar \
             -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
             --no-daemon --stacktrace
 
@@ -72,7 +83,6 @@ jobs:
           name: AetherMinions-jars
           path: |
             plugin/build/libs/AetherMinions-*.jar
-            !plugin/build/libs/*-plain.jar
           if-no-files-found: error
           retention-days: 7
 

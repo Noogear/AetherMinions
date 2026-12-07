@@ -1,129 +1,103 @@
-# 渔夫工偶配置（检测附近存在水源后，绝大部分逻辑直接在异步分片纯异步产出渔获）
+# ==============================================================================
+# 渔夫工偶配置（附近有水源时自动垂钓产出渔获，满级自动出售）
+# ==============================================================================
+extends: "_base"
 strategy: fisher
-translated-name: "渔夫工偶"
+display-name: "渔夫工偶"
 custom-name: "{owner} 的渔夫"
-model-type: ARMOR_STAND
-player-skin: "mirror"
+description:
+  - "<gray>在水域旁放置即可自动垂钓产出渔获"
+  - "<gray>支持装备附魔钓竿触发海之眷顾与饵钓加成"
+
+model:
+  animation: "cast"
+
 shop-price: 2000.0
-show-on-shop: true
 feed-money-price: 55.0
 
 place-item:
   material: "FISHING_ROD"
   name: "<gradient:#38bdf8:#34d399>{job_name} <gray>[<gold>Lv.{level}<gray>]"
   lore:
-    - "<gray>在水域旁放置即可纯异步自动垂钓"
-    - "<gray>极低主线程消耗，海量部署友好"
+    - "<gray>在水域旁放置即可自动垂钓产出渔获"
+    - "<gray>支持工具附魔加成与宝藏概率提升"
     - "<gray>等级: <gold>{level} <gray>| 饱食度: <green>{hunger}<gray>/<dark_green>{max_hunger}"
 
 armor:
   color: "#1E90FF"
-  helmet:
-    material: "PLAYER_HEAD"
-    skin: "mirror"
-  chestplate:
-    material: "LEATHER_CHESTPLATE"
-  leggings:
-    material: "LEATHER_LEGGINGS"
-  boots:
-    material: "LEATHER_BOOTS"
 
 particle:
   type: "BUBBLE"
   chance: 75.0
   count: 4
 
-filter:
-  mode: BLACK_LIST
-  targets: []
-
 exp:
   DEFAULT: 3
   TREASURE: 8
 
-levels:
-  "1":
-    action-ticks: 100
-    move-ticks: 40
-    talk-ticks: 420
-    max-storage: 128
-    max-hunger: 100
-    range: 3
-    upgrade-price: 0
-    hand:
-      material: "FISHING_ROD"
-    drop-exp-chance: 35.0
-    smelt-ability: false
-    sell-ability: true
-    auto-smelt: false
-    auto-sell: false
-    sell-multiplier: 1.0
-    tax-percent: 7.0
-  "2":
-    action-ticks: 75
-    move-ticks: 35
-    talk-ticks: 420
-    max-storage: 256
-    max-hunger: 150
-    range: 4
-    upgrade-price: 4000
-    hand:
-      material: "FISHING_ROD"
-    drop-exp-chance: 50.0
-    smelt-ability: false
-    sell-ability: true
-    auto-smelt: false
-    auto-sell: false
-    sell-multiplier: 1.1
-    tax-percent: 5.0
-  "3":
-    action-ticks: 50
-    move-ticks: 30
-    talk-ticks: 420
-    max-storage: 512
-    max-hunger: 200
-    range: 5
-    upgrade-price: 10000
-    hand:
-      material: "FISHING_ROD"
-    drop-exp-chance: 70.0
-    smelt-ability: false
-    sell-ability: true
-    auto-smelt: false
-    auto-sell: true
-    sell-multiplier: 1.2
-    tax-percent: 3.0
+progression:
+  max-level: 3
+  action-ticks: "max(25, 100 - (level - 1) * 25)"
+  move-ticks: "40 - (level - 1) * 5"
+  talk-ticks: "420"
+  max-storage: "round(128 * (2 ^ (level - 1)))"
+  max-hunger: "100 + (level - 1) * 50"
+  range: "2 + level"
+  upgrade-price: "level == 1 ? 0 : (level == 2 ? 4000 : 10000)"
+  drop-exp-chance: "35 + (level - 1) * 17.5"
+  sell-multiplier: "1.0 + (level - 1) * 0.1"
+  tax-percent: "max(3.0, 7.0 - (level - 1) * 2.0)"
+  overrides:
+    "1":
+      hand: { material: "FISHING_ROD" }
+      sell-ability: true
+    "2":
+      appearance:
+        model: { scale: 1.06 }
+        armor:
+          off-hand: { material: "TROPICAL_FISH_BUCKET" }
+    "3":
+      auto-sell: true
+      appearance:
+        model: { scale: 1.14 }
+        armor:
+          helmet: { material: "TURTLE_HELMET" }
+          off-hand: { material: "NAUTILUS_SHELL" }
 
-extras:
+behavior:
   water-search-x: 3
   water-search-y: 2
   water-search-z: 3
-  fisher-scale-with-tool: true
-  fisher-luck-bonus-per-level: 1.0
-  fish-loot:
+  water-rescan-ticks: 200
+  scale-with-tool: true
+  luck-bonus-per-level: 1.0
+  treasure-luck-factor: 0.04
+  liquids:
+    - "WATER"
+  loot:
     - material: "COD"
-      chance: 52.0
+      weight: 52.0
       min-amount: 1
       max-amount: 2
     - material: "SALMON"
-      chance: 28.0
+      weight: 28.0
       min-amount: 1
       max-amount: 2
     - material: "TROPICAL_FISH"
-      chance: 10.0
+      weight: 10.0
       min-amount: 1
       max-amount: 1
     - material: "PUFFERFISH"
-      chance: 6.0
+      weight: 6.0
       min-amount: 1
       max-amount: 1
     - material: "NAUTILUS_SHELL"
-      chance: 2.5
+      weight: 2.5
       min-amount: 1
       max-amount: 1
       treasure: true
     - material: "NAME_TAG"
-      chance: 1.5
+      weight: 1.5
       min-amount: 1
       max-amount: 1
       treasure: true

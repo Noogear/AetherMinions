@@ -24,13 +24,10 @@ import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
-import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
-import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.event.world.ChunkUnloadEvent;
-import org.bukkit.event.world.WorldUnloadEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 
@@ -50,19 +47,12 @@ public final class WorldAndPlayerBridge implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onChunkLoad(ChunkLoadEvent event) {
-        runtime.loadedChunks().markLoaded(event.getWorld().getName(), event.getChunk().getX(), event.getChunk().getZ());
         runtime.onChunkLoaded(event.getWorld().getName(), event.getChunk().getX(), event.getChunk().getZ());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onChunkUnload(ChunkUnloadEvent event) {
-        runtime.loadedChunks().markUnloaded(event.getWorld().getName(), event.getChunk().getX(), event.getChunk().getZ());
         runtime.onChunkUnloaded(event.getWorld().getName(), event.getChunk().getX(), event.getChunk().getZ());
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR)
-    public void onWorldUnload(WorldUnloadEvent event) {
-        runtime.loadedChunks().removeWorld(event.getWorld().getName());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -70,11 +60,11 @@ public final class WorldAndPlayerBridge implements Listener {
         Player player = event.getPlayer();
         runtime.onlineOwners().markOnline(player.getUniqueId());
         runtime.updateOwnerName(player.getUniqueId(), player.getName());
+        runtime.wakeOwnerMinions(player.getUniqueId());
         runtime.triggerOfflineCatchupForOwner(player);
         if (runtime.skinService().refreshIfChanged(player)) {
             runtime.handleOwnerSkinUpdate(player.getUniqueId());
         }
-        runtime.spatialIndex().trackPlayerJoinOrTeleport(player, player.getLocation(), runtime.shardGroup().primaryShard());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -83,31 +73,9 @@ public final class WorldAndPlayerBridge implements Listener {
         runtime.onlineOwners().markOffline(uuid);
         runtime.cancelChestLink(uuid);
         runtime.protection().invalidatePlayer(uuid);
-        runtime.spatialIndex().untrackPlayer(uuid);
         runtime.interactionRouter().clearPlayerDebounce(uuid);
         runtime.limits().invalidate(uuid);
         runtime.invalidatePlayerPapiCaches(uuid);
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onPlayerMove(PlayerMoveEvent event) {
-        runtime.spatialIndex().trackPlayerMove(
-            event.getPlayer(),
-            event.getFrom(),
-            event.getTo(),
-            runtime.shardGroup().primaryShard()
-        );
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onPlayerTeleport(PlayerTeleportEvent event) {
-        if (event.getTo() != null) {
-            runtime.spatialIndex().trackPlayerJoinOrTeleport(
-                event.getPlayer(),
-                event.getTo(),
-                runtime.shardGroup().primaryShard()
-            );
-        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -116,7 +84,6 @@ public final class WorldAndPlayerBridge implements Listener {
         if (runtime.skinService().refreshIfChanged(player)) {
             runtime.handleOwnerSkinUpdate(player.getUniqueId());
         }
-        runtime.spatialIndex().trackPlayerJoinOrTeleport(player, player.getLocation(), runtime.shardGroup().primaryShard());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -125,11 +92,6 @@ public final class WorldAndPlayerBridge implements Listener {
         if (runtime.skinService().refreshIfChanged(player)) {
             runtime.handleOwnerSkinUpdate(player.getUniqueId());
         }
-        runtime.spatialIndex().trackPlayerJoinOrTeleport(
-            player,
-            event.getRespawnLocation(),
-            runtime.shardGroup().primaryShard()
-        );
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -228,7 +190,7 @@ public final class WorldAndPlayerBridge implements Listener {
         }
         if (!com.aether.minions.job.RegionJobSupport.isSupportedChestBlock(clickedBlock)) {
             runtime.config().messages().send(player, "chest.invalid-block");
-            runtime.config().sounds().play(player, "error");
+            runtime.config().playSound(player, "error");
             return;
         }
 
@@ -237,7 +199,7 @@ public final class WorldAndPlayerBridge implements Listener {
         int maxDist = runtime.config().main().gameplay().maxChestLinkDistance();
         if (!snap.position().isSameWorld(chestPos) || snap.position().distance(chestPos) > maxDist) {
             runtime.config().messages().send(player, "chest.too-far", MessageBundle.unparsed("max", String.valueOf(maxDist)));
-            runtime.config().sounds().play(player, "error");
+            runtime.config().playSound(player, "error");
             return;
         }
         // 保护判定已经在事件层完成：本处理器注册在 HIGHEST + ignoreCancelled=true，
@@ -259,7 +221,7 @@ public final class WorldAndPlayerBridge implements Listener {
             MessageBundle.unparsed("y", String.valueOf(chestPos.y())),
             MessageBundle.unparsed("z", String.valueOf(chestPos.z()))
         );
-        runtime.config().sounds().play(player, "chest-linked");
+        runtime.config().playSound(player, "chest-linked");
     }
 
     private void handlePlaceMinion(
@@ -276,14 +238,14 @@ public final class WorldAndPlayerBridge implements Listener {
         }
         if (!runtime.config().main().worldFilter().isWorldAllowed(targetBlock.getWorld().getName())) {
             runtime.config().messages().send(player, "minion.world-blocked");
-            runtime.config().sounds().play(player, "error");
+            runtime.config().playSound(player, "error");
             return;
         }
 
         BlockPos targetPos = BlockPos.of(targetBlock.getLocation());
         if (runtime.actorIdAt(targetPos) != null) {
             runtime.config().messages().send(player, "minion.nearby-exists");
-            runtime.config().sounds().play(player, "error");
+            runtime.config().playSound(player, "error");
             return;
         }
         double minDist = runtime.config().main().gameplay().minPlacementDistance();
@@ -291,7 +253,7 @@ public final class WorldAndPlayerBridge implements Listener {
             && runtime.hasMinionWithinDistance(targetPos, minDist)) {
             runtime.config().messages().send(player, "minion.too-close",
                 MessageBundle.unparsed("min", String.valueOf(minDist)));
-            runtime.config().sounds().play(player, "error");
+            runtime.config().playSound(player, "error");
             return;
         }
 
@@ -305,7 +267,7 @@ public final class WorldAndPlayerBridge implements Listener {
         int maxAllowed = runtime.limits().maxPlaceable(player);
         if (currentCount >= maxAllowed) {
             runtime.config().messages().send(player, "minion.limit-reached", MessageBundle.unparsed("max", String.valueOf(maxAllowed)));
-            runtime.config().sounds().play(player, "error");
+            runtime.config().playSound(player, "error");
             return;
         }
         int maxChunk = runtime.limits().maxPerChunk(player);
@@ -313,7 +275,7 @@ public final class WorldAndPlayerBridge implements Listener {
             int chunkCount = runtime.countChunkMinions(new com.aether.runtime.spatial.ChunkKey(targetPos.world(), targetPos.chunkX(), targetPos.chunkZ()));
             if (chunkCount >= maxChunk) {
                 runtime.config().messages().send(player, "minion.limit-chunk-reached", MessageBundle.unparsed("max", String.valueOf(maxChunk)));
-                runtime.config().sounds().play(player, "error");
+                runtime.config().playSound(player, "error");
                 return;
             }
         }
@@ -323,26 +285,24 @@ public final class WorldAndPlayerBridge implements Listener {
             int areaCount = runtime.countAreaMinions(targetPos.world(), targetPos.chunkX(), targetPos.chunkZ(), radiusChunks);
             if (areaCount >= maxArea) {
                 runtime.config().messages().send(player, "minion.limit-area-reached", MessageBundle.unparsed("max", String.valueOf(maxArea)));
-                runtime.config().sounds().play(player, "error");
+                runtime.config().playSound(player, "error");
                 return;
             }
         }
-        int maxRegion = runtime.limits().maxPerRegion(player);
-        if (maxRegion != Integer.MAX_VALUE) {
-            var regionId = runtime.regionQuotaService().resolveRegion(targetBlock.getLocation());
-            if (regionId != null) {
-                int regionCount = runtime.countRegionMinions(regionId, targetPos.world());
-                if (regionCount >= maxRegion) {
-                    runtime.config().messages().send(player, "minion.limit-region-reached", MessageBundle.unparsed("max", String.valueOf(maxRegion)));
-                    runtime.config().sounds().play(player, "error");
-                    return;
-                }
+        var regionId = runtime.regionQuotaService().resolveRegion(targetBlock.getLocation());
+        int maxRegion = runtime.resolveEffectiveRegionLimit(player, regionId);
+        if (maxRegion != Integer.MAX_VALUE && regionId != null) {
+            int regionCount = runtime.countRegionMinions(regionId, targetPos.world());
+            if (regionCount >= maxRegion) {
+                runtime.config().messages().send(player, "minion.limit-region-reached", MessageBundle.unparsed("max", String.valueOf(maxRegion)));
+                runtime.config().playSound(player, "error");
+                return;
             }
         }
 
         if (!runtime.protection().canPlace(player, targetBlock, targetBlock.getLocation())) {
             runtime.config().messages().send(player, "minion.protection-denied");
-            runtime.config().sounds().play(player, "error");
+            runtime.config().playSound(player, "error");
             return;
         }
 
@@ -371,6 +331,6 @@ public final class WorldAndPlayerBridge implements Listener {
             MessageBundle.unparsed("placed", String.valueOf(currentCount + 1)),
             MessageBundle.unparsed("max", maxText)
         );
-        runtime.config().sounds().play(player, "minion-placed");
+        runtime.config().playSound(player, "minion-placed");
     }
 }

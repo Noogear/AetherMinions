@@ -1,11 +1,18 @@
+# ==============================================================================
 # 伐木工偶配置（区域砍树含树冠，并支持自动补种对应树苗）
+# ==============================================================================
+extends: "_base"
 strategy: lumberjack
-translated-name: "伐木工偶"
+display-name: "伐木工偶"
 custom-name: "{owner} 的伐木工"
-model-type: ARMOR_STAND
-player-skin: "mirror"
+description:
+  - "<gray>自动砍伐周围原木与树叶，并补种对应树苗"
+  - "<gray>支持自定义方块树种与土壤白名单"
+
+model:
+  animation: "chop"
+
 shop-price: 1600.0
-show-on-shop: true
 feed-money-price: 50.0
 
 place-item:
@@ -18,82 +25,52 @@ place-item:
 
 armor:
   color: "#6B8E23"
-  helmet:
-    material: "PLAYER_HEAD"
-    skin: "mirror"
-  chestplate:
-    material: "LEATHER_CHESTPLATE"
-  leggings:
-    material: "LEATHER_LEGGINGS"
-  boots:
-    material: "LEATHER_BOOTS"
 
 particle:
   type: "HAPPY_VILLAGER"
   chance: 55.0
   count: 2
 
-filter:
-  mode: BLACK_LIST
-  targets: []
-
 exp:
   DEFAULT: 2
 
-levels:
-  "1":
-    action-ticks: 80
-    move-ticks: 40
-    talk-ticks: 450
-    max-storage: 128
-    max-hunger: 100
-    range: 2
-    upgrade-price: 0
-    hand:
-      material: "STONE_AXE"
-    drop-exp-chance: 20.0
-    smelt-ability: false
-    sell-ability: false
-    auto-smelt: false
-    auto-sell: false
-    sell-multiplier: 1.0
-    tax-percent: 8.0
-  "2":
-    action-ticks: 60
-    move-ticks: 35
-    talk-ticks: 450
-    max-storage: 256
-    max-hunger: 140
-    range: 3
-    upgrade-price: 3000
-    hand:
-      material: "IRON_AXE"
-    drop-exp-chance: 35.0
-    smelt-ability: true
-    sell-ability: true
-    auto-smelt: false
-    auto-sell: false
-    sell-multiplier: 1.0
-    tax-percent: 5.0
-  "3":
-    action-ticks: 40
-    move-ticks: 30
-    talk-ticks: 450
-    max-storage: 640
-    max-hunger: 200
-    range: 4
-    upgrade-price: 8000
-    hand:
-      material: "NETHERITE_AXE"
-    drop-exp-chance: 55.0
-    smelt-ability: true
-    sell-ability: true
-    auto-smelt: false
-    auto-sell: false
-    sell-multiplier: 1.1
-    tax-percent: 3.0
+progression:
+  max-level: 3
+  action-ticks: "max(20, 80 - (level - 1) * 20)"
+  move-ticks: "40 - (level - 1) * 5"
+  talk-ticks: "450"
+  max-storage: "level == 1 ? 128 : (level == 2 ? 256 : 640)"
+  max-hunger: "100 + (level - 1) * 50"
+  range: "1 + level"
+  upgrade-price: "level == 1 ? 0 : (level == 2 ? 3000 : 8000)"
+  drop-exp-chance: "20 + (level - 1) * 17.5"
+  sell-multiplier: "level >= 3 ? 1.1 : 1.0"
+  tax-percent: "max(3.0, 8.0 - (level - 1) * 2.5)"
+  overrides:
+    "1":
+      hand: { material: "STONE_AXE" }
+    "2":
+      hand: { material: "IRON_AXE" }
+      smelt-ability: true
+      sell-ability: true
+      appearance:
+        model: { scale: 1.06 }
+        armor:
+          off-hand: { material: "OAK_SAPLING" }
+    "3":
+      hand: { material: "NETHERITE_AXE" }
+      appearance:
+        model: { scale: 1.15 }
+        armor:
+          chestplate: { material: "CHAINMAIL_CHESTPLATE" }
+          boots: { material: "IRON_BOOTS" }
+          off-hand: { material: "CHERRY_SAPLING" }
+        particle:
+          type: "CHERRY_LEAVES"
+          chance: 70.0
+          count: 3
 
-extras:
+behavior:
   max-tree-height: 14
   leaf-extra-range: 2
   plant-saplings: true

@@ -1,9 +1,11 @@
 package com.aether.minions.job;
 
+import com.aether.runtime.PaperMaterials;
 import com.aether.item.CustomBlockRegistry;
 import com.aether.minions.actor.MinionActor;
 import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.MinionSnapshot;
+import com.aether.minions.config.JobBehaviorSpec;
 import com.aether.minions.config.JobSpec;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -68,8 +70,10 @@ public final class BlockGeneratorJob implements JobStrategy {
             return;
         }
         Player owner = Bukkit.getPlayer(snapshot.ownerId());
-        int range = Math.max(1, Math.min(job.extras().generatorMaxRange(), level.range() + UpgradeModuleService.extraRange(snapshot)));
-        int targetY = origin.y() + job.extras().generatorYOffset();
+        JobBehaviorSpec.GeneratorBehavior behavior = job.behaviorAs(
+            JobBehaviorSpec.GeneratorBehavior.class, JobBehaviorSpec.GeneratorBehavior.DEFAULT);
+        int range = Math.max(1, Math.min(behavior.maxRange(), level.range() + UpgradeModuleService.extraRange(snapshot)));
+        int targetY = origin.y() + behavior.yOffset();
 
         List<Block> airSlots = new ArrayList<>();
         List<Block> mineableSlots = new ArrayList<>();
@@ -102,7 +106,7 @@ public final class BlockGeneratorJob implements JobStrategy {
             if (!RegionJobSupport.firePreWorkEvent(snapshot, List.of(chosen), List.of(), List.of())) {
                 return;
             }
-            GeneratedTarget picked = pickResourceTarget(job);
+            GeneratedTarget picked = pickResourceTarget(job, behavior);
             if (picked.customBlockSpec() != null) {
                 if (!CustomBlockRegistry.place(chosen.getLocation(), picked.customBlockSpec())) {
                     chosen.setType(picked.vanillaMaterial() != null ? picked.vanillaMaterial() : Material.COBBLESTONE, false);
@@ -139,11 +143,11 @@ public final class BlockGeneratorJob implements JobStrategy {
     private record GeneratedTarget(@Nullable Material vanillaMaterial, @Nullable String customBlockSpec) {
     }
 
-    private static GeneratedTarget pickResourceTarget(JobSpec job) {
-        List<JobSpec.GeneratorLoot> loot = job.extras().generatorLoot();
+    private static GeneratedTarget pickResourceTarget(JobSpec job, JobBehaviorSpec.GeneratorBehavior behavior) {
+        List<JobBehaviorSpec.GeneratorLoot> loot = behavior.loot();
         if (!loot.isEmpty()) {
             double totalWeight = 0.0;
-            for (JobSpec.GeneratorLoot entry : loot) {
+            for (JobBehaviorSpec.GeneratorLoot entry : loot) {
                 if (isValidGeneratorLoot(entry)) {
                     totalWeight += Math.max(0.0, entry.weight());
                 }
@@ -151,18 +155,18 @@ public final class BlockGeneratorJob implements JobStrategy {
             if (totalWeight > 0.0) {
                 double r = ThreadLocalRandom.current().nextDouble(totalWeight);
                 double acc = 0.0;
-                JobSpec.GeneratorLoot lastValid = null;
-                for (JobSpec.GeneratorLoot entry : loot) {
+                JobBehaviorSpec.GeneratorLoot lastValid = null;
+                for (JobBehaviorSpec.GeneratorLoot entry : loot) {
                     if (isValidGeneratorLoot(entry)) {
                         lastValid = entry;
                         acc += Math.max(0.0, entry.weight());
                         if (r <= acc) {
-                            return new GeneratedTarget(entry.material(), entry.customBlockSpec());
+                            return new GeneratedTarget(entry.vanillaMaterial(), entry.customBlockId());
                         }
                     }
                 }
                 if (lastValid != null) {
-                    return new GeneratedTarget(lastValid.material(), lastValid.customBlockSpec());
+                    return new GeneratedTarget(lastValid.vanillaMaterial(), lastValid.customBlockId());
                 }
             }
         }
@@ -172,20 +176,20 @@ public final class BlockGeneratorJob implements JobStrategy {
             if (CustomBlockRegistry.hasPrefix(pick)) {
                 return new GeneratedTarget(Material.COBBLESTONE, pick.toLowerCase(java.util.Locale.ROOT));
             }
-            Material mat = Material.matchMaterial(pick);
+            Material mat = PaperMaterials.find(pick);
             if (mat != null && mat.isBlock() && !mat.isAir()) {
                 return new GeneratedTarget(mat, null);
             }
         }
-        List<Material> resources = JobSpec.JobExtras.DEFAULT_GENERATOR_RESOURCES;
+        List<Material> resources = JobBehaviorSpec.GeneratorBehavior.DEFAULT_RESOURCES;
         return new GeneratedTarget(resources.get(ThreadLocalRandom.current().nextInt(resources.size())), null);
     }
 
-    private static boolean isValidGeneratorLoot(JobSpec.GeneratorLoot entry) {
-        if (entry.isCustomBlock()) {
+    private static boolean isValidGeneratorLoot(JobBehaviorSpec.GeneratorLoot entry) {
+        if (entry.isCustom()) {
             return true;
         }
-        Material mat = entry.material();
+        Material mat = entry.vanillaMaterial();
         return mat != null && mat.isBlock() && !mat.isAir();
     }
 }

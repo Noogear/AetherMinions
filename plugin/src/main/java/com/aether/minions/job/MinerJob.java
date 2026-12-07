@@ -5,7 +5,7 @@ import com.aether.minions.actor.MinionActor;
 import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.MinionFacing;
 import com.aether.minions.api.model.MinionSnapshot;
-import com.aether.packet.PacketItemFactory;
+import com.aether.minions.config.JobBehaviorSpec;
 import com.aether.minions.config.JobSpec;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -76,9 +76,10 @@ public final class MinerJob implements JobStrategy {
 
         MinionFacing facing = snapshot.facing();
         Player owner = Bukkit.getPlayer(snapshot.ownerId());
-        JobSpec.JobExtras extras = job.extras();
-        String scanMode = extras.minerScanMode();
-        int yOff = extras.minerYOffset();
+        JobBehaviorSpec.MinerBehavior behavior = job.behaviorAs(
+            JobBehaviorSpec.MinerBehavior.class, JobBehaviorSpec.MinerBehavior.DEFAULT);
+        String scanMode = behavior.scanMode();
+        int yOff = behavior.yOffset();
         int range = level.range() + UpgradeModuleService.extraRange(snapshot);
         List<Block> candidates = new ArrayList<>();
 
@@ -90,7 +91,7 @@ public final class MinerJob implements JobStrategy {
                     if (!RegionJobSupport.isBlockLoaded(world, tx, tz)) {
                         continue;
                     }
-                    int halfH = Math.max(0, (extras.minerPlaneHeight() - 1) / 2);
+                    int halfH = Math.max(0, (behavior.planeHeight() - 1) / 2);
                     for (int dy = yOff - halfH; dy <= yOff + halfH; dy++) {
                         if (dx == 0 && dz == 0 && (dy == 0 || dy == -1)) {
                             continue;
@@ -108,8 +109,8 @@ public final class MinerJob implements JobStrategy {
                 }
             }
         } else if ("FRONT_PLANE".equals(scanMode)) {
-            int halfH = Math.max(0, (extras.minerPlaneHeight() - 1) / 2);
-            int halfW = Math.max(0, (extras.minerPlaneWidth() - 1) / 2);
+            int halfH = Math.max(0, (behavior.planeHeight() - 1) / 2);
+            int halfW = Math.max(0, (behavior.planeWidth() - 1) / 2);
             int latX = facing.stepZ();
             int latZ = facing.stepX();
             for (int i = 1; i <= range; i++) {
@@ -154,7 +155,7 @@ public final class MinerJob implements JobStrategy {
             }
         }
 
-        int maxBlocks = extras.minerMaxBlocksPerCycle();
+        int maxBlocks = behavior.maxBlocksPerCycle();
         if (maxBlocks > 0 && candidates.size() > maxBlocks) {
             candidates = new ArrayList<>(candidates.subList(0, maxBlocks));
         }

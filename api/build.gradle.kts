@@ -5,5 +5,6 @@ dependencies {
     api(libs.aether.item)
     api(libs.aether.hook)
     compileOnlyApi(libs.paper.api)
+    compileOnly(libs.aether.item)
     testImplementation(libs.paper.api)
 }

@@ -1,18 +1,20 @@
 package com.aether.minions.gui;
 
-import com.aether.common.format.NumberFormatUtil;
 import com.aether.config.paper.MessageBundle;
 import com.aether.gui.menu.MenuIconSpec;
 import com.aether.gui.menu.MenuSession;
 import com.aether.gui.menu.MenuSpec;
+import com.aether.item.InventoryDrops;
 import com.aether.minions.actor.MinionActor;
 import com.aether.minions.api.model.MinionSnapshot;
 import com.aether.minions.api.model.MinionStorageEntry;
+import com.aether.minions.config.EconomyConfig;
 import com.aether.minions.config.JobSpec;
 import com.aether.minions.config.MainConfig;
 import com.aether.minions.runtime.MinionRuntime;
-import com.aether.item.InventoryDrops;
 import net.momirealms.sparrow.ui.inventory.VirtualInventory;
+import net.momirealms.sparrow.ui.state.MutableSignal;
+import net.momirealms.sparrow.ui.state.Signal;
 import net.momirealms.sparrow.ui.window.Window;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -24,7 +26,8 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Domain operations backing storage withdrawal/selling and the declarative feed-food tray.
+ * Domain operations backing storage withdrawal/selling and the combined v2 {@code loadout.yml}
+ * (upgrade/fuel slots + virtual food feeding tray + coin feed).
  */
 final class MinionSubMenus {
 
@@ -41,22 +44,22 @@ final class MinionSubMenus {
         JobSpec job = runtime.config().job(cur.jobId());
         if (JobSpec.hasSellAbility(job, cur)) {
             actor.shard().execute(() -> {
-                MinionActor.SellSummary summary = actor.sellSingleEntry(entry.entryId(), player.getUniqueId(), player.getName(), player);
-                runtime.scheduler().runForEntity(player, () -> {
-                    if (summary.itemsSold() > 0) {
-                        runtime.config().messages().send(
-                            player,
-                            "storage.sold",
-                            MessageBundle.unparsed("count", String.valueOf(summary.itemsSold())),
-                            MessageBundle.unparsed("money", runtime.config().formatMoney(summary.netMoney())),
-                            MessageBundle.unparsed("tax", String.valueOf(summary.taxPercent()))
-                        );
-                        runtime.config().sounds().play(player, "storage-sold");
-                    } else {
-                        runtime.config().messages().send(player, "storage.no-sellable");
-                        runtime.config().sounds().play(player, "error");
-                    }
-                }, null);
+                actor.sellSingleEntry(entry.entryId(), player.getUniqueId(), player.getName(), player)
+                    .thenAccept(summary -> runtime.scheduler().runForEntity(player, () -> {
+                        if (summary.itemsSold() > 0) {
+                            runtime.config().messages().send(
+                                player,
+                                "storage.sold",
+                                MessageBundle.unparsed("count", String.valueOf(summary.itemsSold())),
+                                MessageBundle.unparsed("money", runtime.config().formatMoney(summary.netMoney())),
+                                MessageBundle.unparsed("tax", String.valueOf(summary.taxPercent()))
+                            );
+                            runtime.config().playSound(player, "storage-sold");
+                        } else {
+                            runtime.config().messages().send(player, "storage.no-sellable");
+                            runtime.config().playSound(player, "error");
+                        }
+                    }, null));
             });
             return;
         }
@@ -80,42 +83,58 @@ final class MinionSubMenus {
                 }
                 if (took > 0) {
                     runtime.config().messages().send(player, "storage.took", MessageBundle.unparsed("amount", String.valueOf(took)));
-                    runtime.config().sounds().play(player, "storage-took");
+                    runtime.config().playSound(player, "storage-took");
                 }
             }, null);
         });
     }
 
-    void openFeedFoodMenu(Player player, UUID minionId, @Nullable Window parent) {
+    void openLoadoutMenu(Player player, UUID minionId, @Nullable Window parent) {
         MinionActor actor = runtime.actor(minionId);
-        if (actor == null) return;
+        if (actor == null) {
+            runtime.config().messages().send(player, "minion.not-found");
+            return;
+        }
         engine.syncMenusIfNeeded();
-        MenuSpec spec = engine.menuRegistry.menuSpec("feed-food");
+        MenuSpec spec = engine.menuRegistry.menuSpec("loadout");
         if (spec == null) return;
 
         int slotCount = resolveVirtualInventorySlotCount(spec, "feed-tray");
         VirtualInventory feedTray = new VirtualInventory(Math.max(1, slotCount));
         feedTray.setAccessRule(ctx -> !ctx.isAdd() || resolveFoodRestore(ctx.addedItem()) > 0);
 
+        MinionSnapshot initial = actor.snapshot();
+        MutableSignal<MinionSnapshot> signal = Signal.of(initial, (a, b) -> a.revision() == b.revision());
+        var signalBinder = MenuSupport.bindActorSignal(runtime, player, actor, signal);
+
         MenuSession session = MenuSession.builder()
-            .contextTag("feed-food")
+            .contextTag("loadout")
             .attr(MenuSupport.MINION_ACTOR, actor)
+            .attr(MenuSupport.MINION_ID, actor.id())
+            .attr(MenuSupport.MINION_SIGNAL, signal)
             .attr(MenuSupport.FEED_TRAY, feedTray)
+            .var("job", initial.jobId())
+            .var("strategy", actor.strategy().id())
             .virtualInventory("feed-tray", feedTray)
-            .windowCustomizer(builder -> builder.addCloseHandler((w, reason) -> {
-                List<ItemStack> leftovers = new ArrayList<>();
-                for (ItemStack s : feedTray.snapshot()) {
-                    if (s != null && !s.getType().isAir() && s.getAmount() > 0) {
-                        leftovers.add(s.clone());
+            .signal(signal)
+            .liveVars((p, vars) -> MenuSupport.populateSnapshotVars(runtime, p, actor, signal.get(), vars))
+            .windowCustomizer(builder -> {
+                signalBinder.accept(builder);
+                builder.addCloseHandler((w, reason) -> {
+                    List<ItemStack> leftovers = new ArrayList<>();
+                    for (ItemStack s : feedTray.snapshot()) {
+                        if (s != null && !s.getType().isAir() && s.getAmount() > 0) {
+                            leftovers.add(s.clone());
+                        }
                     }
-                }
-                feedTray.clear();
-                if (!leftovers.isEmpty()) {
-                    InventoryDrops.giveOrDropAtPlayer(player, leftovers);
-                }
-            }))
+                    feedTray.clear();
+                    if (!leftovers.isEmpty()) {
+                        InventoryDrops.giveOrDropAtPlayer(player, leftovers);
+                    }
+                });
+            })
             .build();
-        engine.menuRegistry.openOrNavigate("feed-food", parent, player, session);
+        engine.menuRegistry.openOrNavigate("loadout", parent, player, session);
     }
 
     private static int resolveVirtualInventorySlotCount(MenuSpec spec, String inventoryId) {
@@ -131,7 +150,7 @@ final class MinionSubMenus {
         if (item == null || item.getType() == Material.AIR) {
             return 0;
         }
-        for (MainConfig.FeedFoodSpec spec : runtime.config().main().feedFoods().values()) {
+        for (EconomyConfig.FeedFoodSpec spec : runtime.config().economy().foods().values()) {
             if (spec.matches(item)) {
                 return spec.hungerRestore();
             }

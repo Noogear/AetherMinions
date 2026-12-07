@@ -21,16 +21,16 @@ import com.aether.common.format.NumberFormatUtil;
 import io.github.retrooper.packetevents.util.SpigotConversionUtil;
 import com.aether.packet.PacketItemFactory;
 import com.aether.hook.skin.SkinService;
+import com.aether.minions.config.JobBehaviorSpec;
 import com.aether.minions.config.JobSpec;
 import com.aether.minions.config.MainConfig;
 import com.aether.config.paper.MessageBundle;
 import com.aether.minions.config.MinionPoseSpec;
 import com.aether.minions.config.PluginConfig;
-import com.aether.minions.config.SkinsConfig;
 import com.aether.minions.job.JobServices;
+import com.aether.minions.hook.MachineDeposits;
 import com.aether.minions.job.JobStrategy;
 import com.aether.minions.job.RegionJobSupport;
-import com.aether.minions.packet.AnimationStyle;
 import com.aether.packet.EntityIdAllocator;
 import com.aether.minions.packet.MinionSceneNode;
 import com.aether.packet.PacketInteractionRouter;
@@ -46,6 +46,9 @@ import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Nullable;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.function.BooleanSupplier;
 import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -66,13 +69,31 @@ import java.util.function.Consumer;
 final class MinionStorageAndEconomyOps {
 
     private final MinionActor actor;
+    public static final String SALE_GATE = "minions:storage-sale";
+    public static final String UPGRADE_GATE = "minions:upgrade";
+    private static final java.time.Duration LEASE = java.time.Duration.ofSeconds(15);
+    private int pendingPayouts;
+    private final com.aether.item.PlainMaterialIndex<Integer> plainStorageIndex = new com.aether.item.PlainMaterialIndex<>();
+
+    void rebuildStorageIndex() {
+        plainStorageIndex.clear();
+        for (int i = 0, n = actor.storage.size(); i < n; i++) {
+            MinionStorageEntry e = actor.storage.get(i);
+            if (!e.hasComponentOverrides()) {
+                plainStorageIndex.putIfPlain(e.material(), false, i);
+            }
+        }
+    }
+
+    boolean storageSalePending() { return MinionActor.TRANSACTIONS.active(SALE_GATE, actor.id.toString()); }
+    boolean payoutPending() { return pendingPayouts != 0; }
 
     MinionStorageAndEconomyOps(MinionActor actor) {
         this.actor = actor;
     }
 
     public List<ItemStack> takeStorageEntry(UUID entryId, int maxUnits) {
-        if (maxUnits <= 0) {
+        if (storageSalePending() || maxUnits <= 0) {
             return List.of();
         }
         for (int i = 0; i < actor.storage.size(); i++) {
@@ -87,70 +108,85 @@ final class MinionStorageAndEconomyOps {
             int remaining = entry.amount() - take;
             if (remaining <= 0) {
                 actor.storage.remove(i);
+                rebuildStorageIndex();
             } else {
-                actor.storage.set(i, new MinionStorageEntry(entry.entryId(), entry.prototype(), remaining));
+                actor.storage.set(i, entry.withAmount(remaining));
             }
-            actor.publishChange(true);
+            actor.publishChange(true, MinionStorage.DIRTY_CORE | MinionStorage.DIRTY_STORAGE);
+            actor.wakeFromDormancy();
             return splitToVanillaStacks(entry.prototype(), take);
         }
         return List.of();
     }
 
     public List<ItemStack> takeAllStorage() {
-        if (actor.storage.isEmpty()) {
+        if (storageSalePending() || actor.storage.isEmpty() && actor.recoveryEscrow.isEmpty()) {
             return List.of();
         }
         List<ItemStack> out = new ArrayList<>();
         for (MinionStorageEntry entry : actor.storage) {
             out.addAll(splitToVanillaStacks(entry.prototype(), entry.amount()));
         }
+        for (MinionStorageEntry entry : actor.recoveryEscrow) {
+            out.addAll(splitToVanillaStacks(entry.prototype(), entry.amount()));
+        }
         actor.storage.clear();
-        actor.publishChange(true);
+        plainStorageIndex.clear();
+        actor.recoveryEscrow.clear();
+        actor.publishChange(true, MinionStorage.DIRTY_CORE | MinionStorage.DIRTY_STORAGE);
+        actor.wakeFromDormancy();
         return out;
     }
 
     public void refundUnplacedItems(List<ItemStack> leftovers) {
-        if (leftovers == null || leftovers.isEmpty()) {
-            return;
-        }
-        int totalLeft = 0;
-        for (ItemStack s : leftovers) {
-            if (s != null && !s.getType().isAir() && s.getAmount() > 0) {
-                totalLeft += s.getAmount();
+        if (leftovers == null || leftovers.isEmpty()) return;
+        int cap = actor.effectiveMaxStorage();
+        var result = insertIntoStorageWithOverflow(leftovers, cap);
+        storeInEscrow(result.overflow(), actor.recoveryEscrow);
+        actor.publishChange(true, MinionStorage.DIRTY_CORE | MinionStorage.DIRTY_STORAGE);
+    }
+
+    void recoverUnsoldItems(List<ItemStack> items, boolean review) {
+        if (items.isEmpty()) return;
+        storeInEscrow(items, review ? actor.reviewEscrow : actor.recoveryEscrow);
+        actor.publishChange(true, MinionStorage.DIRTY_CORE | MinionStorage.DIRTY_STORAGE);
+    }
+
+    private static void storeInEscrow(List<ItemStack> items, List<MinionStorageEntry> escrow) {
+        for (ItemStack stack : items) {
+            if (stack != null && stack.getType() != Material.AIR && stack.getAmount() > 0) {
+                mergeEntryLinear(escrow, stack, stack.getAmount());
             }
         }
-        JobSpec job = actor.resolveJobSpec();
-        int cap = job != null ? job.levelConfig(actor.level).maxStorage() : Integer.MAX_VALUE;
-        insertIntoStorage(leftovers, Math.max(cap, totalStoredItems() + totalLeft));
-        actor.publishChange(true);
     }
 
     public int smeltStorage() {
         Map<Material, Material> smeltMap = actor.services.config().smeltMap();
-        if (actor.storage.isEmpty() || smeltMap.isEmpty()) {
+        if (storageSalePending() || actor.storage.isEmpty() || smeltMap.isEmpty()) {
             return 0;
         }
         int smeltedCount = 0;
         List<MinionStorageEntry> rebuilt = new ArrayList<>(actor.storage.size());
         for (MinionStorageEntry entry : actor.storage) {
-            Material result = smeltMap.get(entry.prototype().getType());
-            if (result != null && result != entry.prototype().getType()) {
+            Material result = smeltMap.get(entry.material());
+            if (result != null && result != entry.material()) {
                 smeltedCount += entry.amount();
-                mergeEntry(rebuilt, new ItemStack(result, 1), entry.amount());
+                mergeEntryLinear(rebuilt, ItemStack.of(result, 1), entry.amount());
             } else {
-                mergeEntry(rebuilt, entry.prototype(), entry.amount());
+                mergeEntryLinear(rebuilt, entry.prototype(), entry.amount());
             }
         }
         if (smeltedCount > 0) {
             actor.storage.clear();
             actor.storage.addAll(rebuilt);
-            actor.publishChange(true);
+            rebuildStorageIndex();
+            actor.publishChange(true, MinionStorage.DIRTY_CORE | MinionStorage.DIRTY_STORAGE);
         }
         return smeltedCount;
     }
 
     public int dropAllStorage(UUID actorId, String actorName) {
-        if (actor.storage.isEmpty()) {
+        if (storageSalePending() || actor.storage.isEmpty()) {
             return 0;
         }
         int totalCount = 0;
@@ -160,14 +196,18 @@ final class MinionStorageAndEconomyOps {
             drops.addAll(splitToVanillaStacks(entry.prototype(), entry.amount()));
         }
         actor.storage.clear();
-        actor.publishChange(true);
+        plainStorageIndex.clear();
+        actor.publishChange(true, MinionStorage.DIRTY_CORE | MinionStorage.DIRTY_STORAGE);
         actor.syncVisualAndAlertState(actor.services.config().main(), actor.resolveLevelSpec());
+        actor.wakeFromDormancy();
         if (totalCount > 0) {
             actor.log(actorId, actorName, MinionLogType.DROP, String.valueOf(totalCount));
             if (actor.services.regionDispatcher() != null) {
                 List<ItemStack> payload = List.copyOf(drops);
                 JobSpec job = actor.resolveJobSpec();
-                long cooldownMs = job != null ? job.extras().collectorOverflowCooldownMs() : 10_000L;
+                long cooldownMs = job != null
+                    ? job.behaviorAs(JobBehaviorSpec.CollectorBehavior.class, JobBehaviorSpec.CollectorBehavior.DEFAULT).overflowCooldownMs()
+                    : 10_000L;
                 actor.services.regionDispatcher().submitChunkTask(
                     actor.position,
                     () -> RegionJobSupport.dropItemsAtPosition(actor.position, payload, cooldownMs)
@@ -177,101 +217,117 @@ final class MinionStorageAndEconomyOps {
         return totalCount;
     }
 
-    public MinionActor.SellSummary sellSingleEntry(UUID entryId, UUID actorId, String actorName, OfflinePlayer seller) {
-        if (actor.storage.isEmpty()) {
-            return MinionActor.SellSummary.EMPTY;
-        }
+    public CompletableFuture<MinionActor.SellSummary> sellStorage(
+            @Nullable UUID entryId, UUID actorId, String actorName, OfflinePlayer seller) {
         JobSpec job = actor.resolveJobSpec();
-        if (job == null) {
-            return MinionActor.SellSummary.EMPTY;
+        if (storageSalePending() || !actor.reviewEscrow.isEmpty() || job == null || actor.storage.isEmpty()) {
+            return CompletableFuture.completedFuture(MinionActor.SellSummary.EMPTY);
         }
-        JobSpec.JobLevelSpec lv = job.levelConfig(actor.level);
-        boolean filterByMaterial = !"slayer".equalsIgnoreCase(job.strategy())
-            && !"spawner".equalsIgnoreCase(job.strategy());
-        for (int i = 0; i < actor.storage.size(); i++) {
-            MinionStorageEntry entry = actor.storage.get(i);
-            if (!entry.entryId().equals(entryId)) {
-                continue;
-            }
-            if (filterByMaterial && !job.isTargetAllowed(entry.prototype().getType().name())) {
-                return MinionActor.SellSummary.EMPTY;
-            }
-            double unitPrice = actor.services.worth().unitPrice(entry.prototype(), seller);
-            if (unitPrice <= 0.0) {
-                return MinionActor.SellSummary.EMPTY;
-            }
-            double gross = unitPrice * entry.amount();
-            MinionActor.SellSummary summary = finalizeEconomySale(entry.amount(), gross, lv);
-            if (summary.itemsSold() > 0) {
-                actor.storage.remove(i);
-                actor.publishChange(true);
-                actor.syncVisualAndAlertState(actor.services.config().main(), lv);
-                actor.log(actorId, actorName, MinionLogType.SELL, summary.itemsSold() + " -> " + actor.formatNumber(summary.netMoney()));
-            }
-            return summary;
+        JobSpec.JobLevelSpec level = job.levelConfig(actor.level);
+        boolean filter = !"slayer".equalsIgnoreCase(job.strategy()) && !"spawner".equalsIgnoreCase(job.strategy());
+        Map<UUID, Integer> quantities = new java.util.HashMap<>();
+        int sold = 0;
+        double gross = 0;
+        for (var entry : actor.storage) {
+            if (entryId != null && !entryId.equals(entry.entryId())
+                    || filter && !job.isTargetAllowed(entry.prototype().getType().name())) continue;
+            double price = actor.services.worth().unitPrice(entry.prototype(), seller);
+            if (price <= 0 || !Double.isFinite(price)) continue;
+            quantities.put(entry.entryId(), entry.amount());
+            sold += entry.amount();
+            gross += price * entry.amount();
         }
-        return MinionActor.SellSummary.EMPTY;
-    }
-
-    public MinionActor.SellSummary sellAllStorage(UUID actorId, String actorName, OfflinePlayer seller) {
-        if (actor.storage.isEmpty()) {
-            return MinionActor.SellSummary.EMPTY;
-        }
-        JobSpec job = actor.resolveJobSpec();
-        if (job == null) {
-            return MinionActor.SellSummary.EMPTY;
-        }
-        JobSpec.JobLevelSpec lv = job.levelConfig(actor.level);
-        double gross = 0.0;
-        int itemsSold = 0;
-        List<MinionStorageEntry> kept = new ArrayList<>();
-
-        boolean filterByMaterial = !"slayer".equalsIgnoreCase(job.strategy())
-            && !"spawner".equalsIgnoreCase(job.strategy());
-        for (MinionStorageEntry entry : actor.storage) {
-            if (filterByMaterial && !job.isTargetAllowed(entry.prototype().getType().name())) {
-                kept.add(entry);
-                continue;
-            }
-            double unitPrice = actor.services.worth().unitPrice(entry.prototype(), seller);
-            if (unitPrice > 0.0) {
-                itemsSold += entry.amount();
-                gross += unitPrice * entry.amount();
+        if (quantities.isEmpty()) return CompletableFuture.completedFuture(MinionActor.SellSummary.EMPTY);
+        var permit = MinionActor.TRANSACTIONS.tryAcquire(SALE_GATE, actor.id.toString(), LEASE).orElse(null);
+        if (permit == null) return CompletableFuture.completedFuture(MinionActor.SellSummary.EMPTY);
+        int itemCount = sold;
+        double total = gross;
+        var payout = new CompletableFuture<MinionActor.SellSummary>();
+        var delay = MinionActor.TRANSACTIONS.testDelay(SALE_GATE);
+        onShard(delay, ignored -> {
+            if (!permit.beginSettlement()) {
+                payout.complete(MinionActor.SellSummary.EMPTY);
             } else {
-                kept.add(entry);
+                finalizeEconomySale(itemCount, total, level).whenComplete((summary, error) -> {
+                    if (error != null) payout.completeExceptionally(error);
+                    else payout.complete(summary);
+                });
             }
-        }
-        if (itemsSold <= 0 || gross <= 0.0) {
-            return MinionActor.SellSummary.EMPTY;
-        }
-
-        actor.storage.clear();
-        actor.storage.addAll(kept);
-        MinionActor.SellSummary summary = finalizeEconomySale(itemsSold, gross, lv);
-        if (summary.itemsSold() > 0) {
-            actor.publishChange(true);
-            actor.syncVisualAndAlertState(actor.services.config().main(), lv);
-            actor.log(actorId, actorName, MinionLogType.SELL, summary.itemsSold() + " -> " + actor.formatNumber(summary.netMoney()));
-        }
-        return summary;
+            return null;
+        }).exceptionally(error -> {
+            payout.completeExceptionally(error);
+            return null;
+        });
+        return onShard(payout, summary -> {
+            boolean review = summary.reviewRequired();
+            if (summary.itemsSold() == 0 && !review) return summary;
+            for (var entries = actor.storage.listIterator(); entries.hasNext();) {
+                var entry = entries.next();
+                int soldCount = quantities.getOrDefault(entry.entryId(), 0);
+                if (soldCount == 0) continue;
+                if (review) mergeEntryLinear(actor.reviewEscrow, entry.prototype(), soldCount);
+                if (soldCount == entry.amount()) entries.remove();
+                else entries.set(entry.withAmount(entry.amount() - soldCount));
+            }
+            rebuildStorageIndex();
+            actor.publishChange(true, MinionStorage.DIRTY_CORE | MinionStorage.DIRTY_STORAGE);
+            actor.syncVisualAndAlertState(actor.services.config().main(), level);
+            actor.wakeFromDormancy();
+            if (!review) actor.log(actorId, actorName, MinionLogType.SELL, summary.itemsSold() + " -> " + actor.formatNumber(summary.netMoney()));
+            return summary;
+        }).whenComplete((summary, error) -> permit.close());
     }
 
-    public MinionActor.UpgradeResult upgrade(Player actorPlayer) {
+    public CompletableFuture<MinionActor.UpgradeResult> upgrade(
+            Player player, Executor global, BooleanSupplier stillActive) {
         JobSpec job = actor.resolveJobSpec();
-        if (job == null) {
-            return new MinionActor.UpgradeResult(false, "common.job-missing", actor.level, 0.0);
-        }
+        if (job == null) return upgradeFailure("common.job-missing");
+        if (MinionActor.TRANSACTIONS.active(UPGRADE_GATE, actor.id.toString())) return upgradeFailure("upgrade.in-progress");
         JobSpec.JobLevelSpec next = job.nextLevelConfig(actor.level);
-        if (next == null) {
-            return new MinionActor.UpgradeResult(false, "upgrade.max-level", actor.level, 0.0);
-        }
+        if (next == null) return upgradeFailure("upgrade.max-level");
+        if (!stillActive.getAsBoolean()) return upgradeFailure("upgrade.changed");
         double price = next.upgradePrice();
-        if (price > 0.0) {
-            if (!actor.services.economy().isAvailable() || !actor.services.economy().withdraw(actorPlayer, price)) {
-                return new MinionActor.UpgradeResult(false, "upgrade.no-money", actor.level, price);
-            }
-        }
         int previous = actor.level;
+        if (price <= 0) return CompletableFuture.completedFuture(commitUpgrade(player, next, previous, 0));
+
+        var permit = MinionActor.TRANSACTIONS.tryAcquire(UPGRADE_GATE, actor.id.toString(), LEASE).orElse(null);
+        if (permit == null) return upgradeFailure("upgrade.in-progress");
+        var debit = MinionActor.TRANSACTIONS.testDelay(UPGRADE_GATE).thenCompose(ignored ->
+                stillActive.getAsBoolean() && permit.active() ? MachineDeposits.beginUpgrade(
+                        actor.services, player, actor.ownerId, actor.position, price, global)
+                        : CompletableFuture.completedFuture(null));
+        var result = new CompletableFuture<MinionActor.UpgradeResult>();
+        onShard(debit.exceptionally(error -> null), refund -> {
+            if (refund == null) {
+                result.complete(new MinionActor.UpgradeResult(false, "upgrade.no-money", actor.level, price));
+            } else if (permit.active() && stillActive.getAsBoolean() && actor.level == previous && actor.resolveJobSpec() == job) {
+                result.complete(commitUpgrade(player, next, previous, price));
+            } else {
+                refund.get().whenComplete((ok, error) -> {
+                    if (error != null || !ok) logUpgradeRefundFailure(player, price, error);
+                    result.complete(new MinionActor.UpgradeResult(false, "upgrade.changed", previous, price));
+                });
+            }
+            return null;
+        }).exceptionally(error -> {
+            result.completeExceptionally(error);
+            return null;
+        });
+        return result.whenComplete((upgrade, error) -> permit.close());
+    }
+
+    private void logUpgradeRefundFailure(Player player, double price, @Nullable Throwable error) {
+        if (actor.services.plugin() != null) {
+            actor.services.plugin().getLogger().log(java.util.logging.Level.SEVERE, "Minion upgrade refund failed: minion="
+                    + actor.id + ", player=" + player.getUniqueId() + ", price=" + price, error);
+        }
+    }
+
+    private CompletableFuture<MinionActor.UpgradeResult> upgradeFailure(String message) {
+        return CompletableFuture.completedFuture(new MinionActor.UpgradeResult(false, message, actor.level, 0));
+    }
+
+    private MinionActor.UpgradeResult commitUpgrade(Player actorPlayer, JobSpec.JobLevelSpec next, int previous, double price) {
         actor.level = next.level();
         if (actor.services.config().main().gameplay().refillHungerOnUpgrade()) {
             actor.hunger = next.maxHunger();
@@ -279,9 +335,15 @@ final class MinionStorageAndEconomyOps {
             actor.hunger = Math.min(actor.hunger, next.maxHunger());
         }
         actor.recompileTickState(actor.services.config());
-        actor.applyEquipmentToSceneNode();
-        actor.publishChange(true);
+        if (next.appearance().evolvedAtThisLevel()) {
+            actor.resolveAndApplySceneAppearance();
+            actor.services.config().playSound(actorPlayer, "level-evolve");
+        } else {
+            actor.applyEquipmentToSceneNode();
+        }
+        actor.publishChange(true, MinionStorage.DIRTY_CORE);
         actor.syncVisualAndAlertState(actor.services.config().main(), next);
+        actor.wakeFromDormancy();
         actor.services.dispatchEvent(new MinionUpgradeEvent(actorPlayer, actor.cachedSnapshot, previous, actor.level, price));
         actor.log(actorPlayer.getUniqueId(), actorPlayer.getName(), MinionLogType.UPGRADE, previous + " -> " + actor.level);
         return new MinionActor.UpgradeResult(true, "minion-upgraded", actor.level, price);
@@ -291,7 +353,7 @@ final class MinionStorageAndEconomyOps {
         actor.skinId = nextSkinId;
         actor.recompileTickState(actor.services.config());
         actor.resolveAndApplySceneAppearance();
-        actor.publishChange(false);
+        actor.publishChange(false, MinionStorage.DIRTY_CORE);
         actor.log(actorId, actorName, MinionLogType.SKIN_CHANGE, nextSkinId != null ? nextSkinId : "DEFAULT");
     }
 
@@ -300,11 +362,12 @@ final class MinionStorageAndEconomyOps {
         if (job != null) {
             actor.jobId = job.id();
         }
+        actor.recompileTickState(actor.services.config());
         actor.resolveAndApplySceneAppearance();
-        actor.publishChange(false);
+        actor.publishChange(false, MinionStorage.DIRTY_CORE);
     }
 
-    public MinionStorage.StoredMinion toStoredMinion() {
+    public MinionStorage.StoredMinion toStoredMinion(int dirtyMask) {
         return new MinionStorage.StoredMinion(
             actor.id,
             actor.ownerId,
@@ -324,7 +387,10 @@ final class MinionStorageAndEconomyOps {
             List.copyOf(actor.storage),
             actor.customToolBytes,
             actor.lastWorkAt,
-            List.copyOf(actor.upgrades)
+            List.copyOf(actor.upgrades),
+            List.copyOf(actor.recoveryEscrow),
+            List.copyOf(actor.reviewEscrow),
+            dirtyMask
         );
     }
 
@@ -337,13 +403,13 @@ final class MinionStorageAndEconomyOps {
     }
 
     public int remainingStorageCapacity(JobSpec.JobLevelSpec lv) {
-        return Math.max(0, lv.maxStorage() - totalStoredItems());
+        return Math.max(0, actor.effectiveMaxStorage() - totalStoredItems());
     }
 
-    List<ItemStack> sellDirectStacksReturningRemainder(List<ItemStack> stacks, JobSpec.JobLevelSpec lv) {
+    CompletableFuture<List<ItemStack>> sellDirectStacksReturningRemainder(List<ItemStack> stacks, JobSpec.JobLevelSpec lv) {
         OfflinePlayer seller = Bukkit.getServer() != null ? Bukkit.getOfflinePlayer(actor.ownerId) : null;
         if (seller == null || !actor.services.economy().isAvailable()) {
-            return stacks;
+            return CompletableFuture.completedFuture(stacks);
         }
         double gross = 0.0;
         int itemsSold = 0;
@@ -360,32 +426,74 @@ final class MinionStorageAndEconomyOps {
                 unsold.add(s);
             }
         }
-        if (itemsSold > 0 && gross > 0.0) {
-            finalizeEconomySale(itemsSold, gross, lv);
-        }
-        return unsold;
+        if (itemsSold <= 0) return CompletableFuture.completedFuture(unsold);
+        return finalizeEconomySale(itemsSold, gross, lv).thenApply(summary -> {
+            if (summary.itemsSold() == 0) {
+                // Preserve failed sales even when the ordinary overflow policy discards drops.
+                recoverUnsoldItems(stacks, summary.reviewRequired());
+                return List.of();
+            }
+            return unsold;
+        });
     }
 
-    MinionActor.SellSummary finalizeEconomySale(int itemsSold, double gross, JobSpec.JobLevelSpec lv) {
-        if (!actor.services.economy().isAvailable() || Bukkit.getServer() == null) {
-            return MinionActor.SellSummary.EMPTY;
+    CompletableFuture<MinionActor.SellSummary> finalizeEconomySale(
+            int itemsSold, double gross, JobSpec.JobLevelSpec lv) {
+        var economy = actor.services.economy();
+        if (!economy.isAvailable() || Bukkit.getServer() == null || itemsSold <= 0) {
+            return CompletableFuture.completedFuture(MinionActor.SellSummary.EMPTY);
         }
         OfflinePlayer seller = Bukkit.getOfflinePlayer(actor.ownerId);
-        double taxPct = Math.max(0.0, Math.min(100.0, lv.taxPercent()));
-        double taxed = gross * (1.0 - (taxPct / 100.0));
-        double net = taxed * Math.max(0.0, lv.sellMultiplier());
-        if (net <= 0.0) {
-            return MinionActor.SellSummary.EMPTY;
+        double net = netSaleAmount(gross, lv);
+        if (!Double.isFinite(net) || net <= 0) {
+            return CompletableFuture.completedFuture(MinionActor.SellSummary.EMPTY);
         }
-        actor.services.economy().deposit(seller, net);
+        pendingPayouts++;
+        var paid = MachineDeposits.reserve(actor.services, seller, actor.position, net)
+                .thenCompose(reservation -> reservation.accepted()
+                        ? reservation.commit().apply(net)
+                        : CompletableFuture.completedFuture(new MachineDeposits.Result(false, reservation.error(), 0, 0, reservation.islandId())))
+                .exceptionally(error -> {
+                    if (actor.services.plugin() != null) actor.services.plugin().getLogger().log(java.util.logging.Level.SEVERE,
+                            "Minion sale failed: minion=" + actor.id + ", owner=" + actor.ownerId + ", amount=" + net, error);
+                    return new MachineDeposits.Result(false, "settlement-unknown", 0, 0);
+                });
+        return onShard(paid, result -> {
+            pendingPayouts--;
+            if (!result.success()) {
+                actor.recordSaleRoute(result.error(), result.islandId());
+                return "settlement-unknown".equals(result.error()) ? MinionActor.SellSummary.REVIEW : MinionActor.SellSummary.EMPTY;
+            }
+            actor.recordSaleRoute(null, null);
+            return recordSettledSale(itemsSold, gross, lv, result);
+        });
+    }
+
+    MinionActor.SellSummary recordSettledSale(int itemsSold, double gross, JobSpec.JobLevelSpec lv,
+                                              MachineDeposits.Result settlement) {
+        double taxPct = Math.clamp(lv.taxPercent(), 0, 100);
+        double net = (settlement.treasury() + settlement.wallet()) / 100.0;
         long windowMs = actor.services.config().main().gameplay().salesWindowSeconds() * 1000L;
         actor.salesTracker.record(System.currentTimeMillis(), windowMs, itemsSold, net);
         var notifier = actor.services.sellNotifier();
-        if (notifier != null) {
-            notifier.recordSale(actor.ownerId, itemsSold, net);
+        if (notifier != null) notifier.recordSale(actor.ownerId, itemsSold, net);
+        try {
+            actor.services.dispatchEvent(new MinionSellEvent(actor.cachedSnapshot, itemsSold, gross, net, taxPct));
+        } catch (RuntimeException ex) {
+            if (actor.services.plugin() != null) actor.services.plugin().getLogger().log(java.util.logging.Level.WARNING,
+                    "Could not dispatch completed minion sale", ex);
         }
-        actor.services.dispatchEvent(new MinionSellEvent(actor.cachedSnapshot, itemsSold, gross, net, taxPct));
         return new MinionActor.SellSummary(itemsSold, gross, net, taxPct);
+    }
+
+    public static double netSaleAmount(double gross, JobSpec.JobLevelSpec level) {
+        return gross * (1.0 - Math.clamp(level.taxPercent(), 0, 100) / 100.0) * Math.max(0.0, level.sellMultiplier());
+    }
+
+    private <T, R> CompletableFuture<R> onShard(
+            CompletableFuture<T> stage, java.util.function.Function<T, R> action) {
+        if (stage.isDone()) return stage.thenApply(action);
+        return stage.thenApplyAsync(action, actor.shard()::execute);
     }
 
     MinionActor.StorageInsertResult insertIntoStorageWithOverflow(List<ItemStack> stacks, int maxItems) {
@@ -401,7 +509,7 @@ final class MinionStorageAndEconomyOps {
                 continue;
             }
             int add = Math.min(stack.getAmount(), remainingSpace);
-            mergeEntry(actor.storage, stack, add);
+            mergeIntoPrimaryStorage(stack, add);
             inserted += add;
             remainingSpace -= add;
             if (add < stack.getAmount()) {
@@ -417,14 +525,36 @@ final class MinionStorageAndEconomyOps {
         return insertIntoStorageWithOverflow(stacks, maxItems).inserted();
     }
 
-    static void mergeEntry(List<MinionStorageEntry> list, ItemStack prototype, int addAmount) {
+    private void mergeIntoPrimaryStorage(ItemStack prototype, int addAmount) {
+        if (addAmount <= 0) return;
+        if (!com.aether.item.ItemComponents.hasComponentOverrides(prototype)) {
+            Material mat = prototype.getType();
+            Integer idx = plainStorageIndex.get(mat);
+            if (idx != null && idx >= 0 && idx < actor.storage.size()) {
+                MinionStorageEntry existing = actor.storage.get(idx);
+                if (!existing.hasComponentOverrides() && existing.material() == mat && existing.amount() <= Integer.MAX_VALUE - addAmount) {
+                    actor.storage.set(idx, existing.withAmount(existing.amount() + addAmount));
+                    return;
+                }
+            }
+            ItemStack one = prototype.clone();
+            one.setAmount(1);
+            int newIndex = actor.storage.size();
+            actor.storage.add(new MinionStorageEntry(UUID.randomUUID(), one, addAmount));
+            plainStorageIndex.putIfPlain(mat, false, newIndex);
+            return;
+        }
+        mergeEntryLinear(actor.storage, prototype, addAmount);
+    }
+
+    static void mergeEntryLinear(List<MinionStorageEntry> list, ItemStack prototype, int addAmount) {
         if (addAmount <= 0) {
             return;
         }
         for (int i = 0; i < list.size(); i++) {
             MinionStorageEntry existing = list.get(i);
-            if (existing.prototype().isSimilar(prototype)) {
-                list.set(i, new MinionStorageEntry(existing.entryId(), existing.prototype(), existing.amount() + addAmount));
+            if (existing.amount() <= Integer.MAX_VALUE - addAmount && existing.isSimilarTo(prototype)) {
+                list.set(i, existing.withAmount(existing.amount() + addAmount));
                 return;
             }
         }
@@ -445,7 +575,7 @@ final class MinionStorageAndEconomyOps {
         for (ItemStack s : raw) {
             Material dst = map.get(s.getType());
             if (dst != null && dst != s.getType()) {
-                out.add(new ItemStack(dst, s.getAmount()));
+                out.add(ItemStack.of(dst, s.getAmount()));
             } else {
                 out.add(s);
             }

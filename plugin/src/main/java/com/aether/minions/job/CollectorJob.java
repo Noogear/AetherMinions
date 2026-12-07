@@ -5,6 +5,7 @@ import com.aether.minions.actor.MinionActor;
 import com.aether.item.InventoryDrops;
 import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.MinionSnapshot;
+import com.aether.minions.config.JobBehaviorSpec;
 import com.aether.minions.config.JobSpec;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -66,16 +67,17 @@ public final class CollectorJob implements JobStrategy {
             return;
         }
 
-        JobSpec.JobExtras extras = job.extras();
+        JobBehaviorSpec.CollectorBehavior behavior = job.behaviorAs(
+            JobBehaviorSpec.CollectorBehavior.class, JobBehaviorSpec.CollectorBehavior.DEFAULT);
         double range = level.range() + UpgradeModuleService.extraRange(snapshot);
         boolean unlimitedOrDrop = snapshot.linkedChest() != null
             || level.autoSell()
-            || UpgradeModuleService.hasActiveModule(snapshot, UpgradeModuleService.ModuleType.AUTO_SELLER)
+            || UpgradeModuleService.hasAutoSell(snapshot)
             || !snapshot.settings().storageEnabled()
             || services.config().main().gameplay().overflowPolicy() == com.aether.minions.config.MainConfig.OverflowPolicy.DROP;
         int capacity = unlimitedOrDrop
-            ? extras.collectorMaxItemsPerCycle()
-            : Math.min(extras.collectorMaxItemsPerCycle(), Math.max(0, snapshot.maxStorageItems() - snapshot.totalStoredItems()));
+            ? behavior.maxItemsPerCycle()
+            : Math.min(behavior.maxItemsPerCycle(), Math.max(0, snapshot.maxStorageItems() - snapshot.totalStoredItems()));
         if (capacity <= 0) {
             return;
         }
@@ -113,7 +115,7 @@ public final class CollectorJob implements JobStrategy {
         int totalCollected = 0;
         int exp = 0;
         int remainingBudget = capacity;
-        long cooldownMs = extras.collectorOverflowCooldownMs();
+        long cooldownMs = behavior.overflowCooldownMs();
 
         for (Item item : candidates) {
             if (remainingBudget <= 0) {

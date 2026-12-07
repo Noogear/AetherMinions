@@ -5,5 +5,6 @@ package com.aether.minions.api.model;
  */
 public enum EntityModelType {
     ARMOR_STAND,
-    PLAYER
+    PLAYER,
+    ITEM_DISPLAY
 }

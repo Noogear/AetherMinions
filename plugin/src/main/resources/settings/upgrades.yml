@@ -1,69 +1,158 @@
-# AetherMinions 插件槽模块与压缩配方配置
-# 可自由新增/调整燃料档位、模块图标/描述/加速倍率、以及压缩机 9合1 / 4合1 配方
-max-slots: 3
-slot-unlock-formula: "min(max_slots, level)"
-min-fuel-multiplier: 0.25
-max-fuel-multiplier: 2.0
-max-extra-range: 2
+# ==============================================================================
+# AetherMinions 插件槽模块、燃料与压缩配方配置 (v2.0)
+# 支持任意组合模块效果（加速/扩范围/扩容量/省饥饿/自动压缩/自动熔炼/自动出售），无硬编码燃料 ID 限制
+# 可在模块的 vanilla-aliases 中自由绑定原版物品材质作为燃料替代品
+# ==============================================================================
+upgrades-version: 2
 
+# 最大插件槽数量（支持 1 ~ 9，与 menus/loadout.yml 中模块槽位数配合）
+max-slots: 4
+
+# 按等级解锁槽位公式（可用变量：level = 工偶等级，max_slots = 最大槽位数）
+slot-unlock-formula: "min(max_slots, level)"
+
+# 燃料与加速模块叠乘后的间隔倍率保护范围（越小越快）
+min-speed-multiplier: 0.25
+max-speed-multiplier: 2.0
+
+# 范围扩张与容量扩容模块的累计上限保护
+max-extra-range: 3
+max-storage-multiplier: 4.0
+
+# 模块与燃料定义表（键名即模块 ID，可通过 /aminion giveupgrade <玩家> <ID> 发放）
 modules:
   compactor:
-    type: "COMPACTOR"
-    icon: "PISTON"
-    display-name: "自动压缩核心"
-    description: "将仓库中的原矿/圆石/作物按配方自动压缩为方块"
+    item:
+      material: "PISTON"
+    display-name: "<aqua>自动压缩核心"
+    description: "<gray>将仓库中的原矿/作物按配方自动多阶压缩为方块"
     duration-seconds: 0
-    speed-multiplier: 1.0
-    extra-range: 0
-  auto_smelter:
-    type: "AUTO_SMELTER"
-    icon: "BLAST_FURNACE"
-    display-name: "自动熔炼核心"
-    description: "插入后无视等级启用自动熔炼"
-    duration-seconds: 0
-    speed-multiplier: 1.0
-    extra-range: 0
-  auto_seller:
-    type: "AUTO_SELLER"
-    icon: "EMERALD_BLOCK"
-    display-name: "自动出售核心"
-    description: "插入后无视等级启用自动出售并计入收益汇总"
-    duration-seconds: 0
-    speed-multiplier: 1.0
-    extra-range: 0
-  range_expander:
-    type: "RANGE_EXPANDER"
-    icon: "SPYGLASS"
-    display-name: "范围扩张核心"
-    description: "工偶作业半径额外 +1（安全上限内生效）"
-    duration-seconds: 0
-    speed-multiplier: 1.0
-    extra-range: 1
-  fuel_coal:
-    type: "FUEL"
-    icon: "COAL_BLOCK"
-    display-name: "高能煤块燃料"
-    description: "消耗型燃料：作业速度 +15%，持续 1 小时"
-    duration-seconds: 3600
-    speed-multiplier: 0.85
-    extra-range: 0
-  fuel_lava:
-    type: "FUEL"
-    icon: "LAVA_BUCKET"
-    display-name: "熔岩核心燃料"
-    description: "消耗型燃料：作业速度 +25%，持续 12 小时"
-    duration-seconds: 43200
-    speed-multiplier: 0.75
-    extra-range: 0
-  fuel_plasma:
-    type: "FUEL"
-    icon: "NETHER_STAR"
-    display-name: "以太等离子燃料"
-    description: "消耗型燃料：作业速度 +35%，持续 24 小时"
-    duration-seconds: 86400
-    speed-multiplier: 0.65
-    extra-range: 0
+    vanilla-aliases: []
+    effects:
+      speed-multiplier: 1.0
+      extra-range: 0
+      storage-multiplier: 1.0
+      hunger-cost-multiplier: 1.0
+      auto-compact: true
+      auto-smelt: false
+      auto-sell: false
 
+  auto_smelter:
+    item:
+      material: "BLAST_FURNACE"
+    display-name: "<gold>自动熔炼核心"
+    description: "<gray>无视等级启用自动熔炼，直接产出成品锭"
+    duration-seconds: 0
+    vanilla-aliases: []
+    effects:
+      speed-multiplier: 1.0
+      extra-range: 0
+      storage-multiplier: 1.0
+      hunger-cost-multiplier: 1.0
+      auto-compact: false
+      auto-smelt: true
+      auto-sell: false
+
+  auto_seller:
+    item:
+      material: "EMERALD_BLOCK"
+    display-name: "<green>自动出售核心"
+    description: "<gray>无视等级启用自动出售并计入收益汇总"
+    duration-seconds: 0
+    vanilla-aliases: []
+    effects:
+      speed-multiplier: 1.0
+      extra-range: 0
+      storage-multiplier: 1.0
+      hunger-cost-multiplier: 1.0
+      auto-compact: false
+      auto-smelt: false
+      auto-sell: true
+
+  range_expander:
+    item:
+      material: "SPYGLASS"
+    display-name: "<yellow>范围扩张核心"
+    description: "<gray>工偶作业半径额外 +1"
+    duration-seconds: 0
+    vanilla-aliases: []
+    effects:
+      speed-multiplier: 1.0
+      extra-range: 1
+      storage-multiplier: 1.0
+      hunger-cost-multiplier: 1.0
+      auto-compact: false
+      auto-smelt: false
+      auto-sell: false
+
+  storage_expander:
+    item:
+      material: "ENDER_CHEST"
+    display-name: "<light_purple>空间扩容核心"
+    description: "<gray>工偶内部存储容量 +50%"
+    duration-seconds: 0
+    vanilla-aliases: []
+    effects:
+      speed-multiplier: 1.0
+      extra-range: 0
+      storage-multiplier: 1.5
+      hunger-cost-multiplier: 1.0
+      auto-compact: false
+      auto-smelt: false
+      auto-sell: false
+
+  fuel_coal:
+    item:
+      material: "COAL_BLOCK"
+    display-name: "<gray>高能煤块燃料"
+    description: "<gray>消耗型燃料：作业速度 +15%，持续 1 小时"
+    duration-seconds: 3600
+    vanilla-aliases:
+      - "COAL_BLOCK"
+    effects:
+      speed-multiplier: 0.85
+      extra-range: 0
+      storage-multiplier: 1.0
+      hunger-cost-multiplier: 1.0
+      auto-compact: false
+      auto-smelt: false
+      auto-sell: false
+
+  fuel_lava:
+    item:
+      material: "LAVA_BUCKET"
+    display-name: "<gold>熔岩核心燃料"
+    description: "<gray>消耗型燃料：作业速度 +25%，持续 12 小时"
+    duration-seconds: 43200
+    vanilla-aliases:
+      - "LAVA_BUCKET"
+    effects:
+      speed-multiplier: 0.75
+      extra-range: 0
+      storage-multiplier: 1.0
+      hunger-cost-multiplier: 1.0
+      auto-compact: false
+      auto-smelt: false
+      auto-sell: false
+
+  fuel_plasma:
+    item:
+      material: "NETHER_STAR"
+      glow: true
+    display-name: "<gradient:#67e8f9:#c084fc>以太等离子燃料"
+    description: "<gray>消耗型燃料：作业速度 +35% 且饱食消耗减半，持续 24 小时"
+    duration-seconds: 86400
+    vanilla-aliases: []
+    effects:
+      speed-multiplier: 0.65
+      extra-range: 0
+      storage-multiplier: 1.0
+      hunger-cost-multiplier: 0.5
+      auto-compact: false
+      auto-smelt: false
+      auto-sell: false
+
+# 压缩机配方表（输入材质 -> 输出材质与所需原料数量，支持多阶连续压缩）
 compactor-recipes:
   RAW_IRON:
     output: "RAW_IRON_BLOCK"

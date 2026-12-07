@@ -68,6 +68,11 @@ public interface JobServices {
         return idx == null || idx.hasHologramViewers(minionId);
     }
 
+    default boolean hasEntityViewers(UUID minionId) {
+        StaticMinionSpatialIndex idx = spatialIndex();
+        return idx == null || idx.hasEntityViewers(minionId);
+    }
+
     default boolean isChunkLoaded(BlockPos pos) {
         return loadedChunks().isLoaded(pos.world(), pos.chunkX(), pos.chunkZ());
     }
@@ -90,6 +95,13 @@ public interface JobServices {
     void appendLog(MinionLogEntry entry);
 
     void markDirty(UUID minionId);
+
+    default void markDirty(UUID minionId, int dirtyMask) {
+        markDirty(minionId);
+    }
+
+    default void onActorDormancyChanged(UUID minionId, boolean dormant) {
+    }
 
     void notifyOwner(UUID ownerId, String messageKey, TagResolver... resolvers);
 

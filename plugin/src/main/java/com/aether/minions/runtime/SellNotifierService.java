@@ -1,6 +1,5 @@
 package com.aether.minions.runtime;
 
-import com.aether.common.format.NumberFormatUtil;
 import com.aether.config.paper.MessageBundle;
 import com.aether.minions.config.PluginConfig;
 import com.aether.runtime.notify.BatchedPlayerNotifier;
@@ -55,13 +54,8 @@ public final class SellNotifierService {
             itemCount = summary.items;
             revenue = summary.revenue;
         }
-        boolean compact = config.main().gameplay().compactNumberFormat();
-        String moneyText = compact
-            ? NumberFormatUtil.formatCompact(revenue)
-            : NumberFormatUtil.formatStandard(revenue, config.main().gameplay().numberFormat());
-        String itemsText = compact
-            ? NumberFormatUtil.formatCompact(itemCount)
-            : String.valueOf(itemCount);
+        String moneyText = config.formatMoney(revenue);
+        String itemsText = config.formatCompactLong(itemCount);
         config.messages().send(
             player,
             "storage.seller-summary",

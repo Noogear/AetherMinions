@@ -3,12 +3,15 @@ package com.aether.minions.runtime;
 import com.aether.database.DirtyMaskBatcher;
 import com.aether.loop.GroupBackoffScheduler;
 import com.aether.hook.economy.VaultEconomyBridge;
-import com.aether.hook.placeholder.ModularPlaceholderBridge;
+import com.aether.hook.placeholder.AetherPlaceholders;
+import com.aether.text.placeholder.registry.CachePolicy;
+import com.aether.text.placeholder.registry.CompiledExpansion;
+import com.aether.text.placeholder.registry.PlaceholderContext;
+import com.aether.text.placeholder.registry.PlaceholderPolicy;
 import com.aether.hook.skin.SkinService;
 import com.aether.hook.stacker.RoseStackerBridge;
 import com.aether.item.CustomBlockRegistry;
 import com.aether.item.CustomItemRegistry;
-import com.aether.item.GuiItems;
 import com.aether.packet.EntityIdAllocator;
 import com.aether.packet.MetadataSchemaRegistry;
 import com.aether.packet.PacketDispatcher;
@@ -38,7 +41,6 @@ import com.aether.minions.api.model.MinionSnapshot;
 import com.aether.minions.config.JobSpec;
 import com.aether.minions.config.MainConfig;
 import com.aether.config.paper.MessageBundle;
-import com.aether.text.placeholder.ExternalPlaceholderBackend;
 import com.aether.minions.config.PluginConfig;
 import com.aether.minions.hook.AetherChestsBridge;
 import com.aether.minions.hook.AetherChestsProtectionProvider;
@@ -60,7 +62,6 @@ import com.github.retrooper.packetevents.wrapper.PacketWrapper;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
-import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.event.Event;
@@ -116,8 +117,7 @@ public final class MinionRuntime implements JobServices {
     private final RegionQuotaService regionQuotaService;
     private final LimitService limitService;
     private final @Nullable com.aether.hook.permission.UnifiedPermissionService unifiedPermissions;
-    private final ModularPlaceholderBridge placeholderBridge;
-    private volatile @Nullable AutoCloseable placeholderHandle;
+    private final CompiledExpansion placeholders;
     private final JobRegistry jobRegistry;
     private final ShardedEventLoopGroup shardGroup;
 
@@ -206,7 +206,7 @@ public final class MinionRuntime implements JobServices {
         this.unifiedPermissions = Bukkit.getServer() != null
             ? new com.aether.hook.permission.UnifiedPermissionService(plugin)
             : null;
-        this.placeholderBridge = createPlaceholderBridge();
+        this.placeholders = registerPlaceholders();
         if (this.unifiedPermissions != null) {
             this.unifiedPermissions.onPermissionRecalculate(pid -> {
                 limitService.invalidate(pid);
@@ -358,10 +358,6 @@ public final class MinionRuntime implements JobServices {
             } catch (Exception ignored) {
             }
         }
-        closePlaceholderHandle();
-        GuiItems.setExternalPlaceholderBackend(plugin, null);
-        config.messages().setExternalPlaceholderBackend(null);
-        ModularPlaceholderBridge.detachExternalEngine(plugin);
         interactionRouter.close();
         spatialIndex.clearAll();
         actorsById.clear();
@@ -567,33 +563,11 @@ public final class MinionRuntime implements JobServices {
             economyBridge.reset();
         }
 
-        ExternalPlaceholderBackend extBackend = hooks.parseExternalPlaceholders()
-            ? ModularPlaceholderBridge.attachExternalEngine(plugin)
-            : null;
-        config.messages().setExternalPlaceholderBackend(extBackend);
-        GuiItems.setExternalPlaceholderBackend(plugin, extBackend);
-        if (!hooks.parseExternalPlaceholders()) {
-            ModularPlaceholderBridge.detachExternalEngine(plugin);
-        }
-
-        if (hooks.placeholderApiEnabled()) {
-            if (placeholderHandle == null) {
-                placeholderHandle = placeholderBridge.attachToPlugin(plugin);
-            }
-        } else {
-            closePlaceholderHandle();
-        }
-    }
-
-    private synchronized void closePlaceholderHandle() {
-        AutoCloseable handle = placeholderHandle;
-        placeholderHandle = null;
-        if (handle != null) {
-            try {
-                handle.close();
-            } catch (Throwable ignored) {
-            }
-        }
+        placeholders.setExportToPapi(hooks.placeholderApiEnabled());
+        placeholders.invalidateTag(null);
+        var policy = hooks.parseExternalPlaceholders() ? PlaceholderPolicy.ALL : PlaceholderPolicy.LOCAL_ONLY;
+        AetherPlaceholders.setPolicy(plugin, policy);
+        config.messages().setPlaceholderPolicy(policy);
     }
 
     private static final java.util.Comparator<MinionSnapshot> INDEXED_PAPI_ORDER = java.util.Comparator
@@ -601,157 +575,129 @@ public final class MinionRuntime implements JobServices {
         .thenComparing(MinionSnapshot::displayName)
         .thenComparing(MinionSnapshot::id);
 
-    private ModularPlaceholderBridge createPlaceholderBridge() {
-        ModularPlaceholderBridge bridge = new ModularPlaceholderBridge(
-            "aetherminions", "AetherMinions", plugin.getPluginMeta().getVersion());
-        bridge.setRootResolver(this::resolvePlaceholder);
-        bridge.setOutboundCacheTtlMs(3_000L);
-        bridge.registerPlaceholderDocs(List.of(
-            "%aetherminions_total_count%",
-            "%aetherminions_total_stats%",
-            "%aetherminions_total_stored%",
-            "%aetherminions_limit%",
-            "%aetherminions_remaining_limit%",
-            "%aetherminions_island_count%",
-            "%aetherminions_island_limit%",
-            "%aetherminions_paused_count%",
-            "%aetherminions_count_<job>%",
-            "%aetherminions_minion_<index>_<field>%",
-            "%aetherminions_nearest_<field>%"
-        ));
-        return bridge;
+    private CompiledExpansion registerPlaceholders() {
+        var expansion = AetherPlaceholders.register(plugin, "aetherminions", config.main().hooks().placeholderApiEnabled());
+        var cached = CachePolicy.player(3_000);
+        expansion.module("", "core")
+                .player("total_count", CachePolicy.none(), c -> {
+                    if (c.player() == null) return "";
+                    UUID ownerId = c.player().getUniqueId();
+                    return String.valueOf(countOwnerMinions(ownerId, null));
+                })
+                .player("island_count", CachePolicy.none(), c -> {
+                    if (c.player() == null) return "";
+                    Player online = c.onlinePlayer();
+                    if (!PlaceholderContext.ownsRegion(online)) {
+                        return "0";
+                    }
+                    RegionIdentity region = regionQuotaService.resolveRegion(online.getLocation());
+                    return region == null ? "0" : String.valueOf(countRegionMinions(region, online.getWorld().getName()));
+                })
+                .player("island_limit", CachePolicy.none(), c -> {
+                    if (c.player() == null) return "";
+                    Player online = c.onlinePlayer();
+                    if (!PlaceholderContext.ownsRegion(online)) {
+                        return config.messages().raw("ui-labels.infinity-text");
+                    }
+                    RegionIdentity region = regionQuotaService.resolveRegion(online.getLocation());
+                    int cap = resolveEffectiveRegionLimit(online, region);
+                    return cap == Integer.MAX_VALUE ? config.messages().raw("ui-labels.infinity-text") : String.valueOf(cap);
+                })
+                .player("paused_count", cached, c -> {
+                    if (c.player() == null) return "";
+                    UUID ownerId = c.player().getUniqueId();
+                    Set<UUID> ids = actorIdsByOwner.get(ownerId);
+                    if (ids == null || ids.isEmpty()) {
+                        return "0";
+                    }
+                    int paused = 0;
+                    for (UUID id : ids) {
+                        MinionActor actor = actorsById.get(id);
+                        if (actor != null && actor.isPausedForStats()) {
+                            paused++;
+                        }
+                    }
+                    return String.valueOf(paused);
+                })
+                .player("total_stats", cached, c -> {
+                    if (c.player() == null) return "";
+                    UUID ownerId = c.player().getUniqueId();
+                    Set<UUID> ids = actorIdsByOwner.get(ownerId);
+                    if (ids == null || ids.isEmpty()) {
+                        return "0";
+                    }
+                    long sum = 0L;
+                    for (UUID id : ids) {
+                        MinionActor actor = actorsById.get(id);
+                        if (actor != null) {
+                            sum += actor.snapshot().stats();
+                        }
+                    }
+                    return String.valueOf(sum);
+                })
+                .player("total_stored", cached, c -> {
+                    if (c.player() == null) return "";
+                    UUID ownerId = c.player().getUniqueId();
+                    Set<UUID> ids = actorIdsByOwner.get(ownerId);
+                    if (ids == null || ids.isEmpty()) {
+                        return "0";
+                    }
+                    int sum = 0;
+                    for (UUID id : ids) {
+                        MinionActor actor = actorsById.get(id);
+                        if (actor != null) {
+                            sum += actor.snapshot().totalStoredItems();
+                        }
+                    }
+                    return String.valueOf(sum);
+                })
+                .player("limit", cached, c -> {
+                    if (c.player() == null) return "";
+                    Player online = c.onlinePlayer();
+                    if (online == null) {
+                        return String.valueOf(config.main().placeLimits().defaultLimit());
+                    }
+                    int max = limitService.maxPlaceable(online);
+                    return max == Integer.MAX_VALUE ? config.messages().raw("ui-labels.infinity-text") : String.valueOf(max);
+                })
+                .player("remaining_limit", cached, c -> {
+                    if (c.player() == null) return "";
+                    UUID ownerId = c.player().getUniqueId();
+                    Player online = c.onlinePlayer();
+                    if (online == null) {
+                        return "0";
+                    }
+                    int max = limitService.maxPlaceable(online);
+                    if (max == Integer.MAX_VALUE) {
+                        return config.messages().raw("ui-labels.infinity-text");
+                    }
+                    return String.valueOf(Math.max(0, max - countOwnerMinions(ownerId, null)));
+                })
+                .pattern("count_{job}", CachePolicy.none(), (c, args) -> c.player() == null ? ""
+                        : String.valueOf(countOwnerMinions(c.player().getUniqueId(), args.stringAt(0))))
+                .pattern("minion_{index:int}_{field}", cached, (c, args) -> {
+                    if (c.player() == null) return "";
+                    int index = args.intAt(0);
+                    if (index < 1) return papiEmptySentinel();
+                    var sorted = sortedSnapshotsByOwnerCached(c.player().getUniqueId());
+                    return index <= sorted.size() ? resolveSnapshotField(sorted.get(index - 1), args.stringAt(1))
+                            : papiEmptySentinel();
+                })
+                .pattern("nearest_{field}", CachePolicy.none(), (c, args) -> {
+                    if (c.player() == null) return "";
+                    UUID ownerId = c.player().getUniqueId();
+                    BlockPos origin = resolvePlayerPosSafely(ownerId, c.onlinePlayer());
+                    MinionSnapshot nearest = origin == null ? null : findNearestSnapshotForOwner(ownerId, origin);
+                    return nearest == null ? papiEmptySentinel() : resolveSnapshotField(nearest, args.stringAt(0));
+                })
+                .register();
+        return expansion;
     }
 
     public void invalidatePlayerPapiCaches(UUID playerId) {
-        if (playerId == null) {
-            return;
-        }
+        if (playerId == null) return;
         sortedPapiCache.invalidate(playerId);
-        placeholderBridge.invalidatePlayerCache(playerId);
-    }
-
-    public @Nullable String resolvePlaceholder(@Nullable OfflinePlayer offlinePlayer, String params) {
-        if (offlinePlayer == null || params == null || params.isEmpty()) {
-            return "";
-        }
-        String key = normalizePapiKey(params);
-        if (key.isEmpty()) {
-            return "";
-        }
-        UUID ownerId = offlinePlayer.getUniqueId();
-
-        if ("total_count".equals(key)) {
-            return String.valueOf(countOwnerMinions(ownerId, null));
-        }
-        if ("island_count".equals(key)) {
-            Player online = offlinePlayer.getPlayer();
-            if (online == null) {
-                return "0";
-            }
-            RegionIdentity region = regionQuotaService.resolveRegion(online.getLocation());
-            return region == null ? "0" : String.valueOf(countRegionMinions(region, online.getWorld().getName()));
-        }
-        if ("island_limit".equals(key)) {
-            Player online = offlinePlayer.getPlayer();
-            if (online == null) {
-                return config.messages().raw("ui-labels.infinity-text");
-            }
-            RegionIdentity region = regionQuotaService.resolveRegion(online.getLocation());
-            int cap = resolveEffectiveRegionLimit(online, region);
-            return cap == Integer.MAX_VALUE ? config.messages().raw("ui-labels.infinity-text") : String.valueOf(cap);
-        }
-        if ("paused_count".equals(key)) {
-            Set<UUID> ids = actorIdsByOwner.get(ownerId);
-            if (ids == null || ids.isEmpty()) {
-                return "0";
-            }
-            int paused = 0;
-            for (UUID id : ids) {
-                MinionActor actor = actorsById.get(id);
-                if (actor != null && actor.isPausedForStats()) {
-                    paused++;
-                }
-            }
-            return String.valueOf(paused);
-        }
-        if ("total_stats".equals(key)) {
-            Set<UUID> ids = actorIdsByOwner.get(ownerId);
-            if (ids == null || ids.isEmpty()) {
-                return "0";
-            }
-            long sum = 0L;
-            for (UUID id : ids) {
-                MinionActor actor = actorsById.get(id);
-                if (actor != null) {
-                    sum += actor.snapshot().stats();
-                }
-            }
-            return String.valueOf(sum);
-        }
-        if ("total_stored".equals(key)) {
-            Set<UUID> ids = actorIdsByOwner.get(ownerId);
-            if (ids == null || ids.isEmpty()) {
-                return "0";
-            }
-            int sum = 0;
-            for (UUID id : ids) {
-                MinionActor actor = actorsById.get(id);
-                if (actor != null) {
-                    sum += actor.snapshot().totalStoredItems();
-                }
-            }
-            return String.valueOf(sum);
-        }
-        if ("limit".equals(key)) {
-            Player online = offlinePlayer.getPlayer();
-            if (online == null) {
-                return String.valueOf(config.main().placeLimits().defaultLimit());
-            }
-            int max = limitService.maxPlaceable(online);
-            return max == Integer.MAX_VALUE ? config.messages().raw("ui-labels.infinity-text") : String.valueOf(max);
-        }
-        if ("remaining_limit".equals(key)) {
-            Player online = offlinePlayer.getPlayer();
-            if (online == null) {
-                return "0";
-            }
-            int max = limitService.maxPlaceable(online);
-            if (max == Integer.MAX_VALUE) {
-                return config.messages().raw("ui-labels.infinity-text");
-            }
-            return String.valueOf(Math.max(0, max - countOwnerMinions(ownerId, null)));
-        }
-        if (key.startsWith("count_")) {
-            return String.valueOf(countOwnerMinions(ownerId, key.substring("count_".length())));
-        }
-        if (key.startsWith("minion_")) {
-            String rest = key.substring("minion_".length());
-            int sep = rest.indexOf('_');
-            if (sep > 0 && sep + 1 < rest.length()) {
-                try {
-                    int index = Integer.parseInt(rest.substring(0, sep));
-                    String field = rest.substring(sep + 1);
-                    if (index >= 1) {
-                        List<MinionSnapshot> sorted = sortedSnapshotsByOwnerCached(ownerId);
-                        if (index <= sorted.size()) {
-                            return resolveSnapshotField(sorted.get(index - 1), field);
-                        }
-                    }
-                    return papiEmptySentinel();
-                } catch (NumberFormatException ignored) {
-                }
-            }
-        }
-        if (key.startsWith("nearest_")) {
-            Player online = offlinePlayer.getPlayer();
-            BlockPos origin = resolvePlayerPosSafely(ownerId, online);
-            if (origin == null) {
-                return papiEmptySentinel();
-            }
-            MinionSnapshot nearest = findNearestSnapshotForOwner(ownerId, origin);
-            return nearest == null ? papiEmptySentinel() : resolveSnapshotField(nearest, key.substring("nearest_".length()));
-        }
-        return null;
+        placeholders.invalidatePlayer(playerId, null);
     }
 
     private List<MinionSnapshot> sortedSnapshotsByOwnerCached(UUID ownerId) {
@@ -771,19 +717,7 @@ public final class MinionRuntime implements JobServices {
         if (tracked != null) {
             return tracked;
         }
-        if (online == null) {
-            return null;
-        }
-        if (Bukkit.getServer() == null) {
-            return BlockPos.of(online.getLocation());
-        }
-        boolean safe;
-        try {
-            safe = Bukkit.isOwnedByCurrentRegion(online);
-        } catch (Throwable ignored) {
-            safe = Bukkit.isPrimaryThread();
-        }
-        return safe ? BlockPos.of(online.getLocation()) : null;
+        return PlaceholderContext.ownsRegion(online) ? BlockPos.of(online.getLocation()) : null;
     }
 
     private @Nullable MinionSnapshot findNearestSnapshotForOwner(UUID ownerId, BlockPos origin) {
@@ -809,34 +743,6 @@ public final class MinionRuntime implements JobServices {
             }
         }
         return best;
-    }
-
-    private static String normalizePapiKey(String raw) {
-        int len = raw.length();
-        int start = 0;
-        int end = len;
-        while (start < end && raw.charAt(start) <= ' ') {
-            start++;
-        }
-        while (end > start && raw.charAt(end - 1) <= ' ') {
-            end--;
-        }
-        if (start == end) {
-            return "";
-        }
-        boolean needsLower = false;
-        for (int i = start; i < end; i++) {
-            char c = raw.charAt(i);
-            if ((c >= 'A' && c <= 'Z') || c > 127) {
-                needsLower = true;
-                break;
-            }
-        }
-        if (!needsLower) {
-            return (start == 0 && end == len) ? raw : raw.substring(start, end);
-        }
-        String trimmed = (start == 0 && end == len) ? raw : raw.substring(start, end);
-        return trimmed.toLowerCase(Locale.ROOT);
     }
 
     private @Nullable String resolveSnapshotField(MinionSnapshot snap, String field) {

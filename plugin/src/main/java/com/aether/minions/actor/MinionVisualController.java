@@ -332,9 +332,7 @@ final class MinionVisualController {
         }
         ensureHoloTemplateCompiled(cfg, holoCfg);
         CompiledPlaceholderTemplate tpl = this.compiledHoloTemplate;
-        ExternalPlaceholderBackend extBackend = cfg.main().hooks().parseExternalPlaceholders()
-            ? cfg.messages().externalPlaceholderBackend()
-            : null;
+        ExternalPlaceholderBackend extBackend = cfg.messages().externalPlaceholderBackend();
         boolean hasExternal = !tpl.isStatic() && extBackend != null && extBackend.isAvailable();
 
         String localFingerprint = buildLocalFingerprint(cfg);

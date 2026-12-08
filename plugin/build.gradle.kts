@@ -11,6 +11,7 @@ dependencies {
     implementation(libs.aether.loop)
     implementation(libs.aether.runtime)
     implementation(libs.aether.database)
+    annotationProcessor("com.aether:aether-database-apt:${libs.versions.aetherLib.get()}")
     compileOnly("com.zaxxer:HikariCP") {
         exclude(group = "org.slf4j", module = "slf4j-api")
     }

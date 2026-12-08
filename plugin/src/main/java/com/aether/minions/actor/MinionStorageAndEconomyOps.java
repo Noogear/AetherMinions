@@ -226,6 +226,7 @@ final class MinionStorageAndEconomyOps {
         JobSpec.JobLevelSpec level = job.levelConfig(actor.level);
         boolean filter = !"slayer".equalsIgnoreCase(job.strategy()) && !"spawner".equalsIgnoreCase(job.strategy());
         Map<UUID, Integer> quantities = new java.util.HashMap<>();
+        var reserved = new ArrayList<com.aether.economy.pricing.PricingEngineSPI.MarginalItem>();
         int sold = 0;
         double gross = 0;
         for (var entry : actor.storage) {
@@ -234,6 +235,8 @@ final class MinionStorageAndEconomyOps {
             double price = actor.services.worth().unitPrice(entry.prototype(), seller);
             if (price <= 0 || !Double.isFinite(price)) continue;
             quantities.put(entry.entryId(), entry.amount());
+            reserved.add(new com.aether.economy.pricing.PricingEngineSPI.MarginalItem(
+                    reserved.size(), entry.prototype().asOne(), entry.amount()));
             sold += entry.amount();
             gross += price * entry.amount();
         }
@@ -248,7 +251,7 @@ final class MinionStorageAndEconomyOps {
             if (!permit.beginSettlement()) {
                 payout.complete(MinionActor.SellSummary.EMPTY);
             } else {
-                finalizeEconomySale(itemCount, total, level).whenComplete((summary, error) -> {
+                finalizeEconomySale(reserved, itemCount, total, level).whenComplete((summary, error) -> {
                     if (error != null) payout.completeExceptionally(error);
                     else payout.complete(summary);
                 });
@@ -408,18 +411,20 @@ final class MinionStorageAndEconomyOps {
 
     CompletableFuture<List<ItemStack>> sellDirectStacksReturningRemainder(List<ItemStack> stacks, JobSpec.JobLevelSpec lv) {
         OfflinePlayer seller = Bukkit.getServer() != null ? Bukkit.getOfflinePlayer(actor.ownerId) : null;
-        if (seller == null || !actor.services.economy().isAvailable()) {
+        if (seller == null || !actor.services.worth().available()) {
             return CompletableFuture.completedFuture(stacks);
         }
         double gross = 0.0;
         int itemsSold = 0;
         List<ItemStack> unsold = new ArrayList<>();
+        List<ItemStack> held = new ArrayList<>();
         for (ItemStack s : stacks) {
             if (s == null || s.getType() == Material.AIR || s.getAmount() <= 0) {
                 continue;
             }
             double unit = actor.services.worth().unitPrice(s, seller);
             if (unit > 0.0) {
+                held.add(s);
                 itemsSold += s.getAmount();
                 gross += unit * s.getAmount();
             } else {
@@ -427,35 +432,25 @@ final class MinionStorageAndEconomyOps {
             }
         }
         if (itemsSold <= 0) return CompletableFuture.completedFuture(unsold);
-        return finalizeEconomySale(itemsSold, gross, lv).thenApply(summary -> {
+        return finalizeEconomySale(MachineDeposits.toMarginalItems(held), itemsSold, gross, lv).thenApply(summary -> {
             if (summary.itemsSold() == 0) {
                 // Preserve failed sales even when the ordinary overflow policy discards drops.
-                recoverUnsoldItems(stacks, summary.reviewRequired());
-                return List.of();
+                recoverUnsoldItems(held, summary.reviewRequired());
             }
             return unsold;
         });
     }
 
     CompletableFuture<MinionActor.SellSummary> finalizeEconomySale(
-            int itemsSold, double gross, JobSpec.JobLevelSpec lv) {
-        var economy = actor.services.economy();
-        if (!economy.isAvailable() || Bukkit.getServer() == null || itemsSold <= 0) {
-            return CompletableFuture.completedFuture(MinionActor.SellSummary.EMPTY);
-        }
-        OfflinePlayer seller = Bukkit.getOfflinePlayer(actor.ownerId);
-        double net = netSaleAmount(gross, lv);
-        if (!Double.isFinite(net) || net <= 0) {
+            List<com.aether.economy.pricing.PricingEngineSPI.MarginalItem> held, int itemsSold, double gross, JobSpec.JobLevelSpec lv) {
+        if (!actor.services.worth().available() || itemsSold <= 0) {
             return CompletableFuture.completedFuture(MinionActor.SellSummary.EMPTY);
         }
         pendingPayouts++;
-        var paid = MachineDeposits.reserve(actor.services, seller, actor.position, net)
-                .thenCompose(reservation -> reservation.accepted()
-                        ? reservation.commit().apply(net)
-                        : CompletableFuture.completedFuture(new MachineDeposits.Result(false, reservation.error(), 0, 0, reservation.islandId())))
+        var paid = MachineDeposits.sell(actor.ownerId, actor.position, held, lv.taxPercent(), actor.services.worth())
                 .exceptionally(error -> {
                     if (actor.services.plugin() != null) actor.services.plugin().getLogger().log(java.util.logging.Level.SEVERE,
-                            "Minion sale failed: minion=" + actor.id + ", owner=" + actor.ownerId + ", amount=" + net, error);
+                            "Minion sale failed: minion=" + actor.id + ", owner=" + actor.ownerId + ", items=" + itemsSold, error);
                     return new MachineDeposits.Result(false, "settlement-unknown", 0, 0);
                 });
         return onShard(paid, result -> {
@@ -471,7 +466,7 @@ final class MinionStorageAndEconomyOps {
 
     MinionActor.SellSummary recordSettledSale(int itemsSold, double gross, JobSpec.JobLevelSpec lv,
                                               MachineDeposits.Result settlement) {
-        double taxPct = Math.clamp(lv.taxPercent(), 0, 100);
+        double taxPct = Math.clamp(lv.taxPercent(), 0.0, 100.0);
         double net = (settlement.treasury() + settlement.wallet()) / 100.0;
         long windowMs = actor.services.config().main().gameplay().salesWindowSeconds() * 1000L;
         actor.salesTracker.record(System.currentTimeMillis(), windowMs, itemsSold, net);
@@ -484,10 +479,6 @@ final class MinionStorageAndEconomyOps {
                     "Could not dispatch completed minion sale", ex);
         }
         return new MinionActor.SellSummary(itemsSold, gross, net, taxPct);
-    }
-
-    public static double netSaleAmount(double gross, JobSpec.JobLevelSpec level) {
-        return gross * (1.0 - Math.clamp(level.taxPercent(), 0, 100) / 100.0) * Math.max(0.0, level.sellMultiplier());
     }
 
     private <T, R> CompletableFuture<R> onShard(

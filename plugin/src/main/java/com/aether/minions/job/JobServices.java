@@ -1,6 +1,8 @@
 package com.aether.minions.job;
 
 import com.aether.minions.actor.MinionActor;
+import com.aether.economy.ledger.EconomyLedgerService;
+import org.bukkit.Bukkit;
 import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.MinionLogEntry;
 import com.aether.packet.PacketItemFactory;
@@ -44,6 +46,10 @@ public interface JobServices {
     WorthService worth();
 
     VaultEconomyBridge economy();
+
+    default @Nullable EconomyLedgerService ledger() {
+        return Bukkit.getServer() == null ? null : Bukkit.getServicesManager().load(EconomyLedgerService.class);
+    }
 
     @Nullable StaticMinionSpatialIndex spatialIndex();
 

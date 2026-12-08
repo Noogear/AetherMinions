@@ -42,12 +42,40 @@ public final class RegionJobSupport {
     public static final NamespacedKey NOT_COLLECT_KEY = new NamespacedKey("aetherminions", "not_collect");
     public static final NamespacedKey NOT_COLLECT_UNTIL_MS_KEY = new NamespacedKey("aetherminions", "not_collect_until");
 
-    public record ChestSellResult(int itemsSold, double grossMoney, boolean chestInvalidated, List<ItemStack> items) {
-        public static final ChestSellResult EMPTY = new ChestSellResult(0, 0.0, false, List.of());
-        public static final ChestSellResult INVALIDATED = new ChestSellResult(0, 0.0, true, List.of());
+    public record SoldBatchItem(ItemStack prototype, int quantity) {
+        public com.aether.economy.pricing.PricingEngineSPI.MarginalItem toMarginal(int slot) {
+            return new com.aether.economy.pricing.PricingEngineSPI.MarginalItem(slot, prototype, quantity);
+        }
     }
 
-    public record SaleEntry(ItemStack item, double gross, java.util.function.BooleanSupplier consume) {}
+    public record ChestSellResult(int itemsSold, double grossMoney, boolean chestInvalidated, List<SoldBatchItem> soldItems) {
+        public static final ChestSellResult EMPTY = new ChestSellResult(0, 0.0, false, List.of());
+        public static final ChestSellResult INVALIDATED = new ChestSellResult(0, 0.0, true, List.of());
+
+        public List<com.aether.economy.pricing.PricingEngineSPI.MarginalItem> toMarginalItems() {
+            List<com.aether.economy.pricing.PricingEngineSPI.MarginalItem> out = new ArrayList<>(soldItems.size());
+            for (int i = 0; i < soldItems.size(); i++) {
+                out.add(soldItems.get(i).toMarginal(i));
+            }
+            return out;
+        }
+
+        public List<ItemStack> toRecoveryStacks() {
+            List<ItemStack> stacks = new ArrayList<>(soldItems.size());
+            for (SoldBatchItem batch : soldItems) {
+                int max = Math.max(1, batch.prototype().getMaxStackSize());
+                int rem = batch.quantity();
+                while (rem > 0) {
+                    int take = Math.min(rem, max);
+                    stacks.add(batch.prototype().asQuantity(take));
+                    rem -= take;
+                }
+            }
+            return stacks;
+        }
+    }
+
+    public record SaleEntry(ItemStack prototype, int quantity, double gross, java.util.function.BooleanSupplier consume) {}
 
     public record ChestSalePlan(List<SaleEntry> entries, boolean invalidated, java.util.function.BooleanSupplier stillLinked) {
         public static final ChestSalePlan EMPTY = new ChestSalePlan(List.of(), false, () -> false);
@@ -59,13 +87,13 @@ public final class RegionJobSupport {
 
         public ChestSellResult consume() {
             if (!stillLinked.getAsBoolean()) return invalidated ? ChestSellResult.INVALIDATED : ChestSellResult.EMPTY;
-            List<ItemStack> removed = new ArrayList<>();
+            List<SoldBatchItem> removed = new ArrayList<>();
             int count = 0;
             double gross = 0;
             for (SaleEntry entry : entries) {
                 if (!entry.consume().getAsBoolean()) continue;
-                removed.add(entry.item());
-                count += entry.item().getAmount();
+                removed.add(new SoldBatchItem(entry.prototype(), entry.quantity()));
+                count += entry.quantity();
                 gross += entry.gross();
             }
             return new ChestSellResult(count, gross, false, List.copyOf(removed));
@@ -256,7 +284,7 @@ public final class RegionJobSupport {
         double preSoldGross = 0.0;
         boolean effectiveAutoSell = level.autoSell()
             || UpgradeModuleService.hasAutoSell(snapshot);
-        if (effectiveAutoSell && gameplay.sellBeforeChest() && services.economy().isAvailable() && Bukkit.getServer() != null) {
+        if (effectiveAutoSell && gameplay.sellBeforeChest() && services.worth().available() && Bukkit.getServer() != null) {
             OfflinePlayer seller = owner != null ? owner : Bukkit.getOfflinePlayer(snapshot.ownerId());
             WorthService worth = services.worth();
             List<ItemStack> unsold = new ArrayList<>();
@@ -447,8 +475,9 @@ public final class RegionJobSupport {
             double gross = worth.unitPrice(stack, seller) * stack.getAmount();
             if (gross <= 0 || !Double.isFinite(gross)) continue;
             int slot = index;
+            int qty = stack.getAmount();
             ItemStack expected = stack.clone();
-            entries.add(new SaleEntry(expected, gross, () -> {
+            entries.add(new SaleEntry(expected.asOne(), qty, gross, () -> {
                 if (!(chestBlock.getState(false) instanceof Container live)) return false;
                 Inventory inventory = live.getInventory();
                 if (slot >= inventory.getSize() || !expected.equals(inventory.getItem(slot))) return false;

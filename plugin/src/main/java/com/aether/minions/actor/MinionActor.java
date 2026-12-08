@@ -805,7 +805,7 @@ public final class MinionActor {
         }
 
         if (outcome.preSoldCount() > 0 && outcome.preSoldGross() > 0.0) {
-            finalizeEconomySale(outcome.preSoldCount(), outcome.preSoldGross(), lv).thenAccept(summary -> {
+            finalizeEconomySale(outcome.preSaleItems(), outcome.preSoldCount(), outcome.preSoldGross(), lv).thenAccept(summary -> {
                 if (summary.itemsSold() == 0) recoverUnsoldItems(outcome.preSaleItems(), summary.reviewRequired());
             });
         }
@@ -901,9 +901,6 @@ public final class MinionActor {
         return summary;
     }
 
-    public static double netSaleAmount(double gross, JobSpec.JobLevelSpec level) {
-        return MinionStorageAndEconomyOps.netSaleAmount(gross, level);
-    }
 
     public boolean isSalePaused() {
         return salePaused || System.currentTimeMillis() < nextSaleAttemptMs;
@@ -1210,7 +1207,7 @@ public final class MinionActor {
     public MinionStorage.StoredMinion toStoredMinion(int dirtyMask) { return storageOps.toStoredMinion(dirtyMask); }
     public int totalStoredItems() { return storageOps.totalStoredItems(); }
     public int remainingStorageCapacity(JobSpec.JobLevelSpec lv) { return storageOps.remainingStorageCapacity(lv); }
-    CompletableFuture<SellSummary> finalizeEconomySale(int itemsSold, double gross, JobSpec.JobLevelSpec lv) { return storageOps.finalizeEconomySale(itemsSold, gross, lv); }
+    CompletableFuture<SellSummary> finalizeEconomySale(List<ItemStack> held, int itemsSold, double gross, JobSpec.JobLevelSpec lv) { return storageOps.finalizeEconomySale(com.aether.minions.hook.MachineDeposits.toMarginalItems(held), itemsSold, gross, lv); }
     StorageInsertResult insertIntoStorageWithOverflow(List<ItemStack> stacks, int maxItems) { return storageOps.insertIntoStorageWithOverflow(stacks, maxItems); }
     int insertIntoStorage(List<ItemStack> stacks, int maxItems) { return storageOps.insertIntoStorage(stacks, maxItems); }
     void applyVisualStateInitial() { visuals.applyVisualStateInitial(); }

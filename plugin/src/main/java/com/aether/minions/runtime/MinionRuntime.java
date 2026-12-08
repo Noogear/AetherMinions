@@ -828,7 +828,8 @@ public final class MinionRuntime implements JobServices {
         double cost = config.main().gameplay().teleportPrice();
         String formattedCost = config.formatMoney(cost);
         if (cost > 0.0 && !player.hasPermission("aetherminions.bypass.teleportcost")) {
-            if (!economyBridge.isAvailable() || !economyBridge.withdraw(player, cost)) {
+            if (!com.aether.minions.hook.MachineDeposits.chargePlayer(
+                    ledger(), player, pos, cost, com.aether.economy.ledger.TxChannel.MANUAL_GUI, "minion_teleport")) {
                 config.messages().send(
                     player,
                     "teleport.no-money",

@@ -114,9 +114,42 @@ class SqlMinionStorageTest {
 
             storage.deleteMinion(minionId).get(5, TimeUnit.SECONDS);
             assertTrue(storage.loadAll().get(5, TimeUnit.SECONDS).isEmpty());
+
+            // Verify @Nullable @Embedded linkedChest == null round-trip and AppendBatcher flush on close
+            UUID nullChestId = UUID.randomUUID();
+            MinionStorage.StoredMinion noChest = new MinionStorage.StoredMinion(
+                nullChestId, ownerId, "Alice", "lumberjack", "NoChest",
+                new BlockPos("world", 10, 70, 10), MinionFacing.NORTH,
+                1, 0L, 0, 100, null, null,
+                new MinionSettings(true, true, false, "", false),
+                Set.of(), List.of()
+            );
+            storage.saveBatch(List.of(noChest)).get(5, TimeUnit.SECONDS);
+            MinionStorage.StoredMinion loadedNoChest = storage.loadAll().get(5, TimeUnit.SECONDS).getFirst();
+            assertNull(loadedNoChest.linkedChest());
+            assertNull(loadedNoChest.skinId());
+
+            storage.appendLogs(List.of(
+                new MinionLogEntry(nullChestId, ownerId, ownerId, "Alice", MinionLogType.PLACE, "close-flush", System.currentTimeMillis())
+            ));
         } finally {
             storage.close();
             io.shutdownAndAwait(2000L);
+        }
+
+        // Reopen and confirm AppendBatcher flushed pending logs during close()
+        BackgroundIoExecutor io2 = new BackgroundIoExecutor("AetherMinions-IO-2");
+        SqlMinionStorage reopened = new SqlMinionStorage(
+            tempDir.toFile(),
+            DatabaseConfig.defaults("aetherminions", "SQLITE", "data/minions.db", 10),
+            io2
+        );
+        try {
+            reopened.init().get(5, TimeUnit.SECONDS);
+            assertEquals(4, reopened.countAllLogs().get(5, TimeUnit.SECONDS));
+        } finally {
+            reopened.close();
+            io2.shutdownAndAwait(2000L);
         }
     }
 }

@@ -63,7 +63,6 @@ public interface MinionService {
 
     CompletableFuture<Boolean> deleteMinion(UUID minionId);
 
-    void registerPriceProvider(PriceValuationProvider provider);
 
     void registerProtectionProvider(ProtectionProvider provider);
 }

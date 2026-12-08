@@ -84,9 +84,7 @@ public final class SparrowMenuEngine {
         this.menuHost = hostBuilder.build();
         this.menuRegistry = this.menuHost.registry();
         if (org.bukkit.Bukkit.getServer() != null) {
-            this.menuRegistry.bindEconomy(
-                org.bukkit.Bukkit.getServicesManager().load(com.aether.economy.AetherEconomySPI.class)
-            );
+
         }
         this.menuRegistry.setSoundPresetPlayer((player, key) -> {
             var cosmetics = runtime.config().cosmetics();

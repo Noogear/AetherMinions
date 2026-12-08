@@ -16,9 +16,7 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
-import java.math.BigDecimal;
 import java.math.BigInteger;
-import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -119,11 +117,10 @@ public final class AetherChestsBridge {
                     || !job.isTargetAllowed(stored.getType().name())) return ChestSalePlan.EMPTY;
 
             int count = amount.min(BigInteger.valueOf(MAX_STORAGE_SELL_BATCH)).intValue();
-            var stack = stored.clone();
-            stack.setAmount(count);
-            double gross = worth.unitPrice(stored, seller) * count;
+            ItemStack proto = stored.asOne();
+            double gross = worth.unitPrice(proto, seller) * count;
             if (gross <= 0 || !Double.isFinite(gross)) return ChestSalePlan.EMPTY;
-            entries.add(new SaleEntry(stack, gross, () -> storage.consumeForSale(stack, count)));
+            entries.add(new SaleEntry(proto, count, gross, () -> storage.withdrawStrictly(proto, count) == count));
         } else if (backing instanceof RegularChest regular) {
             Inventory[] pages = regular.getPages();
             if (pages == null) return ChestSalePlan.EMPTY;
@@ -135,32 +132,19 @@ public final class AetherChestsBridge {
                     ItemStack stack = page.getItem(i);
                     if (stack == null || stack.getType().isAir() || stack.getAmount() <= 0
                             || !job.isTargetAllowed(stack.getType().name())) continue;
-                    double gross = worth.unitPrice(stack, seller) * stack.getAmount();
+                    int qty = stack.getAmount();
+                    double gross = worth.unitPrice(stack, seller) * qty;
                     if (gross <= 0 || !Double.isFinite(gross)) continue;
                     int slot = i;
                     int pageNumber = pageIndex;
                     ItemStack expected = stack.clone();
-                    entries.add(new SaleEntry(expected, gross, () -> regular.consumeSlotForSale(pageNumber, slot, expected, expected.getAmount())));
+                    entries.add(new SaleEntry(expected.asOne(), qty, gross,
+                            () -> regular.consumeSlotForSale(pageNumber, slot, expected, qty)));
                 }
             }
         }
         return new ChestSalePlan(List.copyOf(entries), false,
                 () -> resolveValidBacking(resolveRawChest(location)) == backing);
-    }
-
-    public static double quoteUnitPrice(@Nullable ItemStack item, @Nullable OfflinePlayer seller) {
-        if (item == null || item.getType().isAir() || !isPluginEnabled()) {
-            return 0.0;
-        }
-        var provider = AetherChestsAPI.getPriceProvider();
-        if (provider == null) {
-            return 0.0;
-        }
-        var single = item.asOne();
-        return provider.quoteSell(seller, single).filter(quote -> quote.consumedAmount() > 0
-                && quote.totalPrice().signum() > 0)
-                .map(quote -> quote.totalPrice().divide(BigDecimal.valueOf(quote.consumedAmount()),
-                        6, RoundingMode.HALF_UP).doubleValue()).orElse(0.0);
     }
 
     private static @Nullable AetherChest resolveRawChest(@Nullable Location location) {

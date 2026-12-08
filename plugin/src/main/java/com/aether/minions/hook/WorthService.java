@@ -1,77 +1,61 @@
 package com.aether.minions.hook;
 
-import com.aether.economy.AetherPricingService;
-import com.aether.minions.api.port.PriceValuationProvider;
+import com.aether.economy.MoneyMath128;
+import com.aether.economy.ledger.CurrencySpec;
+import com.aether.economy.ledger.EconomyLedgerService;
+import com.aether.economy.ledger.TxChannel;
+import com.aether.economy.pricing.PricingEngineSPI;
+import com.aether.economy.pricing.PricingEngineSPI.TradeSide;
+import com.aether.item.CustomItemRegistry;
 import com.aether.minions.config.PluginConfig;
 import org.bukkit.Bukkit;
-import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.List;
-import java.util.Locale;
-import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.UUID;
 
 /**
- * Unified valuation service respecting server-owner-configured {@code hooks.worth-priority}
- * across {@code AETHER_SKY}, {@code EXTERNAL} providers, and {@code LOCAL} ({@code settings/economy.yml}).
+ * Item worth resolver backed primarily by ABI-v3 {@link PricingEngineSPI} (AetherShop / AetherSky)
+ * with clean fallback to AetherMinions' local {@code settings/economy.yml} worth table.
  */
 public final class WorthService {
+    private final @Nullable PluginConfig config;
 
-    private final PluginConfig config;
-    private final CopyOnWriteArrayList<PriceValuationProvider> providers = new CopyOnWriteArrayList<>();
-
-    public WorthService(PluginConfig config) {
+    public WorthService(@Nullable PluginConfig config) {
         this.config = config;
     }
 
-    public void registerProvider(PriceValuationProvider provider) {
-        if (provider != null) {
-            providers.add(provider);
-        }
+    public boolean available() {
+        return MachineDeposits.prices() != null
+                || (config != null && config.worthTable().enabled() && !config.worthTable().prices().isEmpty());
+    }
+
+    /** Event-driven epoch: updates immediately when dynamic prices, custom items, or local config change. */
+    public long priceEpoch() {
+        PricingEngineSPI prices = MachineDeposits.prices();
+        long spiEpoch = prices != null ? prices.priceEpoch() : 0L;
+        long cfgEpoch = config != null ? config.revision() : 0L;
+        return spiEpoch + cfgEpoch + CustomItemRegistry.epoch();
     }
 
     public double unitPrice(@Nullable ItemStack item, @Nullable OfflinePlayer seller) {
-        if (item == null || item.getType() == Material.AIR) {
+        if (item == null || item.isEmpty()) {
             return 0.0;
         }
-        List<String> priority = config.main().hooks().worthPriority();
-        for (String source : priority) {
-            if (source == null || source.isBlank()) {
-                continue;
+        PricingEngineSPI prices = MachineDeposits.prices();
+        EconomyLedgerService ledger = Bukkit.getServer() == null ? null : Bukkit.getServicesManager().load(EconomyLedgerService.class);
+        if (prices != null && ledger != null) {
+            UUID sellerId = seller != null ? seller.getUniqueId() : null;
+            var quote = prices.quoteSingle(TradeSide.SELL, TxChannel.MINION_AUTO, sellerId, item.asOne(), 1).orElse(null);
+            if (quote != null && quote.netMinor() > 0L) {
+                CurrencySpec currency = ledger.currencies().require(quote.currency());
+                return (double) quote.netMinor() / (double) MoneyMath128.pow10(currency.scale());
             }
-            switch (source.trim().toUpperCase(Locale.ROOT)) {
-                case "AETHER_SKY" -> {
-                    if (Bukkit.getServer() != null && Bukkit.getPluginManager().getPlugin("AetherSky") != null) {
-                        var pricing = Bukkit.getServicesManager().load(AetherPricingService.class);
-                        if (pricing != null) {
-                            double skyPrice = pricing.baseUnitPriceScaled(item, seller) / 100.0;
-                            if (skyPrice > 0.0) {
-                                return skyPrice;
-                            }
-                        }
-                    }
-                }
-                case "EXTERNAL" -> {
-                    for (PriceValuationProvider provider : providers) {
-                        try {
-                            double p = provider.unitSellPrice(item, seller);
-                            if (p > 0.0) {
-                                return p;
-                            }
-                        } catch (Throwable ignored) {
-                        }
-                    }
-                }
-                case "LOCAL" -> {
-                    double localPrice = config.worthTable().priceOf(item);
-                    if (localPrice > 0.0) {
-                        return localPrice;
-                    }
-                }
-                default -> {}
-            }
+            return 0.0;
+        }
+        if (config != null && config.worthTable().enabled()) {
+            return config.worthTable().prices().unitPriceDouble(item);
         }
         return 0.0;
     }

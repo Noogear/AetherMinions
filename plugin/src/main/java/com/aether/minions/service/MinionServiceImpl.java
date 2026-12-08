@@ -5,7 +5,6 @@ import com.aether.item.GuiItemSpec;
 import com.aether.minions.api.job.JobDefinition;
 import com.aether.minions.api.model.MinionSnapshot;
 import com.aether.minions.api.port.MinionService;
-import com.aether.minions.api.port.PriceValuationProvider;
 import com.aether.protection.ProtectionProvider;
 import com.aether.minions.config.JobSpec;
 import com.aether.config.paper.MessageBundle;
@@ -219,10 +218,7 @@ public final class MinionServiceImpl implements MinionService {
         return CompletableFuture.completedFuture(runtime.deleteMinion(minionId));
     }
 
-    @Override
-    public void registerPriceProvider(PriceValuationProvider provider) {
-        runtime.worth().registerProvider(provider);
-    }
+
 
     @Override
     public void registerProtectionProvider(ProtectionProvider provider) {

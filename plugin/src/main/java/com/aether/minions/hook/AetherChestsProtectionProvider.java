@@ -26,7 +26,8 @@ public final class AetherChestsProtectionProvider implements ProtectionProvider 
         }
         return switch (action) {
             case PLACE -> ProviderDecision.DENY;
-            case BREAK, OPEN_CONTAINER, INTERACT ->
+            case TRADE_SHOP -> ProviderDecision.ABSTAIN;
+            case BREAK, OPEN_CONTAINER, INTERACT, CREATE_SHOP ->
                 AetherChestsBridge.canAccess(player, location) ? ProviderDecision.ALLOW : ProviderDecision.DENY;
         };
     }
@@ -38,7 +39,8 @@ public final class AetherChestsProtectionProvider implements ProtectionProvider 
         }
         return switch (action) {
             case PLACE -> ProviderDecision.DENY;
-            case BREAK, OPEN_CONTAINER, INTERACT ->
+            case TRADE_SHOP -> ProviderDecision.ABSTAIN;
+            case BREAK, OPEN_CONTAINER, INTERACT, CREATE_SHOP ->
                 AetherChestsBridge.canAccessOffline(playerId, location) ? ProviderDecision.ALLOW : ProviderDecision.DENY;
         };
     }

@@ -11,6 +11,13 @@ import com.aether.hook.skin.SkinService;
 import com.aether.minions.config.PluginConfig;
 import com.aether.protection.ProtectionService;
 import com.aether.hook.economy.VaultEconomyBridge;
+import com.aether.economy.ledger.CurrencyId;
+import com.aether.economy.ledger.CurrencyRegistry;
+import com.aether.economy.ledger.CurrencySpec;
+import com.aether.economy.ledger.EconomyLedgerService;
+import com.aether.economy.ledger.TransferReceipt;
+import com.aether.economy.ledger.MultiLegTransfer;
+import com.aether.economy.ledger.TxChannel;
 import com.aether.minions.hook.WorthService;
 import com.aether.minions.job.FeederJob;
 import com.aether.minions.job.JobServices;
@@ -175,31 +182,33 @@ class ActorAndFeederTest {
             assertFalse(paidRes[0].success());
             assertEquals("upgrade.no-money", paidRes[0].messageKey());
 
-            var wallet = org.mockito.Mockito.mock(VaultEconomyBridge.class);
-            services.economy = wallet;
+            var ledger = org.mockito.Mockito.mock(EconomyLedgerService.class);
+            services.ledger = ledger;
+            var coins = new CurrencyId(0, "coins");
+            org.mockito.Mockito.when(ledger.currencies()).thenReturn(new CurrencyRegistry(List.of(
+                    new CurrencySpec(coins, "Coins", "$", 2, 0, Long.MAX_VALUE, true, true, 0, true, null))));
             var active = new java.util.concurrent.atomic.AtomicBoolean(true);
             var refunds = new AtomicInteger();
-            org.mockito.Mockito.when(wallet.withdrawRefundable(org.mockito.ArgumentMatchers.eq(ownerProxy),
-                    org.mockito.ArgumentMatchers.anyDouble())).thenAnswer(call -> {
-                assertFalse(shard.inEventLoop(), "Vault must run off the actor shard");
-                active.set(false);
-                return (java.util.function.BooleanSupplier) () -> {
+            var pendingDebit = new java.util.concurrent.LinkedBlockingQueue<MultiLegTransfer>();
+            var debited = new java.util.concurrent.CompletableFuture<TransferReceipt>();
+            org.mockito.Mockito.when(ledger.submit(org.mockito.ArgumentMatchers.any())).thenAnswer(call -> {
+                MultiLegTransfer transfer = call.getArgument(0);
+                if (transfer.channel() == TxChannel.REFUND) {
                     refunds.incrementAndGet();
-                    return true;
-                };
+                    return java.util.concurrent.CompletableFuture.completedStage(
+                            new TransferReceipt(transfer.txId(), true, null, new long[0]));
+                }
+                pendingDebit.add(transfer);
+                return debited;
             });
-            var global = new java.util.concurrent.LinkedBlockingQueue<Runnable>();
             var upgrade = new java.util.concurrent.CompletableFuture<MinionActor.UpgradeResult>();
             int previous = hungryMiner.snapshot().level();
-            shard.execute(() -> hungryMiner.upgrade(ownerProxy, global::add, active::get).thenAccept(upgrade::complete));
-            Runnable debit = global.poll(3, TimeUnit.SECONDS);
+            shard.execute(() -> hungryMiner.upgrade(ownerProxy, Runnable::run, active::get).thenAccept(upgrade::complete));
+            MultiLegTransfer debit = pendingDebit.poll(3, TimeUnit.SECONDS);
             assertNotNull(debit);
-            org.mockito.Mockito.verifyNoInteractions(wallet);
-            debit.run();
-            Runnable refund = global.poll(3, TimeUnit.SECONDS);
-            assertNotNull(refund);
+            active.set(false);
             assertEquals(0, refunds.get());
-            refund.run();
+            debited.complete(new TransferReceipt(debit.txId(), true, null, new long[0]));
             assertEquals("upgrade.changed", upgrade.get(3, TimeUnit.SECONDS).messageKey());
             assertEquals(previous, hungryMiner.snapshot().level());
             assertEquals(1, refunds.get());
@@ -214,6 +223,7 @@ class ActorAndFeederTest {
         final LoadedChunkRegistry chunks = new LoadedChunkRegistry();
         final WorthService worth;
         VaultEconomyBridge economy = new VaultEconomyBridge();
+        EconomyLedgerService ledger;
         final List<MinionActor> actors = new CopyOnWriteArrayList<>();
         final List<MinionLogEntry> logs = new CopyOnWriteArrayList<>();
 
@@ -228,6 +238,7 @@ class ActorAndFeederTest {
         @Override public @Nullable ProtectionService protection() { return null; }
         @Override public WorthService worth() { return worth; }
         @Override public VaultEconomyBridge economy() { return economy; }
+        @Override public EconomyLedgerService ledger() { return ledger; }
         @Override public @Nullable StaticMinionSpatialIndex spatialIndex() { return null; }
         @Override public @Nullable PacketDispatcher packetDispatcher() { return null; }
         @Override public @Nullable PacketInteractionRouter<UUID> interactionRouter() { return null; }

@@ -163,7 +163,8 @@ final class MinionMenuActions implements MenuModule {
                 return ActionResult.FAIL;
             }
             double price = job.shopPrice();
-            if (price > 0.0 && (!runtime.economy().isAvailable() || !runtime.economy().withdraw(player, price))) {
+            if (price > 0.0 && !com.aether.minions.hook.MachineDeposits.chargePlayer(
+                    runtime.ledger(), player, null, price, com.aether.economy.ledger.TxChannel.MANUAL_GUI, "minion_buy:" + job.id())) {
                 runtime.config().messages().send(player, "shop.no-money", MessageBundle.unparsed("price", runtime.config().formatMoney(price)));
                 runtime.config().playSound(player, "error");
                 return ActionResult.FAIL;
@@ -223,7 +224,8 @@ final class MinionMenuActions implements MenuModule {
                 runtime.config().playSound(player, "error");
                 return ActionResult.FAIL;
             }
-            if (totalCost > 0.0 && (!runtime.economy().isAvailable() || !runtime.economy().withdraw(player, totalCost))) {
+            if (totalCost > 0.0 && !com.aether.minions.hook.MachineDeposits.chargePlayer(
+                    runtime.ledger(), player, null, totalCost, com.aether.economy.ledger.TxChannel.MANUAL_GUI, "minion_batch_feed")) {
                 runtime.config().messages().send(player, "feed.no-money", MessageBundle.unparsed("price", runtime.config().formatMoney(totalCost)));
                 runtime.config().playSound(player, "error");
                 return ActionResult.FAIL;
@@ -387,7 +389,8 @@ final class MinionMenuActions implements MenuModule {
                 return ActionResult.FAIL;
             }
             double price = job.feedMoneyPrice();
-            if (price > 0.0 && (!runtime.economy().isAvailable() || !runtime.economy().withdraw(player, price))) {
+            if (price > 0.0 && !com.aether.minions.hook.MachineDeposits.chargePlayer(
+                    runtime.ledger(), player, snap.position(), price, com.aether.economy.ledger.TxChannel.MANUAL_GUI, "minion_feed")) {
                 runtime.config().messages().send(player, "feed.no-money", MessageBundle.unparsed("price", runtime.config().formatMoney(price)));
                 runtime.config().playSound(player, "error");
                 return ActionResult.FAIL;
@@ -883,7 +886,8 @@ final class MinionMenuActions implements MenuModule {
             }
             CosmeticsConfig.ParticleEntry pEntry = ctx.get(MenuSupport.PARTICLE_ENTRY);
             double price = pEntry != null ? pEntry.price() : 0.0;
-            if (price > 0.0 && (!runtime.economy().isAvailable() || !runtime.economy().withdraw(player, price))) {
+            if (price > 0.0 && !com.aether.minions.hook.MachineDeposits.chargePlayer(
+                    runtime.ledger(), player, actor.snapshot().position(), price, com.aether.economy.ledger.TxChannel.MANUAL_GUI, "minion_particle:" + particleName)) {
                 runtime.config().messages().send(player, "shop.no-money", MessageBundle.unparsed("price", runtime.config().formatMoney(price)));
                 runtime.config().playSound(player, "error");
                 return ActionResult.FAIL;

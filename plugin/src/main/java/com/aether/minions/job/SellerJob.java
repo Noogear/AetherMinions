@@ -58,7 +58,7 @@ public final class SellerJob implements JobStrategy {
                     World world = RegionJobSupport.resolveLoadedWorld(snapshot.linkedChest());
                     org.bukkit.Location chestLoc = world != null ? snapshot.linkedChest().toLocation() : null;
                     long chestRev = chestLoc != null ? com.aether.minions.hook.AetherChestsBridge.readContentRevision(chestLoc) : -1L;
-                    long cfgRev = services.config().revision();
+                    long cfgRev = services.worth().priceEpoch();
                     if (chestRev >= 0L && actor.isLinkedChestUnchangedUnsellable(chestRev, cfgRev)) {
                         completeSales(actor, job, level, snapshot, services, internal, MinionActor.SellSummary.EMPTY, false);
                         return;
@@ -75,31 +75,16 @@ public final class SellerJob implements JobStrategy {
                         return;
                     }
                     actor.clearLinkedChestUnsellable();
-                    double quote = MinionActor.netSaleAmount(plan.gross(), level);
-                    MachineDeposits.reserve(services, seller, snapshot.position(), quote).whenComplete((reservation, error) -> {
-                        if (error != null || !reservation.accepted()) {
-                            finish(actor, job, level, snapshot, services, internal, RegionJobSupport.ChestSellResult.EMPTY,
-                                    error == null ? new MachineDeposits.Result(false, reservation.error(), 0, 0, reservation.islandId()) : null, false);
-                            return;
-                        }
-                        boolean scheduled = services.regionDispatcher().submitChunkTask(snapshot.linkedChest(), () -> {
-                            RegionJobSupport.ChestSellResult taken = plan.consume();
-                            if (taken.itemsSold() == 0) {
-                                reservation.cancel().run();
-                                finish(actor, job, level, snapshot, services, internal, taken, null, taken.chestInvalidated());
-                                return;
-                            }
-                            double actual = MinionActor.netSaleAmount(taken.grossMoney(), level);
-                            reservation.commit().apply(actual).whenComplete((receipt, commitError) ->
-                                    finish(actor, job, level, snapshot, services, internal, taken,
-                                            commitError == null ? receipt : new MachineDeposits.Result(false, "settlement-unknown", 0, 0),
-                                            taken.chestInvalidated()));
-                        });
-                        if (!scheduled) {
-                            reservation.cancel().run();
-                            finish(actor, job, level, snapshot, services, internal, RegionJobSupport.ChestSellResult.EMPTY, null, false);
-                        }
-                    });
+                    RegionJobSupport.ChestSellResult taken = plan.consume();
+                    if (taken.itemsSold() == 0) {
+                        finish(actor, job, level, snapshot, services, internal, taken, null, taken.chestInvalidated());
+                        return;
+                    }
+                    MachineDeposits.sell(snapshot.ownerId(), snapshot.linkedChest(), taken.toMarginalItems(),
+                            level.taxPercent(), services.worth()).whenComplete((receipt, settlementFailure) ->
+                            finish(actor, job, level, snapshot, services, internal, taken,
+                                    settlementFailure == null ? receipt : new MachineDeposits.Result(false, "settlement-unknown", 0, 0),
+                                    taken.chestInvalidated()));
                 } catch (RuntimeException ex) {
                     actor.finishRegionJob();
                     throw ex;
@@ -121,7 +106,7 @@ public final class SellerJob implements JobStrategy {
                 if (receipt.success()) {
                     external = actor.recordExternalSale(taken.itemsSold(), taken.grossMoney(), level, receipt);
                 } else {
-                    actor.recoverUnsoldItems(taken.items(), "settlement-unknown".equals(receipt.error()));
+                    actor.recoverUnsoldItems(taken.toRecoveryStacks(), "settlement-unknown".equals(receipt.error()));
                 }
             }
             completeSales(actor, job, level, snapshot, services, internal, external, invalidated);

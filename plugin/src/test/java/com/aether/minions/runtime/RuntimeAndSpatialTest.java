@@ -3,7 +3,6 @@ package com.aether.minions.runtime;
 import com.aether.runtime.OnlineOwnerRegistry;
 import com.aether.loop.ShardedEventLoop;
 import com.aether.loop.ShardedEventLoopGroup;
-import com.aether.loop.TickWheel;
 
 import com.aether.runtime.spatial.LoadedChunkRegistry;
 
@@ -25,35 +24,9 @@ import static org.junit.jupiter.api.Assertions.*;
 class RuntimeAndSpatialTest {
 
     @Test
-    void tickWheelHandlesShortAndOverflowTimersDeterministically() {
-        TickWheel wheel = new TickWheel();
-        AtomicInteger hits = new AtomicInteger();
-
-        wheel.schedule(hits::incrementAndGet, 5);
-        var cancelledHandle = wheel.schedule(hits::incrementAndGet, 10);
-        cancelledHandle.cancel();
-        wheel.schedule(hits::incrementAndGet, 300);
-
-        wheel.advanceBy(4, err -> fail(err));
-        assertEquals(0, hits.get());
-
-        wheel.advanceBy(1, err -> fail(err));
-        assertEquals(1, hits.get());
-
-        wheel.advanceBy(10, err -> fail(err));
-        assertEquals(1, hits.get(), "Cancelled timer must never fire");
-
-        wheel.advanceBy(284, err -> fail(err));
-        assertEquals(1, hits.get());
-
-        wheel.advanceBy(1, err -> fail(err));
-        assertEquals(2, hits.get(), "Overflow timer must fire on exact tick 300");
-    }
-
-    @Test
     void workerShardGroupExecutesTasksAndBalancedLoad() throws InterruptedException {
         PacketDispatcher dispatcher = new PacketDispatcher();
-        ShardedEventLoopGroup group = new ShardedEventLoopGroup("TestMinions", 2, dispatcher, err -> fail(err));
+        ShardedEventLoopGroup group = new ShardedEventLoopGroup("TestMinions", 2, dispatcher::flushCurrentThreadFrame, err -> fail(err));
         group.startAll();
         try {
             assertEquals(ShardedEventLoopGroup.resolveWorkerCount(2), group.shardCount());

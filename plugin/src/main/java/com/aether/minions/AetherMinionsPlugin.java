@@ -32,6 +32,7 @@ import java.util.List;
 public final class AetherMinionsPlugin extends JavaPlugin {
 
     private @Nullable MinionRuntime runtime;
+    private @Nullable SparrowMenuEngine menuEngine;
     private CustomContentReloadBridge.Handle customContent;
 
     @Override
@@ -43,7 +44,8 @@ public final class AetherMinionsPlugin extends JavaPlugin {
 
         this.runtime = new MinionRuntime(this);
         MinionServiceImpl service = new MinionServiceImpl(runtime);
-        SparrowMenuEngine menuEngine = new SparrowMenuEngine(runtime, service);
+        this.menuEngine = new SparrowMenuEngine(runtime, service);
+        SparrowMenuEngine menuEngine = this.menuEngine;
 
         runtime.setToolWearListener(menuEngine::syncToolWear);
         runtime.setClickOpenHandler((player, minionId, sneak, action) -> {
@@ -130,6 +132,10 @@ public final class AetherMinionsPlugin extends JavaPlugin {
         DeferredPluginHook.detachAll(this);
         AetherMinionsAPI.setService(null);
         Bukkit.getServicesManager().unregisterAll(this);
+        if (menuEngine != null) {
+            menuEngine.close();
+            menuEngine = null;
+        }
         if (runtime != null) {
             runtime.shutdown();
             runtime = null;

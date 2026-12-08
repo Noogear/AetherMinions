@@ -39,7 +39,8 @@ import java.util.concurrent.atomic.AtomicLong;
 /**
  * Coordinates all AetherMinions v2 {@code aether-config} handles and catalogs:
  * {@code config.yml}, {@code settings/economy.yml}, {@code settings/cosmetics.yml},
- * {@code settings/upgrades.yml}, {@code lang/*.yml}, {@code jobs/*.yml}, and 7 {@code menus/*.yml}.
+ * {@code settings/upgrades.yml}, {@code lang/*.yml}, {@code jobs/*.yml}, 6 {@code menus/*.yml},
+ * and {@code dialogs/confirm.yml}.
  */
 public final class PluginConfig {
 
@@ -65,7 +66,6 @@ public final class PluginConfig {
         "menus/loadout.yml",
         "menus/customize.yml",
         "menus/manage.yml",
-        "menus/confirm.yml"
     };
 
     private volatile List<Suggest.Item> jobSuggestions = List.of();

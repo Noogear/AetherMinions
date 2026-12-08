@@ -42,11 +42,11 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 /**
- * Declarative GUI facade powering all 7 AetherMinions v2 menus ({@code hub}, {@code minion},
- * {@code storage}, {@code loadout}, {@code customize}, {@code manage}, {@code confirm}),
+ * Declarative GUI facade powering all 6 AetherMinions v2 menus ({@code hub}, {@code minion},
+ * {@code storage}, {@code loadout}, {@code customize}, {@code manage}) plus {@code dialogs/confirm.yml},
  * zero-dupe shared drag-and-drop tool slots, world smart-hand interaction, and VIP feature gates.
  */
-public final class SparrowMenuEngine {
+public final class SparrowMenuEngine implements AutoCloseable {
 
 
     private final MinionRuntime runtime;
@@ -54,6 +54,7 @@ public final class SparrowMenuEngine {
     private final MinionSubMenus subMenus;
     private final MinionMenuActions actions;
     private final DeclarativeMenuHost menuHost;
+    private final com.aether.dialog.DeclarativeDialogHost confirmations;
     final MenuRegistry menuRegistry;
     private volatile long syncedConfigRevision = -1L;
 
@@ -83,9 +84,10 @@ public final class SparrowMenuEngine {
         }
         this.menuHost = hostBuilder.build();
         this.menuRegistry = this.menuHost.registry();
-        if (org.bukkit.Bukkit.getServer() != null) {
-
-        }
+        var plugin = runtime.plugin();
+        confirmations = plugin != null && org.bukkit.Bukkit.getServer() != null
+                ? menuHost.mountConfirmDialog(plugin.getDataFolder().toPath().resolve("dialogs"),
+                        plugin::getResource, runtime.config().messages()) : null;
         this.menuRegistry.setSoundPresetPlayer((player, key) -> {
             var cosmetics = runtime.config().cosmetics();
             if (cosmetics != null && cosmetics.sounds().containsKey(key)) {
@@ -95,6 +97,13 @@ public final class SparrowMenuEngine {
             return false;
         });
         syncMenusIfNeeded();
+    }
+
+    @Override
+    public void close() {
+        if (confirmations != null) {
+            confirmations.close();
+        }
     }
 
     /**
@@ -115,6 +124,10 @@ public final class SparrowMenuEngine {
                 return;
             }
             menuHost.reloadPromptTheme();
+            if (confirmations != null) {
+                var result = confirmations.reload();
+                if (result.hasErrors()) runtime.plugin().getLogger().warning(result.formatAll());
+            }
             menuHost.compileSpecs(runtime.config().menus().values(), runtime.config().messages());
             List<String> lintWarnings = menuRegistry.validateMenus();
             if (!lintWarnings.isEmpty() && runtime.plugin() != null) {

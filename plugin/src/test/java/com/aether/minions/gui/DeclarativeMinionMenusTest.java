@@ -59,8 +59,23 @@ class DeclarativeMinionMenusTest {
                 }
             }
         }
-        assertEquals(Set.of("hub", "minion", "storage", "loadout", "customize", "manage", "confirm"), knownIds);
-        assertTrue(langCount >= 60, "Expected at least 60 <lang:...> refs across all 7 menus, got " + langCount);
+        assertEquals(Set.of("hub", "minion", "storage", "loadout", "customize", "manage"), knownIds);
+        assertTrue(langCount >= 60, "Expected at least 60 <lang:...> refs across all 6 menus, got " + langCount);
+        var dialogDir = tempDir.resolve("dialogs");
+        try {
+            java.nio.file.Files.createDirectories(dialogDir);
+            try (var in = cp.open("dialogs/confirm.yml")) {
+                assertNotNull(in, "Missing bundled dialogs/confirm.yml");
+                java.nio.file.Files.copy(in, dialogDir.resolve("confirm.yml"));
+            }
+        } catch (java.io.IOException e) {
+            fail("Failed to copy dialogs/confirm.yml", e);
+        }
+        var dialogReg = new com.aether.dialog.DialogRegistry(bundle);
+        dialogReg.registerValidationStubs(List.of("menu:sound", "menu:confirm"));
+        var dialogDiag = dialogReg.reload(dialogDir);
+        assertFalse(dialogDiag.hasErrors(), () -> "Dialog errors: " + dialogDiag.formatAll());
+        assertFalse(dialogDiag.hasWarnings(), () -> "Dialog warnings: " + dialogDiag.formatAll());
         assertNotNull(cfg.cosmetics().sounds().get("menu-open"));
         assertNotNull(cfg.cosmetics().sounds().get("menu-close"));
         for (String navKey : List.of("gui.back", "gui.close", "gui.prev-page", "gui.next-page")) {

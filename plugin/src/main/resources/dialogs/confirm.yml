@@ -1,0 +1,21 @@
+title: '{1}'
+type: confirmation
+options:
+  can-close-with-escape: false
+  after-action: close
+  min-click-delay: 120
+  back-on-close: true
+events:
+  open: ['call: menu:sound preset:menu-open']
+  close: ['call: menu:sound preset:menu-close']
+body:
+  details: '{2}'
+yes:
+  label: '<lang:ui-menus.confirm.yes>'
+  variants:
+    - condition: '{3} == danger'
+      label: '<red><lang:ui-menus.confirm.yes></red>'
+  actions: ['call: menu:sound preset:ui-click', 'call: menu:confirm']
+no:
+  label: '<lang:ui-menus.confirm.no>'
+  actions: ['call: menu:sound preset:ui-click']

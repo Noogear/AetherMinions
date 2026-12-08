@@ -615,3 +615,8 @@ command:
     minion: "工偶"
     admin: "管理"
     inspect: "查询"
+  recovery-invalid-uuid: "<red>无效的工偶 UUID。"
+  recovery-invalid-decision: "<red>请使用 release（未入账释放）或 discard（已入账核销）。"
+  recovery-not-found: "<red>未找到指定的工偶。"
+  test-delay-set: "<green>已为 <gate> 设置测试延迟。"
+  test-delay-invalid: "<red>测试延迟不可用或参数无效。"

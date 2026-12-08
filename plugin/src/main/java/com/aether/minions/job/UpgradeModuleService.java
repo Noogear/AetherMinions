@@ -215,7 +215,7 @@ public final class UpgradeModuleService {
             : Component.text(spec.description(), NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false);
         Component hintComp = messages != null
             ? messages.render("ui-labels.upgrade-item-hint").decoration(TextDecoration.ITALIC, false)
-            : Component.text("Place in a minion module slot to activate", NamedTextColor.GREEN).decoration(TextDecoration.ITALIC, false);
+            : Component.translatable("ui-labels.upgrade-item-hint", NamedTextColor.GREEN).decoration(TextDecoration.ITALIC, false);
         ItemComponents.setCustomName(stack, nameComp);
         ItemComponents.setLore(stack, List.of(descComp, hintComp));
         stack.editPersistentDataContainer(pdc -> pdc.set(MODULE_KEY, PersistentDataType.STRING, spec.id()));

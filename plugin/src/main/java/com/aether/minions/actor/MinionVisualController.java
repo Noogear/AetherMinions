@@ -160,7 +160,7 @@ final class MinionVisualController {
             nextType == EntityModelType.ITEM_DISPLAY ? new EnumMap<>(EquipmentSlot.class) : buildEquipmentPacketMap(app.armor());
 
         UserProfile profile = nextType == EntityModelType.PLAYER && actor.services.skinService() != null
-            ? com.aether.packet.PacketSkinBridge.buildUserProfile(
+            ? com.aether.packet.PacketItemFactory.buildUserProfile(
                 actor.sceneNode.primary().uuid(),
                 actor.services.skinService().resolveInstant(skinSource, actor.ownerId, actor.ownerName)
             )
@@ -260,7 +260,7 @@ final class MinionVisualController {
         }
         SkinService.ResolvedSkin instant = actor.services.skinService().resolveInstant(source, actor.ownerId, actor.ownerName);
         if (instant != null) {
-            actor.sceneNode.primary().setPlayerProfile(com.aether.packet.PacketSkinBridge.buildUserProfile(actor.sceneNode.primary().uuid(), instant));
+            actor.sceneNode.primary().setPlayerProfile(com.aether.packet.PacketItemFactory.buildUserProfile(actor.sceneNode.primary().uuid(), instant));
             return;
         }
         actor.services.skinService().resolveAsync(source, actor.ownerId, actor.ownerName).thenAccept(opt -> {
@@ -268,7 +268,7 @@ final class MinionVisualController {
             actor.shard.execute(() -> {
                 if (actor.sceneNode.modelType() != EntityModelType.PLAYER) return;
                 int oldId = actor.sceneNode.primary().entityId();
-                UserProfile resolvedProfile = com.aether.packet.PacketSkinBridge.buildUserProfile(actor.sceneNode.primary().uuid(), opt.get());
+                UserProfile resolvedProfile = com.aether.packet.PacketItemFactory.buildUserProfile(actor.sceneNode.primary().uuid(), opt.get());
                 actor.sceneNode.primary().setPlayerProfile(resolvedProfile);
                 actor.services.syncModelReplacement(actor.sceneNode, oldId, actor.shard);
             });

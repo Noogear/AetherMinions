@@ -36,7 +36,7 @@ class PluginConfigTest {
 
         assertEquals(11, config.jobs().size(), "Should load all 11 built-in concrete jobs (excluding _base)");
         assertNull(config.job("_base"), "Abstract _base template must not be registered as a concrete job");
-        assertEquals(7, config.menus().size(), "Should load all 7 v2 menu layouts");
+        assertEquals(6, config.menus().size(), "Should load all 6 v2 menu layouts (confirm moved to dialogs/confirm.yml)");
 
         JobSpec miner = config.job("miner");
         assertNotNull(miner);
@@ -99,7 +99,7 @@ class PluginConfigTest {
         assertEquals(0.0, main.gameplay().confirm().highCostThreshold());
         assertTrue(main.gameplay().smartHandInteract());
         assertFalse(main.featurePermissions().enforce());
-        assertEquals(com.aether.gui.menu.MenuSpec.RenderType.DIALOG, config.menus().get("confirm").renderType());
+        assertNotNull(classpathProvider.open("dialogs/confirm.yml"), "Bundled dialogs/confirm.yml must exist");
         assertEquals(MainConfig.OverflowPolicy.PAUSE, main.gameplay().overflowPolicy());
         assertTrue(main.gameplay().refillHungerOnUpgrade());
         assertTrue(main.gameplay().autoUnlinkInvalidChest());

@@ -73,14 +73,14 @@ final class MinionStorageAndEconomyOps {
     public static final String UPGRADE_GATE = "minions:upgrade";
     private static final java.time.Duration LEASE = java.time.Duration.ofSeconds(15);
     private int pendingPayouts;
-    private final com.aether.item.PlainMaterialIndex<Integer> plainStorageIndex = new com.aether.item.PlainMaterialIndex<>();
+    private final java.util.EnumMap<Material, Integer> plainStorageIndex = new java.util.EnumMap<>(Material.class);
 
     void rebuildStorageIndex() {
         plainStorageIndex.clear();
         for (int i = 0, n = actor.storage.size(); i < n; i++) {
             MinionStorageEntry e = actor.storage.get(i);
-            if (!e.hasComponentOverrides()) {
-                plainStorageIndex.putIfPlain(e.material(), false, i);
+            if (!e.hasComponentOverrides() && e.material() != null) {
+                plainStorageIndex.putIfAbsent(e.material(), i);
             }
         }
     }
@@ -532,7 +532,7 @@ final class MinionStorageAndEconomyOps {
             one.setAmount(1);
             int newIndex = actor.storage.size();
             actor.storage.add(new MinionStorageEntry(UUID.randomUUID(), one, addAmount));
-            plainStorageIndex.putIfPlain(mat, false, newIndex);
+            if (mat != null) plainStorageIndex.putIfAbsent(mat, newIndex);
             return;
         }
         mergeEntryLinear(actor.storage, prototype, addAmount);

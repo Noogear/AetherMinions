@@ -4,11 +4,7 @@ dependencies {
 
     implementation(platform(libs.aether.bom))
     implementation(libs.aether.protection)
-    implementation(libs.aether.config.core)
-    implementation(libs.aether.config.yaml)
-    implementation(libs.aether.config.paper)
-    implementation(libs.aether.common)
-    implementation(libs.aether.loop)
+    implementation(libs.aether.config)
     implementation(libs.aether.runtime)
     implementation(libs.aether.database)
     annotationProcessor("com.aether:aether-database-apt:${libs.versions.aetherLib.get()}")
@@ -16,7 +12,7 @@ dependencies {
         exclude(group = "org.slf4j", module = "slf4j-api")
     }
     implementation(libs.aether.packet)
-    implementation(libs.aether.hook)
+    implementation(libs.aether.text)
     implementation(libs.aether.item)
     implementation(libs.aether.gui)
     implementation(libs.aether.command)

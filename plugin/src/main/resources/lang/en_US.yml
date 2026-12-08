@@ -616,3 +616,8 @@ command:
     minion: "Minions"
     admin: "Administration"
     inspect: "Inspection"
+  recovery-invalid-uuid: "<red>Invalid minion UUID."
+  recovery-invalid-decision: "<red>Use release for a failed settlement or discard for a paid settlement."
+  recovery-not-found: "<red>Minion not found."
+  test-delay-set: "<green>Test delay set for <gate>."
+  test-delay-invalid: "<red>Test delay unavailable or invalid."

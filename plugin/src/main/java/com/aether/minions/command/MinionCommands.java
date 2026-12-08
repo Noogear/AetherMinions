@@ -128,16 +128,16 @@ public final class MinionCommands {
             try {
                 minion = java.util.UUID.fromString(minionId);
             } catch (IllegalArgumentException invalid) {
-                sender.sendMessage("Invalid minion UUID.");
+                runtime.config().messages().send(sender, "command.recovery-invalid-uuid");
                 return;
             }
             if (!"release".equals(decision) && !"discard".equals(decision)) {
-                sender.sendMessage("Use release for a failed settlement or discard for a paid settlement.");
+                runtime.config().messages().send(sender, "command.recovery-invalid-decision");
                 return;
             }
             var actor = runtime.actor(minion);
             if (actor == null) {
-                sender.sendMessage("Minion not found.");
+                runtime.config().messages().send(sender, "command.recovery-not-found");
                 return;
             }
             actor.shard().execute(() -> {
@@ -152,7 +152,9 @@ public final class MinionCommands {
         public void testDelay(CommandSender sender, String gate, int millis) {
             boolean applied = (gate.equals("minions:upgrade") || gate.equals("minions:storage-sale"))
                 && com.aether.minions.actor.MinionActor.TRANSACTIONS.setTestDelay(gate, millis);
-            sender.sendMessage(applied ? "Test delay set for " + gate : "Test delay unavailable or invalid");
+            runtime.config().messages().send(sender,
+                applied ? "command.test-delay-set" : "command.test-delay-invalid",
+                com.aether.text.TagArgs.of("gate", gate));
         }
 
         @Sub(value = "", desc = "command.desc.admin-root")

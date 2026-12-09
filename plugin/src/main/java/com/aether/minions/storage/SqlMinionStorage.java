@@ -44,10 +44,8 @@ public final class SqlMinionStorage implements MinionStorage {
         dataRoot = dataFolder.toPath();
         database = AetherDatabase.builder(dataRoot, settings.withDefaultPrefix("aetherminions_"))
                 .poolName("AetherMinionsPool").build();
-        logs = new AppendBatcher<>(128, Duration.ofSeconds(1), rows -> database.transactionAsync(tx -> {
-            tx.repo(MinionLogRowTable.INSTANCE).insertBatch(rows);
-            return null;
-        }));
+        logs = new AppendBatcher<>(1_024, Duration.ofSeconds(1),
+                rows -> database.repo(MinionLogRowTable.INSTANCE).insertBatchAsyncOwned(rows));
     }
 
     @Override
@@ -136,7 +134,7 @@ public final class SqlMinionStorage implements MinionStorage {
         }
         var snapshots = List.copyOf(minions);
         return database.transactionAsync(tx -> {
-            var chunks = snapshots.stream().gather(Gatherers.windowFixed(256)).iterator();
+            var chunks = snapshots.stream().gather(Gatherers.windowFixed(1_024)).iterator();
             while (chunks.hasNext()) {
                 saveChunk(tx, chunks.next());
             }
@@ -202,7 +200,7 @@ public final class SqlMinionStorage implements MinionStorage {
 
     @Override
     public CompletableFuture<Void> deleteMinion(UUID minionId) {
-        return database.writeVoidAsync(tx -> tx.repo(MinionRowTable.INSTANCE).deleteById(minionId));
+        return database.repo(MinionRowTable.INSTANCE).deleteByIdGroupedAsync(minionId).thenApply(_ -> null);
     }
 
     @Override
@@ -210,7 +208,11 @@ public final class SqlMinionStorage implements MinionStorage {
         if (entries == null || entries.isEmpty()) {
             return CompletableFuture.completedFuture(null);
         }
-        return logs.appendAll(entries.stream().map(MinionLogRow::from).toList());
+        List<MinionLogRow> rows = new ArrayList<>(entries.size());
+        for (MinionLogEntry entry : entries) {
+            rows.add(MinionLogRow.from(entry));
+        }
+        return logs.appendAll(rows);
     }
 
     @Override

@@ -11,7 +11,7 @@ import com.aether.economy.ledger.EconomyLedgerService;
 import com.aether.economy.ledger.ExpenseRequest;
 import com.aether.economy.ledger.FundingPolicy;
 import com.aether.economy.ledger.IncomeRequest;
-import com.aether.economy.ledger.IslandRoutingPolicyProvider;
+import com.aether.economy.ledger.IncomeRoutingPolicyProvider;
 import com.aether.economy.ledger.LedgerLeg;
 import com.aether.economy.ledger.MultiLegTransfer;
 import com.aether.economy.ledger.RoutedTransferReceipt;
@@ -188,7 +188,7 @@ public final class MachineDeposits {
                 true, sink, false, "minion_upgrade"
         );
 
-        IslandRoutingPolicyProvider policy = ledger.routingPolicy();
+        IncomeRoutingPolicyProvider policy = ledger.routingPolicy();
         List<LedgerLeg> chargeLegs;
         List<LedgerLeg> refundLegs;
         Runnable onCommitted;

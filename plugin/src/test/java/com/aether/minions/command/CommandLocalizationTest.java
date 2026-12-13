@@ -45,7 +45,7 @@ class CommandLocalizationTest {
                     Sub sub = method.getAnnotation(Sub.class);
                     if (sub != null) {
                         assertTrue(sub.desc().matches("command\\.desc\\.[a-z0-9-]+"), method::toString);
-                        assertTrue(isYamlString(yaml, sub.desc()), () -> lang + " is missing " + sub.desc());
+                        assertTrue(yaml.isString(sub.desc()), () -> lang + " is missing " + sub.desc());
                     }
                 }
             }
@@ -98,14 +98,5 @@ class CommandLocalizationTest {
             assertTrue(moduleError.contains("missing"), moduleError);
             assertFalse(moduleError.contains("AetherMinions") || moduleError.contains("<"), moduleError);
         }
-    }
-
-    private static boolean isYamlString(ConfigNode.MapNode root, String dotPath) {
-        ConfigNode cur = root;
-        for (String seg : dotPath.split("\\.")) {
-            if (!(cur instanceof ConfigNode.MapNode m)) return false;
-            cur = m.child(seg);
-        }
-        return cur instanceof ConfigNode.ScalarNode s && s.value() instanceof String;
     }
 }

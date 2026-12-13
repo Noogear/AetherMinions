@@ -8,6 +8,9 @@ import com.aether.minions.api.model.MinionSnapshot;
 import com.aether.minions.config.JobSpec;
 import com.aether.config.paper.MessageBundle;
 import com.aether.protection.ProtectionProbeEvent;
+import com.aether.protection.RegionQuotaProvider;
+import org.bukkit.event.server.ServiceRegisterEvent;
+import org.bukkit.event.server.ServiceUnregisterEvent;
 import com.aether.minions.job.SlayerJob;
 import com.aether.minions.runtime.MinionRuntime;
 import com.aether.minions.service.MinionServiceImpl;
@@ -43,6 +46,16 @@ public final class WorldAndPlayerBridge implements Listener {
 
     public WorldAndPlayerBridge(MinionRuntime runtime) {
         this.runtime = runtime;
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onProviderAdded(ServiceRegisterEvent event) {
+        if (event.getProvider().getService() == RegionQuotaProvider.class) runtime.refreshRegionIndex();
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onProviderRemoved(ServiceUnregisterEvent event) {
+        if (event.getProvider().getService() == RegionQuotaProvider.class) runtime.refreshRegionIndex();
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

@@ -10,7 +10,6 @@ import com.aether.packet.PacketItemFactory;
 import com.aether.hook.skin.SkinService;
 import com.aether.minions.config.PluginConfig;
 import com.aether.protection.ProtectionService;
-import com.aether.hook.economy.VaultEconomyBridge;
 import com.aether.economy.ledger.CurrencyId;
 import com.aether.economy.ledger.CurrencyRegistry;
 import com.aether.economy.ledger.CurrencySpec;
@@ -151,7 +150,7 @@ class ActorAndFeederTest {
             assertNull(after.linkedChest(), "Broken/invalidated chest should auto-unlink");
             assertTrue(snapshotUpdates.get() >= 4);
 
-            // Verify resetName restores job template name and free upgrade succeeds without Vault & refills hunger
+            // Verify resetName restores job template name and free upgrade succeeds without a ledger & refills hunger
             CountDownLatch resetLatch = new CountDownLatch(1);
             shard.execute(() -> {
                 hungryMiner.resetName(ownerId, "Bob");
@@ -169,7 +168,7 @@ class ActorAndFeederTest {
                     default -> null;
                 }
             );
-            // Paid upgrade fails gracefully when Vault is absent
+            // Paid upgrade fails gracefully when the ledger is absent
             CountDownLatch paidFailLatch = new CountDownLatch(1);
             final MinionActor.UpgradeResult[] paidRes = new MinionActor.UpgradeResult[1];
             shard.execute(() -> {
@@ -222,7 +221,6 @@ class ActorAndFeederTest {
         final OnlineOwnerRegistry owners = new OnlineOwnerRegistry();
         final LoadedChunkRegistry chunks = new LoadedChunkRegistry();
         final WorthService worth;
-        VaultEconomyBridge economy = new VaultEconomyBridge();
         EconomyLedgerService ledger;
         final List<MinionActor> actors = new CopyOnWriteArrayList<>();
         final List<MinionLogEntry> logs = new CopyOnWriteArrayList<>();
@@ -237,7 +235,6 @@ class ActorAndFeederTest {
         @Override public @Nullable RegionWorkDispatcher regionDispatcher() { return null; }
         @Override public @Nullable ProtectionService protection() { return null; }
         @Override public WorthService worth() { return worth; }
-        @Override public VaultEconomyBridge economy() { return economy; }
         @Override public EconomyLedgerService ledger() { return ledger; }
         @Override public @Nullable StaticMinionSpatialIndex spatialIndex() { return null; }
         @Override public @Nullable PacketDispatcher packetDispatcher() { return null; }

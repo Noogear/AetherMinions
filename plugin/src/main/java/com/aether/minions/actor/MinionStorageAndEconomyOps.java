@@ -483,7 +483,6 @@ final class MinionStorageAndEconomyOps {
 
     private <T, R> CompletableFuture<R> onShard(
             CompletableFuture<T> stage, java.util.function.Function<T, R> action) {
-        if (stage.isDone()) return stage.thenApply(action);
         return stage.thenApplyAsync(action, actor.shard()::execute);
     }
 

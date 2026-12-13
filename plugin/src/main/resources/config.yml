@@ -256,7 +256,6 @@ place-limits:
 
 # 第三方插件联动开关与估值优先级配置
 hooks:
-  vault-enabled: true
   rose-stacker-enabled: true
   placeholder-api-enabled: true
   parse-external-placeholders: true

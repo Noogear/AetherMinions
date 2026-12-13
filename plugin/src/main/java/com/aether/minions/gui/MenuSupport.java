@@ -1,9 +1,12 @@
 package com.aether.minions.gui;
 
 import com.aether.config.paper.MessageBundle;
+import com.aether.gui.inventory.GuiVirtualInventory;
+import com.aether.gui.menu.AetherSignal;
 import com.aether.gui.menu.ContextKey;
 import com.aether.gui.menu.EntryData;
 import com.aether.gui.menu.MenuSession;
+import com.aether.gui.menu.MutableAetherSignal;
 import com.aether.minions.actor.MinionActor;
 import com.aether.minions.api.model.MinionSnapshot;
 import com.aether.minions.api.model.MinionStorageEntry;
@@ -13,10 +16,6 @@ import com.aether.minions.config.JobSpec;
 import com.aether.minions.job.ToolSupport;
 import com.aether.minions.job.UpgradeModuleService;
 import com.aether.minions.runtime.MinionRuntime;
-import net.momirealms.sparrow.ui.inventory.VirtualInventory;
-import net.momirealms.sparrow.ui.state.MutableSignal;
-import net.momirealms.sparrow.ui.state.Signal;
-import net.momirealms.sparrow.ui.window.NormalWindow;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Nullable;
 
@@ -68,14 +67,14 @@ final class MenuSupport {
     static final ContextKey<MinionActor> MINION_ACTOR = ContextKey.of("actor", MinionActor.class);
     static final ContextKey<UUID> MINION_ID = ContextKey.of("minion_id", UUID.class);
     @SuppressWarnings({"unchecked", "rawtypes"})
-    static final ContextKey<MutableSignal<MinionSnapshot>> MINION_SIGNAL =
-        (ContextKey) ContextKey.of("minion_signal", MutableSignal.class);
+    static final ContextKey<MutableAetherSignal<MinionSnapshot>> MINION_SIGNAL =
+        (ContextKey) ContextKey.of("minion_signal", MutableAetherSignal.class);
     @SuppressWarnings({"unchecked", "rawtypes"})
-    static final ContextKey<MutableSignal<Integer>> HUB_REFRESH_SIGNAL =
-        (ContextKey) ContextKey.of("hub_refresh_signal", MutableSignal.class);
+    static final ContextKey<MutableAetherSignal<Integer>> HUB_REFRESH_SIGNAL =
+        (ContextKey) ContextKey.of("hub_refresh_signal", MutableAetherSignal.class);
     @SuppressWarnings({"unchecked", "rawtypes"})
-    static final ContextKey<MutableSignal<HubFilter>> HUB_FILTER_SIGNAL =
-        (ContextKey) ContextKey.of("hub_filter_signal", MutableSignal.class);
+    static final ContextKey<MutableAetherSignal<HubFilter>> HUB_FILTER_SIGNAL =
+        (ContextKey) ContextKey.of("hub_filter_signal", MutableAetherSignal.class);
     static final ContextKey<JobSpec> SHOP_JOB = ContextKey.of("job_spec", JobSpec.class);
     static final ContextKey<MinionStorageEntry> STORAGE_ENTRY = ContextKey.of("storage_entry", MinionStorageEntry.class);
     static final ContextKey<UUID> TRUSTED_ID = ContextKey.of("trusted_id", UUID.class);
@@ -86,7 +85,7 @@ final class MenuSupport {
     static final ContextKey<String> PARTICLE_NAME = ContextKey.of("particle_name", String.class);
     static final ContextKey<CosmeticsConfig.ParticleEntry> PARTICLE_ENTRY = ContextKey.of("particle_entry", CosmeticsConfig.ParticleEntry.class);
     static final ContextKey<Boolean> PARTICLE_UNLOCKED = ContextKey.of("particle_unlocked", Boolean.class);
-    static final ContextKey<VirtualInventory> FEED_TRAY = ContextKey.of("feed_tray", VirtualInventory.class);
+    static final ContextKey<GuiVirtualInventory> FEED_TRAY = ContextKey.of("feed_tray", GuiVirtualInventory.class);
     static final ContextKey<Boolean> LOGS_ALL_SERVER = ContextKey.of("logs_all_server", Boolean.class);
     static final ContextKey<UUID> ADMIN_TARGET_ID = ContextKey.of("admin_target_id", UUID.class);
     static final ContextKey<String> ADMIN_TARGET_NAME = ContextKey.of("admin_target_name", String.class);
@@ -94,21 +93,20 @@ final class MenuSupport {
     private MenuSupport() {
     }
 
-    static Consumer<NormalWindow.Builder> bindActorSignal(
+    static void bindActorSignal(
+            MenuSession.Builder builder,
             MinionRuntime runtime,
             Player viewer,
             MinionActor reactiveActor,
-            MutableSignal<MinionSnapshot> signal
+            MutableAetherSignal<MinionSnapshot> signal
     ) {
-        return builder -> {
-            Consumer<MinionSnapshot> listener = snap -> {
-                if (viewer.isOnline()) {
-                    runtime.scheduler().runForEntity(viewer, () -> signal.set(snap), null);
-                }
-            };
-            builder.addOpenHandler(w -> reactiveActor.addSnapshotListener(listener));
-            builder.addCloseHandler((w, reason) -> reactiveActor.removeSnapshotListener(listener));
+        Consumer<MinionSnapshot> listener = snap -> {
+            if (viewer.isOnline()) {
+                runtime.scheduler().runForEntity(viewer, () -> signal.set(snap), null);
+            }
         };
+        builder.onWindowOpen(w -> reactiveActor.addSnapshotListener(listener))
+                .onWindowClose(w -> reactiveActor.removeSnapshotListener(listener));
     }
 
     static MenuSession buildReactiveMinionSession(
@@ -129,7 +127,7 @@ final class MenuSupport {
             @Nullable Consumer<MenuSession.Builder> extraConfigurer
     ) {
         MinionSnapshot initial = actor.snapshot();
-        MutableSignal<MinionSnapshot> signal = Signal.of(initial, (a, b) -> a.revision() == b.revision());
+        MutableAetherSignal<MinionSnapshot> signal = AetherSignal.of(initial, (a, b) -> a.revision() == b.revision());
         MenuSession.Builder sb = MenuSession.builder()
             .contextTag(contextTag)
             .attr(MINION_ACTOR, actor)
@@ -138,8 +136,8 @@ final class MenuSupport {
             .var("job", initial.jobId())
             .var("strategy", actor.strategy().id())
             .signal(signal)
-            .liveVars((p, vars) -> populateSnapshotVars(runtime, p, actor, signal.get(), vars))
-            .windowCustomizer(bindActorSignal(runtime, viewer, actor, signal));
+            .liveVars((p, vars) -> populateSnapshotVars(runtime, p, actor, signal.get(), vars));
+        bindActorSignal(sb, runtime, viewer, actor, signal);
         if (initialTab != null && !initialTab.isBlank()) {
             sb.initialTab(initialTab);
         }

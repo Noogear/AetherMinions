@@ -246,8 +246,6 @@ public record MainConfig(
     }
 
     public record HooksSettings(
-        @Comment("是否联动 Vault 经济插件（用于购买、升级、付费喂食与出售结算）")
-        @Default("true") boolean vaultEnabled,
         @Comment("是否联动 RoseStacker 堆叠生物与刷怪笼插件")
         @Default("true") boolean roseStackerEnabled,
         @Comment("是否注册本插件的 PlaceholderAPI 变量扩展")
@@ -258,7 +256,7 @@ public record MainConfig(
         List<String> worthPriority
     ) {
         public static final List<String> DEFAULT_WORTH_PRIORITY = List.of("AETHER_SKY", "EXTERNAL", "LOCAL");
-        public static final HooksSettings DEFAULT = new HooksSettings(true, true, true, true, DEFAULT_WORTH_PRIORITY);
+        public static final HooksSettings DEFAULT = new HooksSettings(true, true, true, DEFAULT_WORTH_PRIORITY);
 
         public HooksSettings {
             worthPriority = (worthPriority == null || worthPriority.isEmpty())

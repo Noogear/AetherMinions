@@ -1,9 +1,11 @@
 package com.aether.minions.gui;
 
+import com.aether.gui.menu.AetherSignal;
 import com.aether.gui.menu.EntryData;
 import com.aether.gui.menu.MenuDataSource;
 import com.aether.gui.menu.MenuModule;
 import com.aether.gui.menu.MenuRegistry;
+import com.aether.gui.menu.MutableAetherSignal;
 import com.aether.item.GuiItems;
 import com.aether.minions.api.model.MinionLogEntry;
 import com.aether.minions.api.model.MinionSnapshot;
@@ -11,8 +13,6 @@ import com.aether.minions.api.model.MinionStorageEntry;
 import com.aether.minions.config.CosmeticsConfig;
 import com.aether.minions.config.JobSpec;
 import com.aether.minions.runtime.MinionRuntime;
-import net.momirealms.sparrow.ui.state.MutableSignal;
-import net.momirealms.sparrow.ui.state.Signal;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
@@ -51,10 +51,10 @@ final class MinionMenuDataSources implements MenuModule {
     public void register(MenuRegistry registry) {
         registry.registerDataSource("minions:mine", MenuDataSource.<MinionSnapshot>ofSignal(
             (viewer, session) -> {
-                MutableSignal<Integer> refreshSig = session.get(MenuSupport.HUB_REFRESH_SIGNAL);
-                Signal<Integer> trigger = refreshSig != null ? refreshSig : Signal.of(0);
+                MutableAetherSignal<Integer> refreshSig = session.get(MenuSupport.HUB_REFRESH_SIGNAL);
+                AetherSignal<Integer> trigger = refreshSig != null ? refreshSig : AetherSignal.of(0);
                 return trigger.map(tick -> {
-                    MutableSignal<MenuSupport.HubFilter> filterSig = session.get(MenuSupport.HUB_FILTER_SIGNAL);
+                    MutableAetherSignal<MenuSupport.HubFilter> filterSig = session.get(MenuSupport.HUB_FILTER_SIGNAL);
                     MenuSupport.HubFilter filter = filterSig != null ? filterSig.get() : MenuSupport.HubFilter.ALL;
                     boolean disableHunger = runtime.config().main().gameplay().disableHunger();
                     List<MinionSnapshot> mine = new ArrayList<>();
@@ -79,8 +79,8 @@ final class MinionMenuDataSources implements MenuModule {
 
         registry.registerDataSource("minions:admin", MenuDataSource.<MinionSnapshot>ofSignal(
             (viewer, session) -> {
-                MutableSignal<Integer> refreshSig = session.get(MenuSupport.HUB_REFRESH_SIGNAL);
-                Signal<Integer> trigger = refreshSig != null ? refreshSig : Signal.of(0);
+                MutableAetherSignal<Integer> refreshSig = session.get(MenuSupport.HUB_REFRESH_SIGNAL);
+                AetherSignal<Integer> trigger = refreshSig != null ? refreshSig : AetherSignal.of(0);
                 return trigger.map(tick -> {
                     if (!viewer.hasPermission("aetherminions.admin") && !viewer.hasPermission("aetherminions.admin.list")) {
                         return List.<MinionSnapshot>of();
@@ -128,7 +128,7 @@ final class MinionMenuDataSources implements MenuModule {
 
         registry.registerDataSource("minions:storage", MenuDataSource.<MinionStorageEntry>ofSignal(
             (viewer, session) -> {
-                MutableSignal<MinionSnapshot> sig = session.require(MenuSupport.MINION_SIGNAL);
+                MutableAetherSignal<MinionSnapshot> sig = session.require(MenuSupport.MINION_SIGNAL);
                 return sig.map(MinionSnapshot::storage);
             },
             (viewer, session, entry) -> {
@@ -149,7 +149,7 @@ final class MinionMenuDataSources implements MenuModule {
 
         registry.registerDataSource("minions:trusted", MenuDataSource.<UUID>ofSignal(
             (viewer, session) -> {
-                MutableSignal<MinionSnapshot> sig = session.require(MenuSupport.MINION_SIGNAL);
+                MutableAetherSignal<MinionSnapshot> sig = session.require(MenuSupport.MINION_SIGNAL);
                 return sig.map(s -> List.copyOf(s.trustedPlayers()));
             },
             (viewer, session, uuid) -> {
@@ -169,7 +169,7 @@ final class MinionMenuDataSources implements MenuModule {
 
         registry.registerDataSource("minions:skins", MenuDataSource.<SkinOption>ofSignal(
             (viewer, session) -> {
-                MutableSignal<MinionSnapshot> sig = session.require(MenuSupport.MINION_SIGNAL);
+                MutableAetherSignal<MinionSnapshot> sig = session.require(MenuSupport.MINION_SIGNAL);
                 return sig.map(snap -> {
                     String active = snap.skinId();
                     List<SkinOption> options = new ArrayList<>();
@@ -207,7 +207,7 @@ final class MinionMenuDataSources implements MenuModule {
 
         registry.registerDataSource("minions:particles", MenuDataSource.<ParticleOption>ofSignal(
             (viewer, session) -> {
-                MutableSignal<MinionSnapshot> sig = session.require(MenuSupport.MINION_SIGNAL);
+                MutableAetherSignal<MinionSnapshot> sig = session.require(MenuSupport.MINION_SIGNAL);
                 return sig.map(snap -> {
                     String active = snap.settings().selectedParticle();
                     var configured = runtime.config().cosmetics().orderedParticles();

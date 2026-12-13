@@ -18,9 +18,9 @@ import com.aether.minions.job.ToolSupport;
 import com.aether.minions.job.UpgradeModuleService;
 import com.aether.minions.runtime.MinionRuntime;
 import com.aether.minions.service.MinionServiceImpl;
-import net.momirealms.sparrow.ui.inventory.VirtualInventory;
-import net.momirealms.sparrow.ui.state.MutableSignal;
-import net.momirealms.sparrow.ui.window.Window;
+import com.aether.gui.inventory.GuiVirtualInventory;
+import com.aether.gui.menu.GuiWindow;
+import com.aether.gui.menu.MutableAetherSignal;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -186,8 +186,8 @@ final class MinionMenuActions implements MenuModule {
 
     private void registerHubBatchActions(MenuRegistry registry) {
         registry.registerAction("cycle-filter", ctx -> {
-            MutableSignal<MenuSupport.HubFilter> filterSig = ctx.get(MenuSupport.HUB_FILTER_SIGNAL);
-            MutableSignal<Integer> refreshSig = ctx.get(MenuSupport.HUB_REFRESH_SIGNAL);
+            MutableAetherSignal<MenuSupport.HubFilter> filterSig = ctx.get(MenuSupport.HUB_FILTER_SIGNAL);
+            MutableAetherSignal<Integer> refreshSig = ctx.get(MenuSupport.HUB_REFRESH_SIGNAL);
             if (filterSig != null) {
                 filterSig.set(filterSig.get().next());
             }
@@ -230,7 +230,7 @@ final class MinionMenuActions implements MenuModule {
                 runtime.config().playSound(player, "error");
                 return ActionResult.FAIL;
             }
-            MutableSignal<Integer> refreshSig = ctx.get(MenuSupport.HUB_REFRESH_SIGNAL);
+            MutableAetherSignal<Integer> refreshSig = ctx.get(MenuSupport.HUB_REFRESH_SIGNAL);
             List<CompletableFuture<Void>> futures = new ArrayList<>(hungryActors.size());
             for (MinionActor actor : hungryActors) {
                 CompletableFuture<Void> done = new CompletableFuture<>();
@@ -282,7 +282,7 @@ final class MinionMenuActions implements MenuModule {
                 runtime.config().playSound(player, "error");
                 return ActionResult.FAIL;
             }
-            MutableSignal<Integer> refreshSig = ctx.get(MenuSupport.HUB_REFRESH_SIGNAL);
+            MutableAetherSignal<Integer> refreshSig = ctx.get(MenuSupport.HUB_REFRESH_SIGNAL);
             AtomicInteger totalExp = new AtomicInteger(0);
             AtomicInteger drainedMinions = new AtomicInteger(0);
             List<CompletableFuture<Void>> futures = new ArrayList<>(expActors.size());
@@ -341,7 +341,7 @@ final class MinionMenuActions implements MenuModule {
             }
             boolean anyWorking = owned.stream().anyMatch(s -> s.settings().working());
             boolean targetWorking = !anyWorking;
-            MutableSignal<Integer> refreshSig = ctx.get(MenuSupport.HUB_REFRESH_SIGNAL);
+            MutableAetherSignal<Integer> refreshSig = ctx.get(MenuSupport.HUB_REFRESH_SIGNAL);
             List<CompletableFuture<Void>> futures = new ArrayList<>(owned.size());
             AtomicInteger changed = new AtomicInteger(0);
             for (MinionSnapshot snap : owned) {
@@ -423,9 +423,7 @@ final class MinionMenuActions implements MenuModule {
                                     if (evolved) {
                                         runtime.config().messages().send(player, "upgrade.evolved", MessageBundle.unparsed("level", String.valueOf(res.newLevel())));
                                     }
-                                    if (ctx.window() != null && ctx.click() != null) {
-                                        com.aether.gui.window.SparrowWindows.playSuccessRipple(ctx.window(), new int[]{ctx.click().windowSlot()});
-                                    }
+                                    ctx.playSuccessRipple();
                                 } else {
                                     runtime.config().messages().send(player, res.messageKey(), MessageBundle.unparsed("price", runtime.config().formatMoney(res.paid())));
                                     runtime.config().playSound(player, "error");
@@ -473,7 +471,7 @@ final class MinionMenuActions implements MenuModule {
         registry.registerAction("link-chest", ctx -> {
             MinionActor actor = ctx.require(MenuSupport.MINION_ACTOR);
             Player player = ctx.player();
-            if (ctx.click() != null && ctx.click().clickType().isShiftClick()) {
+            if (ctx.isShiftClick()) {
                 handleUnlinkChest(player, actor);
                 return;
             }
@@ -501,7 +499,7 @@ final class MinionMenuActions implements MenuModule {
 
         registry.registerAction("confirm-feed", ctx -> {
             MinionActor actor = ctx.require(MenuSupport.MINION_ACTOR);
-            VirtualInventory feedTray = ctx.require(MenuSupport.FEED_TRAY);
+            GuiVirtualInventory feedTray = ctx.require(MenuSupport.FEED_TRAY);
             Player player = ctx.player();
             MinionSnapshot snap = actor.snapshot();
             int missing = Math.max(0, snap.maxHunger() - snap.hunger());
@@ -560,8 +558,8 @@ final class MinionMenuActions implements MenuModule {
                 case "all" -> subMenus.takeStorageEntry(ctx.player(), actor, entry, entry.amount());
                 case "sell" -> subMenus.sellOrTakeStorageEntry(ctx.player(), actor, entry);
                 default -> {
-                    if (ctx.click() == null) return ActionResult.SKIPPED;
-                    switch (ctx.click().clickType()) {
+                    if (!ctx.hasClick() || ctx.clickType() == null) return ActionResult.SKIPPED;
+                    switch (ctx.clickType()) {
                         case SHIFT_LEFT -> subMenus.sellOrTakeStorageEntry(ctx.player(), actor, entry);
                         case SHIFT_RIGHT -> subMenus.takeStorageEntry(ctx.player(), actor, entry, entry.amount());
                         case RIGHT -> subMenus.takeStorageEntry(ctx.player(), actor, entry, stackSize);
@@ -648,9 +646,7 @@ final class MinionMenuActions implements MenuModule {
                                         MessageBundle.unparsed("tax", String.valueOf(summary.taxPercent()))
                                     );
                                     runtime.config().playSound(player, "storage-sold");
-                                    if (ctx.window() != null && ctx.click() != null) {
-                                        com.aether.gui.window.SparrowWindows.playSuccessRipple(ctx.window(), new int[]{ctx.click().windowSlot()});
-                                    }
+                                    ctx.playSuccessRipple();
                                 } else {
                                     runtime.config().messages().send(player, "storage.no-sellable");
                                 }
@@ -1011,7 +1007,7 @@ final class MinionMenuActions implements MenuModule {
         });
     }
 
-    void handlePickupFromGui(Player player, MinionActor actor, @Nullable Window window) {
+    void handlePickupFromGui(Player player, MinionActor actor, @Nullable GuiWindow window) {
         MinionSnapshot snap = actor.snapshot();
         boolean ownerOrAdmin = snap.ownerId().equals(player.getUniqueId())
             || player.hasPermission("aetherminions.admin.interact")

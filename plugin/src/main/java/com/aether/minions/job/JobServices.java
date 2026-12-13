@@ -2,14 +2,13 @@ package com.aether.minions.job;
 
 import com.aether.minions.actor.MinionActor;
 import com.aether.economy.ledger.EconomyLedgerService;
-import org.bukkit.Bukkit;
+import com.aether.runtime.hub.AetherServices;
 import com.aether.runtime.spatial.BlockPos;
 import com.aether.minions.api.model.MinionLogEntry;
 import com.aether.packet.PacketItemFactory;
 import com.aether.hook.skin.SkinService;
 import com.aether.minions.config.PluginConfig;
 import com.aether.protection.ProtectionService;
-import com.aether.hook.economy.VaultEconomyBridge;
 import com.aether.minions.hook.WorthService;
 import com.aether.minions.packet.MinionSceneNode;
 import com.aether.packet.PacketDispatcher;
@@ -45,10 +44,8 @@ public interface JobServices {
 
     WorthService worth();
 
-    VaultEconomyBridge economy();
-
     default @Nullable EconomyLedgerService ledger() {
-        return Bukkit.getServer() == null ? null : Bukkit.getServicesManager().load(EconomyLedgerService.class);
+        return AetherServices.find(EconomyLedgerService.class);
     }
 
     @Nullable StaticMinionSpatialIndex spatialIndex();

@@ -2,7 +2,6 @@ package com.aether.minions.runtime;
 
 import com.aether.database.DirtyMaskBatcher;
 import com.aether.loop.GroupBackoffScheduler;
-import com.aether.hook.economy.VaultEconomyBridge;
 import com.aether.hook.placeholder.AetherPlaceholders;
 import com.aether.text.placeholder.registry.CachePolicy;
 import com.aether.text.placeholder.registry.CompiledExpansion;
@@ -77,7 +76,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.Map;
+import java.util.HashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
@@ -110,8 +110,6 @@ public final class MinionRuntime implements JobServices {
 
     private final SkinService skinService;
     private final PacketItemFactory itemFactory;
-    private final VaultEconomyBridge economyBridge;
-    private volatile @Nullable AutoCloseable economyListenerHandle;
     private final WorthService worthService;
     private final ProtectionService protectionService;
     private final RegionQuotaService regionQuotaService;
@@ -135,7 +133,6 @@ public final class MinionRuntime implements JobServices {
 
     private record SaleRetry(MinionActor actor, long generation) {}
 
-    private final ConcurrentLinkedQueue<MinionLogEntry> pendingLogs = new ConcurrentLinkedQueue<>();
     private final Cache<UUID, UUID> pendingChestLinks = Caffeine.newBuilder()
             .maximumSize(4_096)
             .expireAfterWrite(Duration.ofSeconds(15))
@@ -146,7 +143,8 @@ public final class MinionRuntime implements JobServices {
             .build();
 
     private final AtomicBoolean running = new AtomicBoolean(false);
-    private final AtomicBoolean flushing = new AtomicBoolean(false);
+    private CompletableFuture<Void> currentFlush = CompletableFuture.completedFuture(null);
+    private final AtomicBoolean stopped = new AtomicBoolean();
     private final AtomicLong flushTicksCounter = new AtomicLong(0L);
     @FunctionalInterface
     public interface ToolWearListener {
@@ -167,7 +165,6 @@ public final class MinionRuntime implements JobServices {
 
     public MinionRuntime(Plugin plugin) {
         this.plugin = plugin;
-        com.aether.text.AetherText.setPlugin(plugin);
         this.scheduler = new AetherScheduler(plugin);
         this.config = new PluginConfig(plugin);
         MainConfig main = config.main();
@@ -194,7 +191,6 @@ public final class MinionRuntime implements JobServices {
 
         this.skinService = SkinService.sharedOrLocal(plugin);
         this.itemFactory = new PacketItemFactory(skinService);
-        this.economyBridge = new VaultEconomyBridge();
         this.worthService = new WorthService(config);
         this.protectionService = ProtectionService.sharedOrLocal(plugin, plugin.getSLF4JLogger(), BYPASS_PROTECTION_PERMISSION);
         this.protectionService.configure(main.protection().toProtectionConfig());
@@ -258,15 +254,16 @@ public final class MinionRuntime implements JobServices {
                 }
                 return storage.loadAll();
             })
-            .thenAccept(loaded -> {
+            .thenAcceptAsync(loaded -> {
+                if (!running.get()) return;
                 for (MinionStorage.StoredMinion stored : loaded) {
                     materializeStoredMinion(stored);
                 }
                 for (Player p : Bukkit.getOnlinePlayers()) {
-                    skinService.cachePlayerTextures(p);
+                    scheduler.runForEntity(p, () -> skinService.cachePlayerTextures(p), null);
                 }
                 plugin.getSLF4JLogger().info("已加载 " + loaded.size() + " 个工偶实例，分片工作线程数: " + shardGroup.shardCount());
-            })
+            }, scheduler::runGlobal)
             .exceptionally(ex -> {
                 plugin.getSLF4JLogger().error("AetherMinions 启动加载数据库失败", ex);
                 return null;
@@ -287,71 +284,48 @@ public final class MinionRuntime implements JobServices {
         }, intervalMs);
     }
 
-    public CompletableFuture<Void> flushDirtyAndLogsAsync() {
-        if (!flushing.compareAndSet(false, true)) {
-            return CompletableFuture.completedFuture(null);
-        }
-        List<MinionStorage.StoredMinion> toSave = drainDirtySnapshots();
-        List<MinionLogEntry> toLog = drainPendingLogs();
-        if (toSave.isEmpty() && toLog.isEmpty()) {
-            flushing.set(false);
-            return CompletableFuture.completedFuture(null);
-        }
-
-        CompletableFuture<Void> saveFuture = toSave.isEmpty() ? CompletableFuture.completedFuture(null)
-                : storage.saveBatch(toSave).whenComplete((ignored, error) -> {
+    public synchronized CompletableFuture<Void> flushDirtyAndLogsAsync() {
+        if (!running.get() || !currentFlush.isDone()) return currentFlush.copy();
+        var dirty = dirtyMasks.drain(200);
+        if (dirty.isEmpty()) return CompletableFuture.completedFuture(null);
+        currentFlush = MinionSnapshots.capture(actorsById, dirty)
+                .thenCompose(storage::saveBatch)
+                .whenComplete((_, error) -> {
+                    flushTicksCounter.incrementAndGet();
                     if (error != null) {
-                        for (var snapshot : toSave) {
-                            if (actorsById.containsKey(snapshot.id())) {
-                                dirtyMasks.markDirty(snapshot.id(), snapshot.dirtyMask());
-                            }
-                        }
+                        dirty.forEach((id, mask) -> {
+                            if (actorsById.containsKey(id)) dirtyMasks.markDirty(id, mask);
+                        });
+                        plugin.getSLF4JLogger().warn("Cannot persist minion snapshots", error);
                     }
                 });
-        CompletableFuture<Void> logFuture = toLog.isEmpty() ? CompletableFuture.completedFuture(null) : storage.appendLogs(toLog);
-        return CompletableFuture.allOf(saveFuture, logFuture)
-            .whenComplete((v, err) -> {
-                flushing.set(false);
-                flushTicksCounter.incrementAndGet();
-                if (err != null) {
-                    plugin.getSLF4JLogger().warn("异步保存工偶数据时发生异常", err);
-                }
-            });
+        return currentFlush.copy();
     }
 
     public void shutdown() {
-        if (!running.compareAndSet(true, false)) {
-            return;
+        if (!stopped.compareAndSet(false, true)) return;
+        CompletableFuture<Void> previous;
+        synchronized (this) {
+            running.set(false);
+            previous = currentFlush;
         }
         sellNotifier.stop();
-        try {
-            // Capture every actor state synchronously before stopping shards so nothing is lost.
-            List<MinionStorage.StoredMinion> finalSnapshots = new ArrayList<>(actorsById.size());
-            for (MinionActor actor : actorsById.values()) {
-                finalSnapshots.add(actor.toStoredMinion());
-            }
-            List<MinionLogEntry> finalLogs = drainPendingLogs();
-            CompletableFuture<Void> saveAll = finalSnapshots.isEmpty()
-                ? CompletableFuture.completedFuture(null)
-                : storage.saveBatch(finalSnapshots);
-            CompletableFuture<Void> logAll = finalLogs.isEmpty()
-                ? CompletableFuture.completedFuture(null)
-                : storage.appendLogs(finalLogs);
-            CompletableFuture.allOf(saveAll, logAll).get(8, TimeUnit.SECONDS);
-        } catch (Throwable ex) {
-            plugin.getSLF4JLogger().warn("停服刷新数据库超时或失败", ex);
-        }
-
         tickHandles.values().forEach(ShardedEventLoop.TickHandle::cancel);
         scheduler.cancelAll();
         regionDispatcher.shutdown();
-        if (economyListenerHandle != null) {
-            try {
-                economyListenerHandle.close();
-            } catch (Exception ignored) {
-            }
-            economyListenerHandle = null;
+        try {
+            // The event loops belong to AetherLib. Queue one barrier per occupied shard
+            // after tick cancellation, then write the final state after the previous batch.
+            var all = new HashMap<UUID, Integer>();
+            actorsById.keySet().forEach(id -> all.put(id, MinionStorage.DIRTY_ALL));
+            var snapshots = MinionSnapshots.capture(actorsById, all);
+            previous.handle((_, _) -> null).thenCombine(snapshots, (_, rows) -> rows)
+                    .thenCompose(storage::saveBatch).get(10, TimeUnit.SECONDS);
+        } catch (Exception error) {
+            if (error instanceof InterruptedException) Thread.currentThread().interrupt();
+            plugin.getSLF4JLogger().error("Final minion persistence failed", error);
         }
+
         if (unifiedPermissions != null) {
             try {
                 unifiedPermissions.close();
@@ -363,6 +337,9 @@ public final class MinionRuntime implements JobServices {
         actorsById.clear();
         actorIdsByOwner.clear();
         actorIdsByWorld.clear();
+        actorIdsByChunk.clear();
+        actorIdsByRegion.clear();
+        regionKeyByActorId.clear();
         actorIdByPos.clear();
         tickHandles.clear();
         saleRetries.clear();
@@ -470,25 +447,11 @@ public final class MinionRuntime implements JobServices {
         }
         MinionSnapshot snap = actor.snapshot();
         actorIdByPos.remove(snap.position(), minionId);
-        Set<UUID> ownerSet = actorIdsByOwner.get(snap.ownerId());
-        if (ownerSet != null) {
-            ownerSet.remove(minionId);
-        }
-        Set<UUID> worldSet = actorIdsByWorld.get(snap.position().world().toLowerCase(Locale.ROOT));
-        if (worldSet != null) {
-            worldSet.remove(minionId);
-        }
-        Set<UUID> chunkSet = actorIdsByChunk.get(new ChunkKey(snap.position().world(), snap.position().chunkX(), snap.position().chunkZ()));
-        if (chunkSet != null) {
-            chunkSet.remove(minionId);
-        }
+        removeIndex(actorIdsByOwner, snap.ownerId(), minionId);
+        removeIndex(actorIdsByWorld, snap.position().world().toLowerCase(Locale.ROOT), minionId);
+        removeIndex(actorIdsByChunk, new ChunkKey(snap.position().world(), snap.position().chunkX(), snap.position().chunkZ()), minionId);
         String regionKey = regionKeyByActorId.remove(minionId);
-        if (regionKey != null) {
-            Set<UUID> regSet = actorIdsByRegion.get(regionKey);
-            if (regSet != null) {
-                regSet.remove(minionId);
-            }
-        }
+        if (regionKey != null) removeIndex(actorIdsByRegion, regionKey, minionId);
         invalidatePlayerPapiCaches(snap.ownerId());
 
         dirtyMasks.remove(minionId);
@@ -505,7 +468,13 @@ public final class MinionRuntime implements JobServices {
         if (actorId != null && actorName != null && reason != null && config.main().gameplay().enableAuditLogs()) {
             appendLog(new MinionLogEntry(minionId, snap.ownerId(), actorId, actorName, reason, snap.jobId(), System.currentTimeMillis()));
         }
-        storage.deleteMinion(minionId);
+        // An earlier captured batch must finish before its row can be deleted.
+        synchronized (this) {
+            currentFlush = currentFlush.handle((_, _) -> null).thenCompose(_ -> storage.deleteMinion(minionId))
+                    .whenComplete((_, failure) -> {
+                        if (failure != null) plugin.getSLF4JLogger().error("Cannot delete minion {}", minionId, failure);
+                    });
+        }
         return true;
     }
 
@@ -515,7 +484,7 @@ public final class MinionRuntime implements JobServices {
 
     public void reloadAll() {
         config.reload();
-        regionQuotaService.invalidateProviders();
+        refreshRegionIndex();
         CustomItemRegistry.invalidateCache();
         CustomBlockRegistry.invalidateCache();
         RoseStackerBridge.invalidateCache();
@@ -548,21 +517,6 @@ public final class MinionRuntime implements JobServices {
 
     public synchronized void reconcileHooks() {
         MainConfig.HooksSettings hooks = config.main().hooks();
-        if (hooks.vaultEnabled()) {
-            if (economyListenerHandle == null) {
-                economyListenerHandle = economyBridge.bindDynamic(plugin, plugin.getSLF4JLogger());
-            }
-        } else {
-            if (economyListenerHandle != null) {
-                try {
-                    economyListenerHandle.close();
-                } catch (Exception ignored) {
-                }
-                economyListenerHandle = null;
-            }
-            economyBridge.reset();
-        }
-
         placeholders.setExportToPapi(hooks.placeholderApiEnabled());
         placeholders.invalidateTag(null);
         var policy = hooks.parseExternalPlaceholders() ? PlaceholderPolicy.ALL : PlaceholderPolicy.LOCAL_ONLY;
@@ -877,18 +831,10 @@ public final class MinionRuntime implements JobServices {
         MinionActor actor = new MinionActor(stored, strategy, shard, this, entityIdAllocator, sceneNode);
         actorsById.put(stored.id(), actor);
         actorIdByPos.put(stored.position(), stored.id());
-        actorIdsByOwner.computeIfAbsent(stored.ownerId(), ignored -> ConcurrentHashMap.newKeySet()).add(stored.id());
-        actorIdsByWorld.computeIfAbsent(stored.position().world().toLowerCase(Locale.ROOT), ignored -> ConcurrentHashMap.newKeySet()).add(stored.id());
-        actorIdsByChunk.computeIfAbsent(new ChunkKey(stored.position().world(), stored.position().chunkX(), stored.position().chunkZ()), ignored -> ConcurrentHashMap.newKeySet()).add(stored.id());
-        Location storedLoc = stored.position().toCenterLocation();
-        if (storedLoc != null) {
-            RegionIdentity region = regionQuotaService.resolveRegion(storedLoc);
-            if (region != null) {
-                String rKey = region.compositeKey();
-                regionKeyByActorId.put(stored.id(), rKey);
-                actorIdsByRegion.computeIfAbsent(rKey, ignored -> ConcurrentHashMap.newKeySet()).add(stored.id());
-            }
-        }
+        addIndex(actorIdsByOwner, stored.ownerId(), stored.id());
+        addIndex(actorIdsByWorld, stored.position().world().toLowerCase(Locale.ROOT), stored.id());
+        addIndex(actorIdsByChunk, new ChunkKey(stored.position().world(), stored.position().chunkX(), stored.position().chunkZ()), stored.id());
+        scheduleRegionIndex(actor);
         boolean initiallyDormant = config.main().performance().enableDormancy()
             && !loadedChunks.isLoaded(stored.position().world(), stored.position().chunkX(), stored.position().chunkZ());
         interactionRouter.registerAll(stored.id(), sceneNode.clickableEntityIds());
@@ -949,26 +895,6 @@ public final class MinionRuntime implements JobServices {
         }
     }
 
-    private List<MinionStorage.StoredMinion> drainDirtySnapshots() {
-        List<MinionStorage.StoredMinion> out = new ArrayList<>();
-        dirtyMasks.drain(200).forEach((id, mask) -> {
-            MinionActor actor = actorsById.get(id);
-            if (actor != null) {
-                out.add(actor.toStoredMinion(mask));
-            }
-        });
-        return out;
-    }
-
-    private List<MinionLogEntry> drainPendingLogs() {
-        List<MinionLogEntry> logs = new ArrayList<>();
-        MinionLogEntry entry;
-        while ((entry = pendingLogs.poll()) != null) {
-            logs.add(entry);
-        }
-        return logs;
-    }
-
     public @Nullable MinionActor actor(UUID id) {
         return actorsById.get(id);
     }
@@ -977,15 +903,47 @@ public final class MinionRuntime implements JobServices {
         return actorIdByPos.get(pos);
     }
 
+    static <K> void addIndex(ConcurrentHashMap<K, Set<UUID>> index, K key, UUID id) {
+        index.compute(key, (_, ids) -> {
+            if (ids == null) ids = ConcurrentHashMap.newKeySet();
+            ids.add(id);
+            return ids;
+        });
+    }
+
+    static <K> void removeIndex(ConcurrentHashMap<K, Set<UUID>> index, K key, UUID id) {
+        index.computeIfPresent(key, (_, ids) -> {
+            ids.remove(id);
+            return ids.isEmpty() ? null : ids;
+        });
+    }
+
     public boolean hasMinionWithinDistance(BlockPos target, double minDistance) {
-        if (target == null || minDistance <= 0.0) {
+        if (target == null || !(minDistance > 0.0)) return false;
+        double square = minDistance * minDistance;
+        int radius = (int) Math.ceil(minDistance / 16.0);
+        // For huge configured radii visit occupied chunks only.
+        if (radius > 64) {
+            for (var entry : actorIdsByChunk.entrySet()) {
+                if (nearby(entry.getValue(), target, square)) return true;
+            }
             return false;
         }
-        double minDistSq = minDistance * minDistance;
-        for (MinionActor actor : worldMinions(target.world())) {
-            if (actor.snapshot().position().distanceSquared(target) < minDistSq) {
-                return true;
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dz = -radius; dz <= radius; dz++) {
+                var ids = actorIdsByChunk.get(new ChunkKey(target.world(), target.chunkX() + dx, target.chunkZ() + dz));
+                if (ids != null && nearby(ids, target, square)) return true;
             }
+        }
+        return false;
+    }
+
+    private boolean nearby(Set<UUID> ids, BlockPos target, double square) {
+        for (UUID id : ids) {
+            var actor = actorsById.get(id);
+            if (actor == null) continue;
+            var pos = actor.snapshot().position();
+            if (pos.world().equalsIgnoreCase(target.world()) && pos.distanceSquared(target) < square) return true;
         }
         return false;
     }
@@ -1165,27 +1123,39 @@ public final class MinionRuntime implements JobServices {
         return base <= 0 ? Integer.MAX_VALUE : base;
     }
 
+    public void refreshRegionIndex() {
+        regionQuotaService.invalidateProviders();
+        if (!running.get()) return;
+        // A provider can appear after the actors have loaded. Rebuild on provider changes,
+        // never as a side effect of a placeholder lookup.
+        scheduler.runGlobal(() -> {
+            if (running.get()) actorsById.values().forEach(this::scheduleRegionIndex);
+        });
+    }
+
+    private void scheduleRegionIndex(MinionActor actor) {
+        Location location = actor.snapshot().position().toCenterLocation();
+        if (location == null) return;
+        scheduler.runHereOrAtLocation(location, () -> {
+            if (!running.get() || actorsById.get(actor.id()) != actor) return;
+            RegionIdentity region = regionQuotaService.resolveRegion(location);
+            String next = region == null ? null : region.compositeKey();
+            regionKeyByActorId.compute(actor.id(), (id, previous) -> {
+                if (actorsById.get(id) != actor || java.util.Objects.equals(previous, next)) return previous;
+                if (previous != null) removeIndex(actorIdsByRegion, previous, id);
+                if (next != null) addIndex(actorIdsByRegion, next, id);
+                return next;
+            });
+        });
+    }
+
     public int countRegionMinions(RegionIdentity targetRegion, String worldName) {
         if (targetRegion == null || worldName == null) {
             return 0;
         }
         String targetKey = targetRegion.compositeKey();
         Set<UUID> indexed = actorIdsByRegion.get(targetKey);
-        if (indexed != null && !indexed.isEmpty()) {
-            return indexed.size();
-        }
-        int count = 0;
-        for (MinionActor actor : worldMinions(worldName)) {
-            Location loc = actor.snapshot().position().toCenterLocation();
-            if (loc == null) continue;
-            RegionIdentity resolved = regionQuotaService.resolveRegion(loc);
-            if (resolved != null && targetKey.equals(resolved.compositeKey())) {
-                regionKeyByActorId.putIfAbsent(actor.id(), targetKey);
-                actorIdsByRegion.computeIfAbsent(targetKey, ignored -> ConcurrentHashMap.newKeySet()).add(actor.id());
-                count++;
-            }
-        }
-        return count;
+        return indexed == null ? 0 : indexed.size();
     }
 
     public void onChunkLoaded(String worldName, int chunkX, int chunkZ) {
@@ -1193,6 +1163,7 @@ public final class MinionRuntime implements JobServices {
         boolean catchup = config.main().gameplay().offlineCatchup().enabled();
         long now = System.currentTimeMillis();
         for (MinionActor actor : chunkMinions(key)) {
+            scheduleRegionIndex(actor);
             actor.shard().execute(() -> {
                 actor.setDormant(false);
                 if (catchup) {
@@ -1253,11 +1224,6 @@ public final class MinionRuntime implements JobServices {
     @Override
     public WorthService worth() {
         return worthService;
-    }
-
-    @Override
-    public VaultEconomyBridge economy() {
-        return economyBridge;
     }
 
     @Override
@@ -1355,7 +1321,9 @@ public final class MinionRuntime implements JobServices {
     @Override
     public void appendLog(MinionLogEntry entry) {
         if (entry != null && config.main().gameplay().enableAuditLogs()) {
-            pendingLogs.offer(entry);
+            storage.appendLogs(List.of(entry)).whenComplete((_, failure) -> {
+                if (failure != null) plugin.getSLF4JLogger().warn("Cannot append minion audit entry", failure);
+            });
         }
     }
 
@@ -1376,8 +1344,10 @@ public final class MinionRuntime implements JobServices {
             return;
         }
         Player owner = Bukkit.getPlayer(ownerId);
-        if (owner != null && owner.isOnline()) {
-            config.messages().send(owner, messageKey, resolvers);
+        if (owner != null) {
+            scheduler.runForEntity(owner, () -> {
+                if (owner.isOnline()) config.messages().send(owner, messageKey, resolvers);
+            }, null);
         }
     }
 

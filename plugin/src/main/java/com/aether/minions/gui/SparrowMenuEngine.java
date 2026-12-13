@@ -20,12 +20,11 @@ import com.aether.minions.service.MinionServiceImpl;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
-import net.momirealms.sparrow.ui.inventory.VirtualInventory;
-import net.momirealms.sparrow.ui.inventory.event.InventoryPostUpdateEvent;
+import com.aether.gui.inventory.GuiVirtualInventory;
 import com.aether.gui.inventory.SharedVirtualInventoryPool;
-import net.momirealms.sparrow.ui.state.MutableSignal;
-import net.momirealms.sparrow.ui.state.Signal;
-import net.momirealms.sparrow.ui.window.Window;
+import com.aether.gui.menu.AetherSignal;
+import com.aether.gui.menu.GuiWindow;
+import com.aether.gui.menu.MutableAetherSignal;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -372,7 +371,7 @@ public final class SparrowMenuEngine implements AutoCloseable {
     }
 
     void openTextPrompt(
-        @Nullable Window parent,
+        @Nullable GuiWindow parent,
         Player player,
         Component title,
         String initialText,
@@ -388,7 +387,7 @@ public final class SparrowMenuEngine implements AutoCloseable {
             }, null));
     }
 
-    private void openDeclarative(String menuId, @Nullable Window parent, Player player, MenuSession session) {
+    private void openDeclarative(String menuId, @Nullable GuiWindow parent, Player player, MenuSession session) {
         syncMenusIfNeeded();
         menuHost.openOrNavigate(menuId, parent, player, session);
     }
@@ -401,11 +400,11 @@ public final class SparrowMenuEngine implements AutoCloseable {
         boolean allLogs,
         @Nullable UUID adminTargetId,
         @Nullable String adminTargetName,
-        @Nullable Window parent
+        @Nullable GuiWindow parent
     ) {
         String tab = (initialTab == null || initialTab.isBlank()) ? "mine" : initialTab.trim().toLowerCase(Locale.ROOT);
-        MutableSignal<Integer> refreshSignal = Signal.of(0);
-        MutableSignal<MenuSupport.HubFilter> filterSignal = Signal.of(MenuSupport.HubFilter.ALL);
+        MutableAetherSignal<Integer> refreshSignal = AetherSignal.of(0);
+        MutableAetherSignal<MenuSupport.HubFilter> filterSignal = AetherSignal.of(MenuSupport.HubFilter.ALL);
 
         MenuSession.Builder sb = MenuSession.builder()
             .contextTag("hub")
@@ -485,7 +484,7 @@ public final class SparrowMenuEngine implements AutoCloseable {
         openMyMinionsMenu(player, null);
     }
 
-    void openMyMinionsMenu(Player player, @Nullable Window parent) {
+    void openMyMinionsMenu(Player player, @Nullable GuiWindow parent) {
         openHubMenu(player, "mine", false, null, null, parent);
     }
 
@@ -493,7 +492,7 @@ public final class SparrowMenuEngine implements AutoCloseable {
         openShopMenu(player, null);
     }
 
-    void openShopMenu(Player player, @Nullable Window parent) {
+    void openShopMenu(Player player, @Nullable GuiWindow parent) {
         openHubMenu(player, "shop", false, null, null, parent);
     }
 
@@ -501,7 +500,7 @@ public final class SparrowMenuEngine implements AutoCloseable {
         openLogsMenu(player, allServer, null);
     }
 
-    void openLogsMenu(Player player, boolean allServer, @Nullable Window parent) {
+    void openLogsMenu(Player player, boolean allServer, @Nullable GuiWindow parent) {
         openHubMenu(player, "logs", allServer, null, null, parent);
     }
 
@@ -509,7 +508,7 @@ public final class SparrowMenuEngine implements AutoCloseable {
         openHubMenu(player, "admin", true, null, null, null);
     }
 
-    void openAdminMinionsMenu(Player player, @Nullable Window parent) {
+    void openAdminMinionsMenu(Player player, @Nullable GuiWindow parent) {
         openHubMenu(player, "admin", true, null, null, parent);
     }
 
@@ -523,7 +522,7 @@ public final class SparrowMenuEngine implements AutoCloseable {
         openMinionMenu(player, minionId, null);
     }
 
-    void openMinionMenu(Player player, UUID minionId, @Nullable Window parent) {
+    void openMinionMenu(Player player, UUID minionId, @Nullable GuiWindow parent) {
         MinionActor actor = runtime.actor(minionId);
         if (actor == null) {
             runtime.config().messages().send(player, "minion.not-found");
@@ -539,8 +538,7 @@ public final class SparrowMenuEngine implements AutoCloseable {
         var toolCfg = runtime.config().main().gameplay().tools();
         boolean supportsTool = toolCfg.enabled() && ToolSupport.supportsTool(job, toolCfg);
 
-        MutableSignal<MinionSnapshot> signal = Signal.of(initial, (a, b) -> a.revision() == b.revision());
-        var signalBinder = MenuSupport.bindActorSignal(runtime, player, actor, signal);
+        MutableAetherSignal<MinionSnapshot> signal = AetherSignal.of(initial, (a, b) -> a.revision() == b.revision());
 
         MenuSession.Builder builder = MenuSession.builder()
             .contextTag("minion")
@@ -550,8 +548,8 @@ public final class SparrowMenuEngine implements AutoCloseable {
             .var("job", initial.jobId())
             .var("strategy", actor.strategy().id())
             .signal(signal)
-            .liveVars((p, vars) -> MenuSupport.populateSnapshotVars(runtime, p, actor, signal.get(), vars))
-            .windowCustomizer(signalBinder);
+            .liveVars((p, vars) -> MenuSupport.populateSnapshotVars(runtime, p, actor, signal.get(), vars));
+        MenuSupport.bindActorSignal(builder, runtime, player, actor, signal);
 
         SharedVirtualInventoryPool.Lease<UUID> lease = null;
         if (supportsTool && job != null) {
@@ -583,27 +581,27 @@ public final class SparrowMenuEngine implements AutoCloseable {
         }
 
         @Override
-        public VirtualInventory createInventory(UUID id) {
-            VirtualInventory inventory = new VirtualInventory(1);
+        public GuiVirtualInventory createInventory(UUID id) {
+            GuiVirtualInventory inventory = GuiVirtualInventory.create(1);
             inventory.setMaxStackSize(0, 1);
             inventory.setBackgroundItem(buildToolPlaceholder(locale));
             ItemStack current = actor.customTool();
-            if (current != null) inventory.setItem(sharedToolSlots.syncReason(), 0, current);
-            inventory.setAccessRule(ctx -> ctx.reason() == sharedToolSlots.syncReason()
+            if (current != null) inventory.setItemSync(0, current);
+            inventory.setAccessRule(ctx -> ctx.isSync()
                     || (runtime.actor(id) == actor && (!ctx.isAdd()
                     || ToolSupport.isValidToolForJob(job, ctx.addedItem(), runtime.config().main().gameplay().tools()))));
             return inventory;
         }
 
         @Override
-        public void onPlayerUpdate(UUID id, Player player, VirtualInventory inventory, InventoryPostUpdateEvent event) {
+        public void onPlayerUpdate(UUID id, Player player, GuiVirtualInventory inventory, GuiVirtualInventory.PostUpdateEvent event) {
             var change = event.changeAt(0);
             if (change == null) return;
             ItemStack tool = change.after();
             var retained = sharedToolSlots.acquire(id, this);
             actor.shard().execute(() -> {
                 try {
-                    if (runtime.actor(id) != actor || inventory.frozen()) return;
+                    if (runtime.actor(id) != actor || inventory.isFrozen()) return;
                     actor.equipCustomTool(player.getUniqueId(), player.getName(), tool);
                     runtime.scheduler().runForEntity(player, () -> {
                         if (tool == null || tool.getType().isAir()) {
@@ -634,8 +632,8 @@ public final class SparrowMenuEngine implements AutoCloseable {
         return drained == null ? actor.customTool() : drained[0];
     }
 
-    private VirtualInventory buildDisabledToolSlot() {
-        VirtualInventory inv = new VirtualInventory(1);
+    private GuiVirtualInventory buildDisabledToolSlot() {
+        GuiVirtualInventory inv = GuiVirtualInventory.create(1);
         inv.setAccessRule(ctx -> false);
         ItemStack filler = ItemStack.of(Material.GRAY_STAINED_GLASS_PANE);
         ItemComponents.setCustomName(filler, Component.text(" "));
@@ -657,21 +655,21 @@ public final class SparrowMenuEngine implements AutoCloseable {
 
     // ==================== 3~6. Submenus (storage / loadout / customize / manage) ====================
 
-    void openStorageMenu(Player player, UUID minionId, @Nullable Window parent) {
+    void openStorageMenu(Player player, UUID minionId, @Nullable GuiWindow parent) {
         MinionActor actor = runtime.actor(minionId);
         if (actor == null) return;
         openDeclarative("storage", parent, player, MenuSupport.buildReactiveMinionSession(runtime, player, actor, "storage"));
     }
 
-    public void openLoadoutMenu(Player player, UUID minionId, @Nullable Window parent) {
+    public void openLoadoutMenu(Player player, UUID minionId, @Nullable GuiWindow parent) {
         subMenus.openLoadoutMenu(player, minionId, parent);
     }
 
-    public void openUpgradesMenu(Player player, UUID minionId, @Nullable Window parent) {
+    public void openUpgradesMenu(Player player, UUID minionId, @Nullable GuiWindow parent) {
         subMenus.openLoadoutMenu(player, minionId, parent);
     }
 
-    void openCustomizeMenu(Player player, UUID minionId, String initialTab, @Nullable Window parent) {
+    void openCustomizeMenu(Player player, UUID minionId, String initialTab, @Nullable GuiWindow parent) {
         MinionActor actor = runtime.actor(minionId);
         if (actor == null) return;
         String tab = (initialTab == null || initialTab.isBlank()) ? "skins" : initialTab.trim().toLowerCase(Locale.ROOT);
@@ -679,7 +677,7 @@ public final class SparrowMenuEngine implements AutoCloseable {
             MenuSupport.buildReactiveMinionSession(runtime, player, actor, "customize", tab, null));
     }
 
-    void openManageMenu(Player player, UUID minionId, String initialTab, @Nullable Window parent) {
+    void openManageMenu(Player player, UUID minionId, String initialTab, @Nullable GuiWindow parent) {
         MinionActor actor = runtime.actor(minionId);
         if (actor == null) return;
         String tab = (initialTab == null || initialTab.isBlank()) ? "settings" : initialTab.trim().toLowerCase(Locale.ROOT);
@@ -687,19 +685,19 @@ public final class SparrowMenuEngine implements AutoCloseable {
             MenuSupport.buildReactiveMinionSession(runtime, player, actor, "manage", tab, null));
     }
 
-    void openSettingsMenu(Player player, UUID minionId, @Nullable Window parent) {
+    void openSettingsMenu(Player player, UUID minionId, @Nullable GuiWindow parent) {
         openManageMenu(player, minionId, "settings", parent);
     }
 
-    void openManageUsersMenu(Player player, UUID minionId, @Nullable Window parent) {
+    void openManageUsersMenu(Player player, UUID minionId, @Nullable GuiWindow parent) {
         openManageMenu(player, minionId, "trusted", parent);
     }
 
-    void openSkinsMenu(Player player, UUID minionId, @Nullable Window parent) {
+    void openSkinsMenu(Player player, UUID minionId, @Nullable GuiWindow parent) {
         openCustomizeMenu(player, minionId, "skins", parent);
     }
 
-    void openParticlesMenu(Player player, UUID minionId, @Nullable Window parent) {
+    void openParticlesMenu(Player player, UUID minionId, @Nullable GuiWindow parent) {
         openCustomizeMenu(player, minionId, "particles", parent);
     }
 }

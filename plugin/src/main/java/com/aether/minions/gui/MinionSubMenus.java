@@ -1,9 +1,13 @@
 package com.aether.minions.gui;
 
 import com.aether.config.paper.MessageBundle;
+import com.aether.gui.inventory.GuiVirtualInventory;
+import com.aether.gui.menu.AetherSignal;
+import com.aether.gui.menu.GuiWindow;
 import com.aether.gui.menu.MenuIconSpec;
 import com.aether.gui.menu.MenuSession;
 import com.aether.gui.menu.MenuSpec;
+import com.aether.gui.menu.MutableAetherSignal;
 import com.aether.item.InventoryDrops;
 import com.aether.minions.actor.MinionActor;
 import com.aether.minions.api.model.MinionSnapshot;
@@ -12,10 +16,6 @@ import com.aether.minions.config.EconomyConfig;
 import com.aether.minions.config.JobSpec;
 import com.aether.minions.config.MainConfig;
 import com.aether.minions.runtime.MinionRuntime;
-import net.momirealms.sparrow.ui.inventory.VirtualInventory;
-import net.momirealms.sparrow.ui.state.MutableSignal;
-import net.momirealms.sparrow.ui.state.Signal;
-import net.momirealms.sparrow.ui.window.Window;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -89,7 +89,7 @@ final class MinionSubMenus {
         });
     }
 
-    void openLoadoutMenu(Player player, UUID minionId, @Nullable Window parent) {
+    void openLoadoutMenu(Player player, UUID minionId, @Nullable GuiWindow parent) {
         MinionActor actor = runtime.actor(minionId);
         if (actor == null) {
             runtime.config().messages().send(player, "minion.not-found");
@@ -100,14 +100,13 @@ final class MinionSubMenus {
         if (spec == null) return;
 
         int slotCount = resolveVirtualInventorySlotCount(spec, "feed-tray");
-        VirtualInventory feedTray = new VirtualInventory(Math.max(1, slotCount));
+        GuiVirtualInventory feedTray = GuiVirtualInventory.create(Math.max(1, slotCount));
         feedTray.setAccessRule(ctx -> !ctx.isAdd() || resolveFoodRestore(ctx.addedItem()) > 0);
 
         MinionSnapshot initial = actor.snapshot();
-        MutableSignal<MinionSnapshot> signal = Signal.of(initial, (a, b) -> a.revision() == b.revision());
-        var signalBinder = MenuSupport.bindActorSignal(runtime, player, actor, signal);
+        MutableAetherSignal<MinionSnapshot> signal = AetherSignal.of(initial, (a, b) -> a.revision() == b.revision());
 
-        MenuSession session = MenuSession.builder()
+        MenuSession.Builder sb = MenuSession.builder()
             .contextTag("loadout")
             .attr(MenuSupport.MINION_ACTOR, actor)
             .attr(MenuSupport.MINION_ID, actor.id())
@@ -118,23 +117,20 @@ final class MinionSubMenus {
             .virtualInventory("feed-tray", feedTray)
             .signal(signal)
             .liveVars((p, vars) -> MenuSupport.populateSnapshotVars(runtime, p, actor, signal.get(), vars))
-            .windowCustomizer(builder -> {
-                signalBinder.accept(builder);
-                builder.addCloseHandler((w, reason) -> {
-                    List<ItemStack> leftovers = new ArrayList<>();
-                    for (ItemStack s : feedTray.snapshot()) {
-                        if (s != null && !s.getType().isAir() && s.getAmount() > 0) {
-                            leftovers.add(s.clone());
-                        }
+            .onWindowClose(w -> {
+                List<ItemStack> leftovers = new ArrayList<>();
+                for (ItemStack s : feedTray.snapshot()) {
+                    if (s != null && !s.getType().isAir() && s.getAmount() > 0) {
+                        leftovers.add(s.clone());
                     }
-                    feedTray.clear();
-                    if (!leftovers.isEmpty()) {
-                        InventoryDrops.giveOrDropAtPlayer(player, leftovers);
-                    }
-                });
-            })
-            .build();
-        engine.menuRegistry.openOrNavigate("loadout", parent, player, session);
+                }
+                feedTray.clear();
+                if (!leftovers.isEmpty()) {
+                    InventoryDrops.giveOrDropAtPlayer(player, leftovers);
+                }
+            });
+        MenuSupport.bindActorSignal(sb, runtime, player, actor, signal);
+        engine.menuRegistry.openOrNavigate("loadout", parent, player, sb.build());
     }
 
     private static int resolveVirtualInventorySlotCount(MenuSpec spec, String inventoryId) {

@@ -1,22 +1,37 @@
+plugins {
+    id("com.aether.plugin")
+}
+
 dependencies {
+    compileOnly(libs.aether.kernel)
+    testImplementation(libs.aether.kernel)
     compileOnly(project(":api"))
     testImplementation(project(":api"))
 
-    implementation(platform(libs.aether.bom))
-    implementation(libs.aether.protection)
-    implementation(libs.aether.config)
-    implementation(libs.aether.runtime)
-    implementation(libs.aether.database)
-    annotationProcessor("com.aether:aether-database-apt:${libs.versions.aetherLib.get()}")
-    compileOnly("com.zaxxer:HikariCP") {
-        exclude(group = "org.slf4j", module = "slf4j-api")
-    }
-    implementation(libs.aether.packet)
-    implementation(libs.aether.text)
-    implementation(libs.aether.item)
-    implementation(libs.aether.gui)
-    implementation(libs.aether.command)
-    implementation(libs.aether.math)
+    compileOnly(platform(libs.aether.bom))
+    testImplementation(platform(libs.aether.bom))
+    compileOnly(libs.aether.protection)
+    testImplementation(libs.aether.protection)
+    compileOnly(libs.aether.config)
+    testImplementation(libs.aether.config)
+    compileOnly(libs.aether.runtime)
+    testImplementation(libs.aether.runtime)
+    compileOnly(libs.aether.database)
+    testImplementation(libs.aether.database)
+    annotationProcessor(libs.aether.database.apt)
+    compileOnly(libs.hikaricp) { exclude(group = "org.slf4j", module = "slf4j-api") }
+    compileOnly(libs.aether.packet)
+    testImplementation(libs.aether.packet)
+    compileOnly(libs.aether.text)
+    testImplementation(libs.aether.text)
+    compileOnly(libs.aether.item)
+    testImplementation(libs.aether.item)
+    compileOnly(libs.aether.gui)
+    testImplementation(libs.aether.gui)
+    compileOnly(libs.aether.command)
+    testImplementation(libs.aether.command)
+    compileOnly(libs.aether.math)
+    testImplementation(libs.aether.math)
 
     compileOnly(libs.aether.economy)
     testImplementation(libs.aether.economy)
@@ -27,20 +42,14 @@ dependencies {
 
     testImplementation(libs.paper.api)
     testImplementation(libs.caffeine)
-    testImplementation("org.mockito:mockito-core:5.23.0")
+    testImplementation(libs.mockito.core)
     testImplementation(libs.packetevents.spigot)
-    testImplementation("io.netty:netty-buffer:4.2.16.Final")
-    testRuntimeOnly("com.zaxxer:HikariCP:6.2.1")
+    testImplementation(libs.netty.buffer)
+    testRuntimeOnly(libs.hikaricp)
     testImplementation(libs.sqlite.jdbc)
 }
 
-
-extra["aetherPluginName"] = "AetherMinions"
-extra["aetherPluginProjects"] = listOf(":api")
-
-val convention = listOf(
-    rootProject.file(".ci-aetherlib/gradle/aether-plugin-convention.gradle"),
-    rootProject.projectDir.resolve("../AetherLib/gradle/aether-plugin-convention.gradle"),
-    file(System.getProperty("user.home")).resolve(".m2/repository/com/aether/aether-bom/${libs.versions.aetherLib.get()}/aether-plugin-convention.gradle")
-).first { it.isFile }
-apply(from = convention)
+aetherPlugin {
+    pluginName.set("AetherMinions")
+    bundleProjects.set(listOf(":api"))
+}

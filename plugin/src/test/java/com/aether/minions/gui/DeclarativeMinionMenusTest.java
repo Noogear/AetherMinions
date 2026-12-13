@@ -97,6 +97,9 @@ class DeclarativeMinionMenusTest {
         for (ReactionSpec reaction : reactions) {
             switch (reaction) {
                 case ReactionSpec.ActionLine line -> out.add(line.raw());
+                case ReactionSpec.Targeted target -> collectActions(target.actions(), out);
+                case ReactionSpec.WeightedRandom random ->
+                        random.entries().forEach(entry -> collectActions(entry.actions(), out));
                 case ReactionSpec.Conditional branch -> {
                     collectActions(branch.actions(), out);
                     collectActions(branch.deny(), out);

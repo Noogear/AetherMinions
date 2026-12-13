@@ -8,7 +8,7 @@ import com.aether.economy.pricing.PricingEngineSPI;
 import com.aether.economy.pricing.PricingEngineSPI.TradeSide;
 import com.aether.item.CustomItemRegistry;
 import com.aether.minions.config.PluginConfig;
-import org.bukkit.Bukkit;
+import com.aether.runtime.hub.AetherServices;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Nullable;
@@ -44,7 +44,7 @@ public final class WorthService {
             return 0.0;
         }
         PricingEngineSPI prices = MachineDeposits.prices();
-        EconomyLedgerService ledger = Bukkit.getServer() == null ? null : Bukkit.getServicesManager().load(EconomyLedgerService.class);
+        EconomyLedgerService ledger = AetherServices.find(EconomyLedgerService.class);
         if (prices != null && ledger != null) {
             UUID sellerId = seller != null ? seller.getUniqueId() : null;
             var quote = prices.quoteSingle(TradeSide.SELL, TxChannel.MINION_AUTO, sellerId, item.asOne(), 1).orElse(null);

@@ -40,13 +40,16 @@ public final class WorthService {
     }
 
     public double unitPrice(@Nullable ItemStack item, @Nullable OfflinePlayer seller) {
+        return unitPrice(item, seller != null ? seller.getUniqueId() : null);
+    }
+
+    public double unitPrice(@Nullable ItemStack item, @Nullable UUID sellerId) {
         if (item == null || item.isEmpty()) {
             return 0.0;
         }
         PricingEngineSPI prices = MachineDeposits.prices();
         EconomyLedgerService ledger = AetherServices.find(EconomyLedgerService.class);
         if (prices != null && ledger != null) {
-            UUID sellerId = seller != null ? seller.getUniqueId() : null;
             var quote = prices.quoteSingle(TradeSide.SELL, TxChannel.MINION_AUTO, sellerId, item.asOne(), 1).orElse(null);
             if (quote != null && quote.netMinor() > 0L) {
                 CurrencySpec currency = ledger.currencies().require(quote.currency());

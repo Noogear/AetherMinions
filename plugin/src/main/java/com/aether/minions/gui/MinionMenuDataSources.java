@@ -17,6 +17,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.inventory.ItemStack;
+import org.jetbrains.annotations.Nullable;
 
 import java.time.Instant;
 import java.time.ZoneId;
@@ -69,7 +70,7 @@ final class MinionMenuDataSources implements MenuModule {
             },
             (viewer, session, snap) -> {
                 EntryData.Builder b = EntryData.builder(session)
-                    .skullOwner(Bukkit.getOfflinePlayer(snap.ownerId()))
+                    .skullOwner(resolveSkullOwner(snap.ownerId(), snap.ownerName()))
                     .attr(MenuSupport.MINION_ID, snap.id())
                     .remember(snap);
                 MenuSupport.populateSnapshotEntry(runtime, viewer.locale(), snap, b);
@@ -95,7 +96,7 @@ final class MinionMenuDataSources implements MenuModule {
             },
             (viewer, session, snap) -> {
                 EntryData.Builder b = EntryData.builder(session)
-                    .skullOwner(Bukkit.getOfflinePlayer(snap.ownerId()))
+                    .skullOwner(resolveSkullOwner(snap.ownerId(), snap.ownerName()))
                     .attr(MenuSupport.MINION_ID, snap.id())
                     .remember(snap);
                 MenuSupport.populateSnapshotEntry(runtime, viewer.locale(), snap, b);
@@ -153,12 +154,12 @@ final class MinionMenuDataSources implements MenuModule {
                 return sig.map(s -> List.copyOf(s.trustedPlayers()));
             },
             (viewer, session, uuid) -> {
-                OfflinePlayer target = Bukkit.getOfflinePlayer(uuid);
-                String name = target.getName() != null
-                    ? target.getName()
+                String cachedName = resolvePlayerName(uuid);
+                String name = cachedName != null
+                    ? cachedName
                     : runtime.config().messages().raw(viewer.locale(), "ui-labels.unknown-player");
                 return EntryData.builder(session)
-                    .skullOwner(target)
+                    .skullOwner(resolveSkullOwner(uuid, cachedName))
                     .attr(MenuSupport.TRUSTED_ID, uuid)
                     .attr(MenuSupport.TRUSTED_NAME, name)
                     .var("target", name)
@@ -279,7 +280,7 @@ final class MinionMenuDataSources implements MenuModule {
                     }
                 }
                 return EntryData.builder(session)
-                    .skullOwner(log.actorId() != null ? Bukkit.getOfflinePlayer(log.actorId()) : null)
+                    .skullOwner(log.actorId() != null ? resolveSkullOwner(log.actorId(), log.actorName()) : null)
                     .var("type", typeLabel)
                     .var("actor", log.actorName())
                     .var("detail", log.detail() != null ? log.detail() : "-")
@@ -287,6 +288,28 @@ final class MinionMenuDataSources implements MenuModule {
                     .build();
             }
         ));
+    }
+
+    private @Nullable String resolvePlayerName(UUID uuid) {
+        if (Bukkit.getServer() == null) return null;
+        var online = Bukkit.getPlayer(uuid);
+        if (online != null) return online.getName();
+        var cache = runtime.playerIdentityCache();
+        return cache != null ? cache.findName(uuid).orElse(null) : null;
+    }
+
+    private @Nullable OfflinePlayer resolveSkullOwner(UUID uuid, @Nullable String knownName) {
+        if (Bukkit.getServer() == null) return null;
+        var online = Bukkit.getPlayer(uuid);
+        if (online != null) return online;
+        String name = (knownName != null && !knownName.isBlank()) ? knownName : resolvePlayerName(uuid);
+        if (name != null && !name.isBlank()) {
+            OfflinePlayer cached = Bukkit.getOfflinePlayerIfCached(name);
+            if (cached != null && uuid.equals(cached.getUniqueId())) {
+                return cached;
+            }
+        }
+        return null;
     }
 
     private record SkinOption(String id, CosmeticsConfig.SkinEntry entry, boolean selected) {

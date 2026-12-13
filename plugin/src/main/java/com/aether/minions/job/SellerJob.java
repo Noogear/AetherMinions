@@ -43,8 +43,7 @@ public final class SellerJob implements JobStrategy {
         }
 
         if (!actor.tryBeginRegionJob()) return;
-        OfflinePlayer seller = Bukkit.getOfflinePlayer(snapshot.ownerId());
-        actor.sellAllStorage(snapshot.id(), snapshot.displayName(), seller).whenComplete((internal, failure) -> {
+        actor.sellAllStorage(snapshot.id(), snapshot.displayName(), snapshot.ownerId()).whenComplete((internal, failure) -> {
             if (failure != null) {
                 actor.finishRegionJob();
                 return;
@@ -65,7 +64,7 @@ public final class SellerJob implements JobStrategy {
                     }
                     Player online = Bukkit.getPlayer(snapshot.ownerId());
                     var plan = world == null ? RegionJobSupport.ChestSalePlan.EMPTY : RegionJobSupport.quoteLinkedChest(
-                            services, world, snapshot.linkedChest(), online, job, online != null ? online : seller);
+                            services, world, snapshot.linkedChest(), online, job, snapshot.ownerId());
                     if (plan.entries().isEmpty()) {
                         if (!plan.invalidated() && chestRev >= 0L) {
                             actor.markLinkedChestUnsellable(chestRev, cfgRev);

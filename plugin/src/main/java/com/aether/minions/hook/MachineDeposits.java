@@ -104,7 +104,7 @@ public final class MachineDeposits {
         } else if (fallbackWorth != null) {
             double total = 0.0;
             for (MarginalItem item : items) {
-                double unit = fallbackWorth.unitPrice(item.prototype(), null);
+                double unit = fallbackWorth.unitPrice(item.prototype(), (UUID) null);
                 if (unit > 0.0 && Double.isFinite(unit)) {
                     total += unit * item.quantity();
                 }

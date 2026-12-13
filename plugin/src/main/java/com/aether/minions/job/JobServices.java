@@ -115,4 +115,26 @@ public interface JobServices {
     default @Nullable com.aether.minions.runtime.SellNotifierService sellNotifier() {
         return null;
     }
+
+    default @Nullable com.aether.runtime.tx.TransactionGate transactions() {
+        return null;
+    }
+
+    default @Nullable com.aether.runtime.PlayerIdentityCache playerIdentityCache() {
+        return null;
+    }
+
+    default boolean syncToolWear(UUID id, @Nullable org.bukkit.inventory.ItemStack previous,
+                                 @Nullable org.bukkit.inventory.ItemStack updated) {
+        return true;
+    }
+
+    default void scheduleSaleRetry(MinionActor actor, @Nullable UUID island, long seconds, long generation) {
+    }
+
+    default void cancelSaleRetry(UUID minionId) {
+    }
+
+    default void invalidatePlayerPapiCaches(UUID ownerId) {
+    }
 }

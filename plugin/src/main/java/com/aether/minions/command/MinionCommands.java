@@ -151,7 +151,7 @@ public final class MinionCommands {
         @Perm("aetherminions.admin.inspect")
         public void testDelay(CommandSender sender, String gate, int millis) {
             boolean applied = (gate.equals("minions:upgrade") || gate.equals("minions:storage-sale"))
-                && com.aether.minions.actor.MinionActor.TRANSACTIONS.setTestDelay(gate, millis);
+                && runtime.transactions().setTestDelay(gate, millis);
             runtime.config().messages().send(sender,
                 applied ? "command.test-delay-set" : "command.test-delay-invalid",
                 com.aether.text.TagArgs.of("gate", gate));
@@ -240,10 +240,16 @@ public final class MinionCommands {
         @Sub(value = "reload", category = "admin", desc = "command.desc.admin-reload")
         @Perm("aetherminions.admin.reload")
         public Reply reload(CommandSender sender) {
-            runtime.reloadAll();
-            return Reply.of("admin.reloaded",
-                "jobs", runtime.config().jobs().size(),
-                "skins", runtime.config().skins().size());
+            return switch (runtime.reloadAll()) {
+                case com.aether.kernel.ReloadReport.Success _ -> Reply.of("admin.reloaded",
+                    "jobs", runtime.config().jobs().size(),
+                    "skins", runtime.config().skins().size());
+                case com.aether.kernel.ReloadReport.AlreadyRunning _ -> Reply.error("common.error");
+                case com.aether.kernel.ReloadReport.Failure fail -> {
+                    plugin.getSLF4JLogger().warn("Reload failed in module {}: {}", fail.failedModuleId(), fail.message(), fail.cause());
+                    yield Reply.error("common.error");
+                }
+            };
         }
 
         @Sub(value = "stats", category = "inspect", desc = "command.desc.admin-stats")

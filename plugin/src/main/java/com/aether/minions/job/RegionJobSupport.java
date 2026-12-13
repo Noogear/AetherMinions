@@ -285,11 +285,10 @@ public final class RegionJobSupport {
         boolean effectiveAutoSell = level.autoSell()
             || UpgradeModuleService.hasAutoSell(snapshot);
         if (effectiveAutoSell && gameplay.sellBeforeChest() && services.worth().available() && Bukkit.getServer() != null) {
-            OfflinePlayer seller = owner != null ? owner : Bukkit.getOfflinePlayer(snapshot.ownerId());
             WorthService worth = services.worth();
             List<ItemStack> unsold = new ArrayList<>();
             for (ItemStack stack : working) {
-                double unit = worth.unitPrice(stack, seller);
+                double unit = worth.unitPrice(stack, snapshot.ownerId());
                 if (unit > 0.0) {
                     preSaleItems.add(stack);
                     preSoldCount += stack.getAmount();
@@ -425,7 +424,7 @@ public final class RegionJobSupport {
         @Nullable BlockPos chestPos,
         @Nullable Player owner,
         JobSpec job,
-        OfflinePlayer seller
+        @Nullable UUID sellerId
     ) {
         if (chestPos == null || !world.getName().equalsIgnoreCase(chestPos.world())) {
             return ChestSalePlan.EMPTY;
@@ -452,7 +451,7 @@ public final class RegionJobSupport {
                     if (!protection.canOpenContainer(owner, chestBlock, BlockFace.UP)) {
                         return ChestSalePlan.EMPTY;
                     }
-                } else if (seller != null && !protection.canOpenContainerOffline(seller.getUniqueId(), chestLoc)) {
+                } else if (sellerId != null && !protection.canOpenContainerOffline(sellerId, chestLoc)) {
                     return ChestSalePlan.EMPTY;
                 }
             }
@@ -460,7 +459,7 @@ public final class RegionJobSupport {
 
         WorthService worth = services.worth();
         if (isAetherChest) {
-            return AetherChestsBridge.quoteContents(chestLoc, job, seller, worth);
+            return AetherChestsBridge.quoteContents(chestLoc, job, sellerId, worth);
         }
 
         if (!(chestBlock.getState(false) instanceof Container container)) {
@@ -472,7 +471,7 @@ public final class RegionJobSupport {
             ItemStack stack = inv.getItem(index);
             if (stack == null || stack.getType().isAir() || stack.getAmount() <= 0
                     || !job.isTargetAllowed(stack.getType().name())) continue;
-            double gross = worth.unitPrice(stack, seller) * stack.getAmount();
+            double gross = worth.unitPrice(stack, sellerId) * stack.getAmount();
             if (gross <= 0 || !Double.isFinite(gross)) continue;
             int slot = index;
             int qty = stack.getAmount();

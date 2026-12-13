@@ -1,67 +1,33 @@
 package com.aether.minions.actor;
-import com.aether.item.GuiItemSpec;
-import com.aether.minions.api.appearance.MinionSkinSpec;
-import com.aether.hook.skin.SkinSource;
-import com.aether.minions.api.event.MinionFeedEvent;
+
+import com.aether.item.InventoryDrops;
 import com.aether.minions.api.event.MinionSellEvent;
 import com.aether.minions.api.event.MinionUpgradeEvent;
-import com.aether.minions.api.event.MinionWorkCompleteEvent;
-import com.aether.runtime.spatial.BlockPos;
-import com.aether.minions.api.model.EntityModelType;
-import com.aether.minions.api.model.MinionFacing;
-import com.aether.minions.api.model.MinionLogEntry;
 import com.aether.minions.api.model.MinionLogType;
-import com.aether.minions.api.model.MinionSettings;
-import com.aether.minions.api.model.MinionSnapshot;
 import com.aether.minions.api.model.MinionStorageEntry;
-import com.aether.minions.api.model.MinionUpgradeEntry;
-import com.aether.minions.job.ToolSupport;
-import com.aether.common.metrics.SlidingWindowCounter;
-import com.aether.common.format.NumberFormatUtil;
-import io.github.retrooper.packetevents.util.SpigotConversionUtil;
-import com.aether.packet.PacketItemFactory;
-import com.aether.hook.skin.SkinService;
 import com.aether.minions.config.JobBehaviorSpec;
 import com.aether.minions.config.JobSpec;
-import com.aether.minions.config.MainConfig;
-import com.aether.config.paper.MessageBundle;
-import com.aether.minions.config.MinionPoseSpec;
-import com.aether.minions.config.PluginConfig;
-import com.aether.minions.job.JobServices;
 import com.aether.minions.hook.MachineDeposits;
-import com.aether.minions.job.JobStrategy;
 import com.aether.minions.job.RegionJobSupport;
-import com.aether.packet.EntityIdAllocator;
-import com.aether.minions.packet.MinionSceneNode;
-import com.aether.packet.PacketInteractionRouter;
-import com.aether.item.InventoryDrops;
 import com.aether.minions.storage.MinionStorage;
-import com.github.retrooper.packetevents.protocol.player.EquipmentSlot;
-import com.github.retrooper.packetevents.protocol.player.UserProfile;
-import com.github.retrooper.packetevents.wrapper.PacketWrapper;
-import net.kyori.adventure.text.Component;
-import org.bukkit.Bukkit;
 import org.bukkit.Material;
-import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Nullable;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.Executor;
-import java.util.function.BooleanSupplier;
-import java.text.DecimalFormat;
+
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.EnumMap;
-import java.util.LinkedHashSet;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.ThreadLocalRandom;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.Consumer;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.function.BooleanSupplier;
+import java.util.function.Function;
+import java.util.logging.Level;
 
 /**
  * Storage, smelting, selling, and upgrade operations extracted from {@link MinionActor}.
@@ -71,9 +37,9 @@ final class MinionStorageAndEconomyOps {
     private final MinionActor actor;
     public static final String SALE_GATE = "minions:storage-sale";
     public static final String UPGRADE_GATE = "minions:upgrade";
-    private static final java.time.Duration LEASE = java.time.Duration.ofSeconds(15);
+    private static final Duration LEASE = Duration.ofSeconds(15);
     private int pendingPayouts;
-    private final java.util.EnumMap<Material, Integer> plainStorageIndex = new java.util.EnumMap<>(Material.class);
+    private final EnumMap<Material, Integer> plainStorageIndex = new EnumMap<>(Material.class);
 
     void rebuildStorageIndex() {
         plainStorageIndex.clear();
@@ -85,7 +51,7 @@ final class MinionStorageAndEconomyOps {
         }
     }
 
-    boolean storageSalePending() { return MinionActor.TRANSACTIONS.active(SALE_GATE, actor.id.toString()); }
+    boolean storageSalePending() { return actor.transactions().active(SALE_GATE, actor.id.toString()); }
     boolean payoutPending() { return pendingPayouts != 0; }
 
     MinionStorageAndEconomyOps(MinionActor actor) {
@@ -218,21 +184,22 @@ final class MinionStorageAndEconomyOps {
     }
 
     public CompletableFuture<MinionActor.SellSummary> sellStorage(
-            @Nullable UUID entryId, UUID actorId, String actorName, OfflinePlayer seller) {
+            @Nullable UUID entryId, UUID actorId, String actorName, @Nullable UUID sellerId) {
         JobSpec job = actor.resolveJobSpec();
         if (storageSalePending() || !actor.reviewEscrow.isEmpty() || job == null || actor.storage.isEmpty()) {
             return CompletableFuture.completedFuture(MinionActor.SellSummary.EMPTY);
         }
         JobSpec.JobLevelSpec level = job.levelConfig(actor.level);
         boolean filter = !"slayer".equalsIgnoreCase(job.strategy()) && !"spawner".equalsIgnoreCase(job.strategy());
-        Map<UUID, Integer> quantities = new java.util.HashMap<>();
+        UUID effectiveSellerId = sellerId != null ? sellerId : actor.ownerId;
+        Map<UUID, Integer> quantities = new HashMap<>();
         var reserved = new ArrayList<com.aether.economy.pricing.PricingEngineSPI.MarginalItem>();
         int sold = 0;
         double gross = 0;
         for (var entry : actor.storage) {
             if (entryId != null && !entryId.equals(entry.entryId())
                     || filter && !job.isTargetAllowed(entry.prototype().getType().name())) continue;
-            double price = actor.services.worth().unitPrice(entry.prototype(), seller);
+            double price = actor.services.worth().unitPrice(entry.prototype(), effectiveSellerId);
             if (price <= 0 || !Double.isFinite(price)) continue;
             quantities.put(entry.entryId(), entry.amount());
             reserved.add(new com.aether.economy.pricing.PricingEngineSPI.MarginalItem(
@@ -241,12 +208,12 @@ final class MinionStorageAndEconomyOps {
             gross += price * entry.amount();
         }
         if (quantities.isEmpty()) return CompletableFuture.completedFuture(MinionActor.SellSummary.EMPTY);
-        var permit = MinionActor.TRANSACTIONS.tryAcquire(SALE_GATE, actor.id.toString(), LEASE).orElse(null);
+        var permit = actor.transactions().tryAcquire(SALE_GATE, actor.id.toString(), LEASE).orElse(null);
         if (permit == null) return CompletableFuture.completedFuture(MinionActor.SellSummary.EMPTY);
         int itemCount = sold;
         double total = gross;
         var payout = new CompletableFuture<MinionActor.SellSummary>();
-        var delay = MinionActor.TRANSACTIONS.testDelay(SALE_GATE);
+        var delay = actor.transactions().testDelay(SALE_GATE);
         onShard(delay, ignored -> {
             if (!permit.beginSettlement()) {
                 payout.complete(MinionActor.SellSummary.EMPTY);
@@ -285,7 +252,7 @@ final class MinionStorageAndEconomyOps {
             Player player, Executor global, BooleanSupplier stillActive) {
         JobSpec job = actor.resolveJobSpec();
         if (job == null) return upgradeFailure("common.job-missing");
-        if (MinionActor.TRANSACTIONS.active(UPGRADE_GATE, actor.id.toString())) return upgradeFailure("upgrade.in-progress");
+        if (actor.transactions().active(UPGRADE_GATE, actor.id.toString())) return upgradeFailure("upgrade.in-progress");
         JobSpec.JobLevelSpec next = job.nextLevelConfig(actor.level);
         if (next == null) return upgradeFailure("upgrade.max-level");
         if (!stillActive.getAsBoolean()) return upgradeFailure("upgrade.changed");
@@ -293,9 +260,9 @@ final class MinionStorageAndEconomyOps {
         int previous = actor.level;
         if (price <= 0) return CompletableFuture.completedFuture(commitUpgrade(player, next, previous, 0));
 
-        var permit = MinionActor.TRANSACTIONS.tryAcquire(UPGRADE_GATE, actor.id.toString(), LEASE).orElse(null);
+        var permit = actor.transactions().tryAcquire(UPGRADE_GATE, actor.id.toString(), LEASE).orElse(null);
         if (permit == null) return upgradeFailure("upgrade.in-progress");
-        var debit = MinionActor.TRANSACTIONS.testDelay(UPGRADE_GATE).thenCompose(ignored ->
+        var debit = actor.transactions().testDelay(UPGRADE_GATE).thenCompose(ignored ->
                 stillActive.getAsBoolean() && permit.active() ? MachineDeposits.beginUpgrade(
                         actor.services, player, actor.ownerId, actor.position, price, global)
                         : CompletableFuture.completedFuture(null));
@@ -410,8 +377,7 @@ final class MinionStorageAndEconomyOps {
     }
 
     CompletableFuture<List<ItemStack>> sellDirectStacksReturningRemainder(List<ItemStack> stacks, JobSpec.JobLevelSpec lv) {
-        OfflinePlayer seller = Bukkit.getServer() != null ? Bukkit.getOfflinePlayer(actor.ownerId) : null;
-        if (seller == null || !actor.services.worth().available()) {
+        if (!actor.services.worth().available()) {
             return CompletableFuture.completedFuture(stacks);
         }
         double gross = 0.0;
@@ -422,7 +388,7 @@ final class MinionStorageAndEconomyOps {
             if (s == null || s.getType() == Material.AIR || s.getAmount() <= 0) {
                 continue;
             }
-            double unit = actor.services.worth().unitPrice(s, seller);
+            double unit = actor.services.worth().unitPrice(s, actor.ownerId);
             if (unit > 0.0) {
                 held.add(s);
                 itemsSold += s.getAmount();
@@ -481,8 +447,8 @@ final class MinionStorageAndEconomyOps {
         return new MinionActor.SellSummary(itemsSold, gross, net, taxPct);
     }
 
-    private <T, R> CompletableFuture<R> onShard(
-            CompletableFuture<T> stage, java.util.function.Function<T, R> action) {
+    <T, R> CompletableFuture<R> onShard(
+            CompletableFuture<T> stage, Function<T, R> action) {
         return stage.thenApplyAsync(action, actor.shard()::execute);
     }
 

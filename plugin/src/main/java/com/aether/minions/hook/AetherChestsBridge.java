@@ -103,7 +103,7 @@ public final class AetherChestsBridge {
                 .toList());
     }
 
-    public static ChestSalePlan quoteContents(Location location, JobSpec job, OfflinePlayer seller, WorthService worth) {
+    public static ChestSalePlan quoteContents(Location location, JobSpec job, @Nullable java.util.UUID sellerId, WorthService worth) {
         AetherChest chest = resolveRawChest(location);
         if (chest == null) return ChestSalePlan.INVALIDATED;
         AetherChest backing = resolveValidBacking(chest);
@@ -118,7 +118,7 @@ public final class AetherChestsBridge {
 
             int count = amount.min(BigInteger.valueOf(MAX_STORAGE_SELL_BATCH)).intValue();
             ItemStack proto = stored.asOne();
-            double gross = worth.unitPrice(proto, seller) * count;
+            double gross = worth.unitPrice(proto, sellerId) * count;
             if (gross <= 0 || !Double.isFinite(gross)) return ChestSalePlan.EMPTY;
             entries.add(new SaleEntry(proto, count, gross, () -> storage.withdrawStrictly(proto, count) == count));
         } else if (backing instanceof RegularChest regular) {
@@ -133,7 +133,7 @@ public final class AetherChestsBridge {
                     if (stack == null || stack.getType().isAir() || stack.getAmount() <= 0
                             || !job.isTargetAllowed(stack.getType().name())) continue;
                     int qty = stack.getAmount();
-                    double gross = worth.unitPrice(stack, seller) * qty;
+                    double gross = worth.unitPrice(stack, sellerId) * qty;
                     if (gross <= 0 || !Double.isFinite(gross)) continue;
                     int slot = i;
                     int pageNumber = pageIndex;

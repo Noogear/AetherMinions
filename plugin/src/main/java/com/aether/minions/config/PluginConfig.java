@@ -150,6 +150,17 @@ public final class PluginConfig {
             .build();
     }
 
+    private record DerivedCaches(
+        Map<String, JobSpec> jobsMap,
+        List<Suggest.Item> jobSuggestions,
+        Map<Material, Material> smeltMap,
+        EconomyConfig.CompiledWorthTable worthTable,
+        NumberFormatter numberFormatter,
+        Map<String, MinionAnimationSpec.CompiledAnimation> compiledAnimations,
+        Map<String, MinionSkinSpec> skinSpecs,
+        Map<String, CosmeticsConfig.SkinEntry> skinEntries
+    ) {}
+
     public synchronized ConfigDiagnostics reload() {
         ConfigDiagnostics combined = new ConfigDiagnostics();
         ReloadResult<MainConfig> m = mainHandle.reload();
@@ -168,26 +179,67 @@ public final class PluginConfig {
         combined.addAll(msg.diagnostics());
         combined.addAll(menus.diagnostics());
 
-        rebuildDerivedCaches(combined);
+        applyDerivedCaches(buildDerivedCaches(combined));
         UpgradeModuleService.applyConfig(upgradesHandle.get());
         moduleSuggestions = new ConcurrentHashMap<>();
         revision.incrementAndGet();
         return combined;
     }
 
+    /**
+     * Two-phase reload hook for {@link com.aether.kernel.ReloadCoordinator}.
+     * Stage 1 validates every config handle and compiles derived caches; if any fatal diagnostic
+     * occurs, Stage 1 throws before live derived references are swapped.
+     */
+    public synchronized com.aether.kernel.ReloadPrepared prepareReload() {
+        ConfigDiagnostics combined = new ConfigDiagnostics();
+        ReloadResult<MainConfig> m = mainHandle.reload();
+        ReloadResult<EconomyConfig> eco = economyHandle.reload();
+        ReloadResult<CosmeticsConfig> cos = cosmeticsHandle.reload();
+        ReloadResult<UpgradesConfig> up = upgradesHandle.reload();
+        var msg = messageService.reload();
+        ReloadResult<Map<String, MenuSpec>> menus = menusDirectory.reload();
+
+        combined.addAll(m.diagnostics());
+        combined.addAll(eco.diagnostics());
+        combined.addAll(cos.diagnostics());
+        combined.addAll(up.diagnostics());
+        combined.addAll(msg.diagnostics());
+        combined.addAll(menus.diagnostics());
+
+        DerivedCaches nextCaches = buildDerivedCaches(combined);
+        if (combined.hasErrors()) {
+            throw new IllegalStateException("Config reload validation failed: " + combined.formatAll());
+        }
+        String normalizedLocale = AetherDataLayout.normalizeLocale(mainHandle.get().locale());
+        UpgradesConfig nextUpgrades = upgradesHandle.get();
+        return com.aether.kernel.ReloadPrepared.of(() -> {
+            messageService.setDefaultLocale(Locale.forLanguageTag(normalizedLocale.replace('_', '-')));
+            applyDerivedCaches(nextCaches);
+            UpgradeModuleService.applyConfig(nextUpgrades);
+            moduleSuggestions = new ConcurrentHashMap<>();
+            revision.incrementAndGet();
+        }, () -> {});
+    }
+
     private void rebuildDerivedCaches(ConfigDiagnostics diagnostics) {
+        applyDerivedCaches(buildDerivedCaches(diagnostics));
+    }
+
+    private DerivedCaches buildDerivedCaches(ConfigDiagnostics diagnostics) {
         MainConfig m = mainHandle.get();
         EconomyConfig eco = economyHandle.get();
         CosmeticsConfig cos = cosmeticsHandle.get();
 
-        this.jobsMap = jobLoader.loadAll(m.balance(), diagnostics);
-        this.jobSuggestions = jobsMap.values().stream()
+        Map<String, JobSpec> nextJobs = jobLoader.loadAll(m.balance(), diagnostics);
+        List<Suggest.Item> nextJobSuggestions = nextJobs.values().stream()
             .map(job -> Suggest.mm(job.id(), job.translatedName())).toList();
 
-        this.smeltMap = eco.compileSmeltMap(diagnostics);
-        this.worthTable = eco.compileWorthTable(diagnostics);
-        this.numberFormatter = NumberFormatter.of(m.numberFormatting());
-        this.compiledAnimations = cos.compileAnimations(m.performance().animationFrameStepTicks());
+        Map<Material, Material> nextSmelt = eco.compileSmeltMap(diagnostics);
+        EconomyConfig.CompiledWorthTable nextWorth = eco.compileWorthTable(diagnostics);
+        NumberFormatter nextFormatter = NumberFormatter.of(m.numberFormatting());
+        Map<String, MinionAnimationSpec.CompiledAnimation> nextAnims =
+            cos.compileAnimations(m.performance().animationFrameStepTicks());
 
         Map<String, MinionSkinSpec> nextSpecs = new LinkedHashMap<>();
         Map<String, CosmeticsConfig.SkinEntry> nextEntries = new LinkedHashMap<>();
@@ -196,8 +248,27 @@ public final class PluginConfig {
             nextSpecs.put(key, e.getValue().toApiSpec(key));
             nextEntries.put(key, e.getValue());
         }
-        this.skinSpecs = Collections.unmodifiableMap(nextSpecs);
-        this.skinEntries = Collections.unmodifiableMap(nextEntries);
+        return new DerivedCaches(
+            nextJobs,
+            nextJobSuggestions,
+            nextSmelt,
+            nextWorth,
+            nextFormatter,
+            nextAnims,
+            Collections.unmodifiableMap(nextSpecs),
+            Collections.unmodifiableMap(nextEntries)
+        );
+    }
+
+    private void applyDerivedCaches(DerivedCaches next) {
+        this.jobsMap = next.jobsMap();
+        this.jobSuggestions = next.jobSuggestions();
+        this.smeltMap = next.smeltMap();
+        this.worthTable = next.worthTable();
+        this.numberFormatter = next.numberFormatter();
+        this.compiledAnimations = next.compiledAnimations();
+        this.skinSpecs = next.skinSpecs();
+        this.skinEntries = next.skinEntries();
     }
 
     public List<Suggest.Item> jobSuggestions() { return jobSuggestions; }

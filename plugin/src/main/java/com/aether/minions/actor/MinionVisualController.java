@@ -393,14 +393,23 @@ final class MinionVisualController {
         this.lastExternalValues = null;
     }
 
-    private OfflinePlayer resolveOwnerCached() {
+    private @Nullable OfflinePlayer resolveOwnerCached() {
         Player online = Bukkit.getPlayer(actor.ownerId);
         if (online != null) return online;
         OfflinePlayer cached = this.cachedOwner;
         if (cached != null) return cached;
-        OfflinePlayer resolved = Bukkit.getOfflinePlayer(actor.ownerId);
-        this.cachedOwner = resolved;
-        return resolved;
+        var identityCache = actor.services.playerIdentityCache();
+        String cachedName = identityCache != null
+            ? identityCache.findName(actor.ownerId).orElse(actor.ownerName)
+            : actor.ownerName;
+        if (cachedName != null && !cachedName.isBlank()) {
+            OfflinePlayer byName = Bukkit.getOfflinePlayerIfCached(cachedName);
+            if (byName != null && actor.ownerId.equals(byName.getUniqueId())) {
+                this.cachedOwner = byName;
+                return byName;
+            }
+        }
+        return null;
     }
 
     private String buildLocalFingerprint(PluginConfig cfg) {
@@ -464,7 +473,7 @@ final class MinionVisualController {
         var msgs = actor.services.config().messages();
         if (!actor.reviewEscrow.isEmpty()) return msgs.raw("ui-labels.status-review-locked");
         if (actor.recoveryRequired()) return msgs.raw("ui-labels.status-recovery-locked");
-        if (actor.saleStatusKey != null) return msgs.raw(actor.saleStatusKey);
+        if (actor.saleStatusKey() != null) return msgs.raw(actor.saleStatusKey());
         if (!actor.settings.working()) return msgs.raw("ui-labels.status-paused");
         if (!actor.services.config().main().gameplay().disableHunger() && actor.hunger <= 0) {
             return msgs.raw("ui-labels.status-hungry");

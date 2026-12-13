@@ -2,7 +2,7 @@ package com.aether.minions.gui;
 
 import com.aether.config.paper.MessageBundle;
 import com.aether.economy.ledger.TxChannel;
-import com.aether.gui.menu.ActionResult;
+import com.aether.action.ActionResult;
 import com.aether.gui.menu.MenuRegistry;
 import com.aether.minions.actor.MinionActor;
 import com.aether.minions.api.model.MinionSnapshot;
@@ -132,7 +132,7 @@ final class MinionSettingsAndCosmeticsActions {
             actor.shard().execute(() -> actor.removeTrusted(player.getUniqueId(), player.getName(), targetId, targetName));
             runtime.config().messages().send(player, "trust.removed", MessageBundle.unparsed("target", targetName));
             runtime.config().playSound(player, "trust-removed");
-            return ActionResult.OK;
+            return ActionResult.CONTINUE;
         }, MenuSupport.MINION_ACTOR, MenuSupport.TRUSTED_ID, MenuSupport.TRUSTED_NAME);
 
         registry.registerAction("add-user", ctx -> {
@@ -200,7 +200,7 @@ final class MinionSettingsAndCosmeticsActions {
             actor.shard().execute(() -> actor.applySkin(player.getUniqueId(), player.getName(), skinId));
             runtime.config().messages().send(player, "setting.skin-changed", MessageBundle.parsed("skin", skin.displayName()));
             runtime.config().playSound(player, "skin-changed");
-            return ActionResult.OK;
+            return ActionResult.CONTINUE;
         }, MenuSupport.MINION_ACTOR, MenuSupport.SKIN_ID, MenuSupport.SKIN_ENTRY);
 
         registry.registerAction("reset-skin", ctx -> {
@@ -234,7 +234,7 @@ final class MinionSettingsAndCosmeticsActions {
             String display = pEntry != null ? pEntry.effectiveDisplayName() : particleName;
             runtime.config().messages().send(player, "setting.particle-changed", MessageBundle.parsed("particle", display));
             runtime.config().playSound(player, "particle-changed");
-            return ActionResult.OK;
+            return ActionResult.CONTINUE;
         }, MenuSupport.MINION_ACTOR, MenuSupport.PARTICLE_NAME);
 
         registry.registerAction("preview-particle", ctx -> {
@@ -252,7 +252,7 @@ final class MinionSettingsAndCosmeticsActions {
             String display = pEntry != null ? pEntry.effectiveDisplayName() : particleName;
             runtime.config().messages().send(player, "setting.particle-previewed", MessageBundle.parsed("particle", display));
             runtime.config().playSound(player, "particle-preview");
-            return ActionResult.OK;
+            return ActionResult.CONTINUE;
         }, MenuSupport.MINION_ACTOR, MenuSupport.PARTICLE_NAME);
     }
 }

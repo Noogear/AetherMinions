@@ -3,7 +3,7 @@ package com.aether.minions.gui;
 import com.aether.config.paper.MessageBundle;
 import com.aether.economy.ledger.TxChannel;
 import com.aether.gui.inventory.GuiVirtualInventory;
-import com.aether.gui.menu.ActionResult;
+import com.aether.action.ActionResult;
 import com.aether.gui.menu.GuiWindow;
 import com.aether.gui.menu.MenuRegistry;
 import com.aether.item.InventoryDrops;
@@ -73,7 +73,7 @@ final class MinionControlActions {
             actor.shard().execute(() -> actor.updateHunger(snap.maxHunger(), true, player.getUniqueId()));
             runtime.config().messages().send(player, "feed.money", MessageBundle.unparsed("price", runtime.config().formatMoney(price)));
             runtime.config().playSound(player, "minion-fed");
-            return ActionResult.OK;
+            return ActionResult.CONTINUE;
         }, MenuSupport.MINION_ACTOR);
 
         registry.registerAction("rotate", ctx -> {
@@ -174,7 +174,7 @@ final class MinionControlActions {
                 MessageBundle.unparsed("hunger", String.valueOf(nextHunger))
             );
             runtime.config().playSound(player, "minion-fed");
-            return ActionResult.OK;
+            return ActionResult.CONTINUE;
         }, MenuSupport.MINION_ACTOR, MenuSupport.FEED_TRAY);
     }
 

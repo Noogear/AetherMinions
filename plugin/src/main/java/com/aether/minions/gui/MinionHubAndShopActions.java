@@ -2,7 +2,7 @@ package com.aether.minions.gui;
 
 import com.aether.config.paper.MessageBundle;
 import com.aether.economy.ledger.TxChannel;
-import com.aether.gui.menu.ActionResult;
+import com.aether.action.ActionResult;
 import com.aether.gui.menu.MenuRegistry;
 import com.aether.item.InventoryDrops;
 import com.aether.minions.config.JobSpec;
@@ -48,7 +48,7 @@ final class MinionHubAndShopActions {
                 return ActionResult.FAIL;
             }
             engine.openHubMenu(ctx.player(), tab, "admin".equals(tab), null, null, ctx.window());
-            return ActionResult.OK;
+            return ActionResult.CONTINUE;
         });
         registry.registerAction("open:my-minions", ctx -> { engine.openMyMinionsMenu(ctx.player(), ctx.window()); });
         registry.registerAction("open:shop", ctx -> { engine.openShopMenu(ctx.player(), ctx.window()); });
@@ -61,7 +61,7 @@ final class MinionHubAndShopActions {
                 return ActionResult.FAIL;
             }
             engine.openAdminMinionsMenu(viewer, ctx.window());
-            return ActionResult.OK;
+            return ActionResult.CONTINUE;
         });
 
         registry.registerAction("open:storage", ctx -> { engine.openStorageMenu(ctx.player(), ctx.require(MenuSupport.MINION_ACTOR).id(), ctx.window()); }, MenuSupport.MINION_ACTOR);
@@ -92,7 +92,7 @@ final class MinionHubAndShopActions {
                 return ActionResult.FAIL;
             }
             engine.openMinionMenu(viewer, ctx.require(MenuSupport.MINION_ID), ctx.window());
-            return ActionResult.OK;
+            return ActionResult.CONTINUE;
         }, MenuSupport.MINION_ID);
 
         registry.registerAction("teleport-minion", ctx -> {
@@ -126,7 +126,7 @@ final class MinionHubAndShopActions {
                 MessageBundle.unparsed("price", runtime.config().formatMoney(price))
             );
             runtime.config().playSound(player, "purchased");
-            return ActionResult.OK;
+            return ActionResult.CONTINUE;
         }, MenuSupport.SHOP_JOB);
     }
 }

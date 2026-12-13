@@ -2,7 +2,7 @@ package com.aether.minions.gui;
 
 import com.aether.config.paper.MessageBundle;
 import com.aether.economy.ledger.TxChannel;
-import com.aether.gui.menu.ActionResult;
+import com.aether.action.ActionResult;
 import com.aether.gui.menu.MenuRegistry;
 import com.aether.gui.menu.MutableAetherSignal;
 import com.aether.minions.actor.MinionActor;
@@ -98,7 +98,7 @@ final class MinionBulkActions {
                     if (refreshSig != null) refreshSig.set(refreshSig.get() + 1);
                 }, null)
             );
-            return ActionResult.OK;
+            return ActionResult.CONTINUE;
         });
 
         registry.registerAction("batch-collect-exp", ctx -> {
@@ -158,7 +158,7 @@ final class MinionBulkActions {
                     if (refreshSig != null) refreshSig.set(refreshSig.get() + 1);
                 }, null)
             );
-            return ActionResult.OK;
+            return ActionResult.CONTINUE;
         });
 
         registry.registerAction("batch-toggle-working", ctx -> {
@@ -204,7 +204,7 @@ final class MinionBulkActions {
                     if (refreshSig != null) refreshSig.set(refreshSig.get() + 1);
                 }, null)
             );
-            return ActionResult.OK;
+            return ActionResult.CONTINUE;
         });
     }
 }

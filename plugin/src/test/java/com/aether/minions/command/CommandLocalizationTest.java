@@ -3,6 +3,8 @@ package com.aether.minions.command;
 import com.aether.command.annotation.Sub;
 import com.aether.command.bridge.AetherCommandBridge;
 import com.aether.config.core.ConfigManager;
+import com.aether.config.diagnostic.ConfigDiagnostics;
+import com.aether.config.node.ConfigNode;
 import com.aether.config.paper.MessageBundle;
 import com.aether.config.yaml.YamlFormat;
 import com.aether.minions.config.MainConfig;
@@ -13,7 +15,6 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import net.kyori.adventure.text.Component;
-import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -34,17 +35,17 @@ class CommandLocalizationTest {
     @Test
     void everySubcommandHasAKeyInBothBundledLanguages() throws Exception {
         for (String lang : List.of("lang/en_US.yml", "lang/zh_CN.yml")) {
-            var yaml = new YamlConfiguration();
+            ConfigNode.MapNode yaml;
             try (var input = new InputStreamReader(Objects.requireNonNull(getClass().getResourceAsStream("/" + lang)),
                     StandardCharsets.UTF_8)) {
-                yaml.load(input);
+                yaml = YamlFormat.create().parse(lang, input, new ConfigDiagnostics());
             }
             for (Class<?> type : List.of(MinionCommands.PlayerCommands.class, MinionCommands.AdminCommands.class)) {
                 for (var method : type.getDeclaredMethods()) {
                     Sub sub = method.getAnnotation(Sub.class);
                     if (sub != null) {
                         assertTrue(sub.desc().matches("command\\.desc\\.[a-z0-9-]+"), method::toString);
-                        assertTrue(yaml.isString(sub.desc()), () -> lang + " is missing " + sub.desc());
+                        assertTrue(isYamlString(yaml, sub.desc()), () -> lang + " is missing " + sub.desc());
                     }
                 }
             }
@@ -97,5 +98,14 @@ class CommandLocalizationTest {
             assertTrue(moduleError.contains("missing"), moduleError);
             assertFalse(moduleError.contains("AetherMinions") || moduleError.contains("<"), moduleError);
         }
+    }
+
+    private static boolean isYamlString(ConfigNode.MapNode root, String dotPath) {
+        ConfigNode cur = root;
+        for (String seg : dotPath.split("\\.")) {
+            if (!(cur instanceof ConfigNode.MapNode m)) return false;
+            cur = m.child(seg);
+        }
+        return cur instanceof ConfigNode.ScalarNode s && s.value() instanceof String;
     }
 }

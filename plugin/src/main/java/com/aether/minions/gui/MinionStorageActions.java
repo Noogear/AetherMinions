@@ -1,7 +1,7 @@
 package com.aether.minions.gui;
 
 import com.aether.config.paper.MessageBundle;
-import com.aether.gui.menu.ActionResult;
+import com.aether.action.ActionResult;
 import com.aether.gui.menu.MenuRegistry;
 import com.aether.item.InventoryDrops;
 import com.aether.minions.actor.MinionActor;
@@ -52,7 +52,7 @@ final class MinionStorageActions {
                     }
                 }
             }
-            return ActionResult.OK;
+            return ActionResult.CONTINUE;
         }, MenuSupport.MINION_ACTOR, MenuSupport.STORAGE_ENTRY);
 
         registry.registerAction("take-item-one", ctx -> {
@@ -93,7 +93,7 @@ final class MinionStorageActions {
                     }
                 }, null);
             });
-            return ActionResult.OK;
+            return ActionResult.CONTINUE;
         }, MenuSupport.MINION_ACTOR);
 
         registry.registerAction("sell-all", ctx -> {
@@ -140,7 +140,7 @@ final class MinionStorageActions {
                 });
                 return fut;
             });
-            return ActionResult.OK;
+            return ActionResult.CONTINUE;
         }, MenuSupport.MINION_ACTOR);
 
         registry.registerAction("drop-all", ctx -> {
@@ -162,7 +162,7 @@ final class MinionStorageActions {
                     }
                 }, null);
             });
-            return ActionResult.OK;
+            return ActionResult.CONTINUE;
         }, MenuSupport.MINION_ACTOR);
 
         registry.registerAction("take-all", ctx -> {

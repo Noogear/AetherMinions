@@ -382,8 +382,8 @@ public final class RegionJobSupport {
                     com.aether.protection.Verdict verdict =
                         protection.canOpenContainerDetailed(owner, chestBlock, BlockFace.UP);
                     if (!verdict.allowed()) {
-                        return new DepositResult(drops, false, true,
-                            verdict.culprit() != null ? verdict.culprit() : (verdict.reason() != null ? verdict.reason() : "protection"));
+                        String culprit = verdict.describeCulprit();
+                        return new DepositResult(drops, false, true, culprit != null ? culprit : "protection");
                     }
                 } else if (ownerId != null && !protection.canOpenContainerOffline(ownerId, chestLoc)) {
                     return new DepositResult(drops, false, true, "offline-protection");

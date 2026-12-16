@@ -155,14 +155,6 @@ public final class AetherChestsBridge {
     }
 
     private static @Nullable AetherChest resolveValidBacking(@Nullable AetherChest chest) {
-        if (chest == null || chest.isRemoved()) {
-            return null;
-        }
-        var backing = chest.resolveBackingChest();
-        if (backing == null || backing.isRemoved()
-                || backing == chest && chest.getChestType() == com.aether.chests.api.chest.ChestType.LINKED_CHEST) {
-            return null;
-        }
-        return backing;
+        return AetherChestsAPI.resolveValidBacking(chest);
     }
 }

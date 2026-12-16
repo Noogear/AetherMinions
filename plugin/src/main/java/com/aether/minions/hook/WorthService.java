@@ -1,5 +1,6 @@
 package com.aether.minions.hook;
 
+import com.aether.economy.LedgerOps;
 import com.aether.economy.MoneyMath128;
 import com.aether.economy.ledger.CurrencySpec;
 import com.aether.economy.ledger.EconomyLedgerService;
@@ -8,7 +9,6 @@ import com.aether.economy.pricing.PricingEngineSPI;
 import com.aether.economy.pricing.PricingEngineSPI.TradeSide;
 import com.aether.item.CustomItemRegistry;
 import com.aether.minions.config.PluginConfig;
-import com.aether.runtime.hub.AetherServices;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Nullable;
@@ -33,10 +33,8 @@ public final class WorthService {
 
     /** Event-driven epoch: updates immediately when dynamic prices, custom items, or local config change. */
     public long priceEpoch() {
-        PricingEngineSPI prices = MachineDeposits.prices();
-        long spiEpoch = prices != null ? prices.priceEpoch() : 0L;
         long cfgEpoch = config != null ? config.revision() : 0L;
-        return spiEpoch + cfgEpoch + CustomItemRegistry.epoch();
+        return LedgerOps.pricingEpoch(cfgEpoch, CustomItemRegistry.epoch());
     }
 
     public double unitPrice(@Nullable ItemStack item, @Nullable OfflinePlayer seller) {
@@ -47,8 +45,8 @@ public final class WorthService {
         if (item == null || item.isEmpty()) {
             return 0.0;
         }
-        PricingEngineSPI prices = MachineDeposits.prices();
-        EconomyLedgerService ledger = AetherServices.find(EconomyLedgerService.class);
+        PricingEngineSPI prices = LedgerOps.resolvePricing();
+        EconomyLedgerService ledger = LedgerOps.resolveLedger(null);
         if (prices != null && ledger != null) {
             var quote = prices.quoteSingle(TradeSide.SELL, TxChannel.MINION_AUTO, sellerId, item.asOne(), 1).orElse(null);
             if (quote != null && quote.netMinor() > 0L) {

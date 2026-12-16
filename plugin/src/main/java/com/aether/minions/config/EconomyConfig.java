@@ -30,7 +30,7 @@ import java.util.Map;
  */
 @Header({
     "AetherMinions 经济、熔炼与食物统一配置文件 (v2.0)",
-    "1. worth: 本地物品收购单价表（支持原版材质与 ce:/ia:/nexo: 自定义物品键），优先级由 config.yml -> hooks.worth-priority 控制",
+    "1. worth: 本地物品收购单价表（支持原版材质与 craftengine:/ce: 自定义物品键），优先级由 config.yml -> hooks.worth-priority 控制",
     "2. smelt: 自动熔炼与仓库一键熔炼的原料 -> 成品映射表",
     "3. foods: 工偶食物投喂表（支持材质、custom-model-float、item-model 及自定义物品 ID 匹配）"
 })
@@ -66,7 +66,7 @@ public record EconomyConfig(
         @Range(min = 1, max = 100000) int hungerRestore,
         @Comment("匹配的原版物品材质名（当使用 custom-item 时可留空）")
         @Default("") String material,
-        @Comment("可选第三方自定义物品 ID（如 ce:golden_snack / ia:apple_pie，留空不启用）")
+        @Comment("可选 CraftEngine 自定义物品 ID（如 ce:golden_snack，留空不启用）")
         @Nullable String customItem,
         @Comment("在 CustomModelData floats 列表中匹配数值（留空不限制）")
         @Nullable Float customModelFloat,

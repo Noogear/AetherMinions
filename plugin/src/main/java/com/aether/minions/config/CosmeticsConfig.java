@@ -303,7 +303,7 @@ public record CosmeticsConfig(
         ));
         map.put("aether-drone", new SkinEntry(
             "<gradient:#67e8f9:#a855f7>以太浮晶机核（3D展示）",
-            List.of("<gray>模型: <light_purple>ITEM_DISPLAY 悬浮 3D 模型", "<gray>可直接替换为 ce:/ia: 自定义模型物品"),
+            List.of("<gray>模型: <light_purple>ITEM_DISPLAY 悬浮 3D 模型", "<gray>可直接替换为 ce: 自定义模型物品"),
             new MinionModelSpec(
                 EntityModelType.ITEM_DISPLAY, 1.0, true, null, null, null, null, "mech_pulse", false,
                 new MinionDisplaySpec(

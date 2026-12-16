@@ -169,7 +169,7 @@ icons:
         - '<lang:ui-menus.confirm.inline-lore>'
       actions:
         all:
-        - 'clear-state'
+        - 'clear_state'
         - 'sound: preset:ui-click'
         - 'call: remove-trusted-user'
     actions:

@@ -130,12 +130,13 @@ public record MinionAnimationSpec(
     public static final class CompiledAnimation {
         public static final int JOINT_STRIDE = 18;
         public static final int DISPLAY_STRIDE = 6;
-        public static final CompiledAnimation NONE = new CompiledAnimation(0, 1, new float[0], new float[0], 0, 0, 0, 0);
+        public static final CompiledAnimation NONE = new CompiledAnimation(0, 1, new float[0], new float[0], 0, 0, 0, 0, 0);
 
         private final int durationTicks;
         private final int frameStepTicks;
         private final float[] jointFrames;
         private final float[] displayFrames;
+        private final int jointMask;
         private final int playerSwingMainStep;
         private final int playerSwingOffStep;
         private final int playerCrouchStartStep;
@@ -146,6 +147,7 @@ public record MinionAnimationSpec(
             int frameStepTicks,
             float[] jointFrames,
             float[] displayFrames,
+            int jointMask,
             int playerSwingMainStep,
             int playerSwingOffStep,
             int playerCrouchStartStep,
@@ -155,6 +157,7 @@ public record MinionAnimationSpec(
             this.frameStepTicks = Math.max(1, frameStepTicks);
             this.jointFrames = jointFrames;
             this.displayFrames = displayFrames;
+            this.jointMask = jointMask;
             this.playerSwingMainStep = playerSwingMainStep;
             this.playerSwingOffStep = playerSwingOffStep;
             this.playerCrouchStartStep = playerCrouchStartStep;
@@ -171,6 +174,11 @@ public record MinionAnimationSpec(
 
         public int frameStepTicks() {
             return frameStepTicks;
+        }
+
+        /** Bitmask of joints with a non-null track: head, body, leftArm, rightArm, leftLeg, rightLeg. */
+        public int jointMask() {
+            return jointMask;
         }
 
         public boolean isActiveFrameTick(int tickStep) {
@@ -318,8 +326,15 @@ public record MinionAnimationSpec(
             disp[dBase + 4] = dSpec.spinYaw() * wave;
             disp[dBase + 5] = dSpec.tiltX() * wave;
         }
+        int jointMask = 0;
+        if (head != null) jointMask |= 1;
+        if (body != null) jointMask |= 1 << 1;
+        if (leftArm != null) jointMask |= 1 << 2;
+        if (rightArm != null) jointMask |= 1 << 3;
+        if (leftLeg != null) jointMask |= 1 << 4;
+        if (rightLeg != null) jointMask |= 1 << 5;
         return new CompiledAnimation(
-            durationTicks, step, joints, disp,
+            durationTicks, step, joints, disp, jointMask,
             playerSwingMainStep, playerSwingOffStep, playerCrouchStartStep, playerCrouchEndStep
         );
     }

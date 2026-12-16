@@ -24,18 +24,6 @@ dependencies:
       load: BEFORE
       required: false
       join-classpath: true
-    ItemsAdder:
-      load: BEFORE
-      required: false
-      join-classpath: true
-    Nexo:
-      load: BEFORE
-      required: false
-      join-classpath: true
-    Oraxen:
-      load: BEFORE
-      required: false
-      join-classpath: true
     AetherChests:
       load: BEFORE
       required: false

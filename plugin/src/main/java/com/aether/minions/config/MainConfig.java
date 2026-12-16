@@ -1,6 +1,6 @@
 package com.aether.minions.config;
 
-import com.aether.hook.permission.FeaturePermissionGate;
+import com.aether.hook.permission.UnifiedPermissionService;
 import com.aether.common.format.NumberFormatConfig;
 import com.aether.config.annotation.Comment;
 import com.aether.config.annotation.Default;
@@ -13,6 +13,7 @@ import com.aether.config.annotation.Version;
 import com.aether.config.diagnostic.ConfigDiagnostics;
 import com.aether.config.diagnostic.DiagnosticCategory;
 import com.aether.config.node.SourceSpan;
+import com.aether.config.paper.PaperCodecs;
 import com.aether.database.DatabaseConfig;
 import com.aether.item.GuiItemSpec;
 import com.aether.minions.api.model.FilterMode;
@@ -237,7 +238,7 @@ public record MainConfig(
         }
 
         public boolean hasFeature(@Nullable org.bukkit.entity.Player player, String node) {
-            return FeaturePermissionGate.allowsNode(player, enforce, "aetherminions.admin", node);
+            return UnifiedPermissionService.allowsFeature(player, enforce, "aetherminions.admin", node);
         }
 
         private static String nonBlankOr(@Nullable String v, String def) {
@@ -733,15 +734,19 @@ public record MainConfig(
         }
     }
 
-    public record HologramSettings(
-        boolean enabled,
-        @Range(min = 10, max = 1200) int updateIntervalTicks,
-        @Range(min = 0.5, max = 6.0) double offsetY,
-        @Range(min = 60, max = 600) int lineWidth,
-        String backgroundColor,
-        List<String> lines,
-        HologramStyle style
-    ) {
+    public static final class HologramSettings {
+        private boolean enabled;
+        @Range(min = 10, max = 1200)
+        private int updateIntervalTicks;
+        @Range(min = 0.5, max = 6.0)
+        private double offsetY;
+        @Range(min = 60, max = 600)
+        private int lineWidth;
+        private String backgroundColor;
+        private List<String> lines;
+        private HologramStyle style;
+        private transient int backgroundArgb;
+
         public static final HologramSettings DEFAULT = new HologramSettings(
             true, 40, 2.15, 220, "#40000000",
             List.of(
@@ -752,10 +757,43 @@ public record MainConfig(
             HologramStyle.DEFAULT
         );
 
-        public HologramSettings {
+        public HologramSettings() {
+        }
+
+        public HologramSettings(
+            boolean enabled,
+            int updateIntervalTicks,
+            double offsetY,
+            int lineWidth,
+            String backgroundColor,
+            List<String> lines,
+            HologramStyle style
+        ) {
+            this.enabled = enabled;
+            this.updateIntervalTicks = updateIntervalTicks;
+            this.offsetY = offsetY;
+            this.lineWidth = lineWidth;
+            this.backgroundColor = backgroundColor;
+            this.lines = lines;
+            this.style = style;
+            prepare();
+        }
+
+        @PostLoad
+        public void prepare() {
             if (lines == null) lines = List.of();
             if (style == null) style = HologramStyle.DEFAULT;
+            this.backgroundArgb = PaperCodecs.decodeArgbColor(backgroundColor, PaperCodecs.DEFAULT_BACKGROUND_COLOR);
         }
+
+        public boolean enabled() { return enabled; }
+        public int updateIntervalTicks() { return updateIntervalTicks; }
+        public double offsetY() { return offsetY; }
+        public int lineWidth() { return lineWidth; }
+        public String backgroundColor() { return backgroundColor; }
+        public List<String> lines() { return lines; }
+        public HologramStyle style() { return style; }
+        public int backgroundArgb() { return backgroundArgb; }
     }
 
     public record DefaultSettings(

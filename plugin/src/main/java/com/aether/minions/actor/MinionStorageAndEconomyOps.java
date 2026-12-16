@@ -9,6 +9,7 @@ import com.aether.minions.config.JobBehaviorSpec;
 import com.aether.minions.config.JobSpec;
 import com.aether.minions.hook.MachineDeposits;
 import com.aether.minions.job.RegionJobSupport;
+import com.aether.minions.job.ToolSupport;
 import com.aether.minions.storage.MinionStorage;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -338,6 +339,11 @@ final class MinionStorageAndEconomyOps {
     }
 
     public MinionStorage.StoredMinion toStoredMinion(int dirtyMask) {
+        if (actor.toolDirty) {
+            actor.customToolBytes = ToolSupport.serializeTool(actor.cachedCustomTool);
+            actor.toolDirty = false;
+            actor.cachedSnapshot = actor.buildSnapshot();
+        }
         return new MinionStorage.StoredMinion(
             actor.id,
             actor.ownerId,

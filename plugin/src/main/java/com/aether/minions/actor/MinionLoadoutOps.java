@@ -29,6 +29,7 @@ final class MinionLoadoutOps {
     @Nullable ItemStack equipCustomTool(UUID actorId, String actorName, @Nullable ItemStack nextTool) {
         ItemStack previous = actor.cachedCustomTool != null ? actor.cachedCustomTool.clone() : null;
         actor.customToolBytes = ToolSupport.serializeTool(nextTool);
+        actor.toolDirty = false;
         actor.cachedCustomTool = nextTool != null && !nextTool.getType().isAir() ? nextTool.clone() : null;
         if (actor.cachedCustomTool != null) {
             actor.cachedCustomTool.setAmount(1);

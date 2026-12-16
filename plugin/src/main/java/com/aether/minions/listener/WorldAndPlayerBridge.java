@@ -87,7 +87,6 @@ public final class WorldAndPlayerBridge implements Listener {
         runtime.cancelChestLink(uuid);
         runtime.protection().invalidatePlayer(uuid);
         runtime.interactionRouter().clearPlayerDebounce(uuid);
-        runtime.limits().invalidate(uuid);
         runtime.invalidatePlayerPapiCaches(uuid);
     }
 

@@ -53,6 +53,7 @@ final class MinionVisualController {
 
     private long compiledHoloRev = -1L;
     private CompiledPlaceholderTemplate compiledHoloTemplate = CompiledPlaceholderTemplate.EMPTY;
+    private boolean hologramDirty = true;
     private volatile @Nullable OfflinePlayer cachedOwner;
     private volatile @Nullable String[] lastExternalValues;
     private volatile @Nullable String lastLocalFingerprint;
@@ -122,7 +123,7 @@ final class MinionVisualController {
         MainConfig main = cfg.main();
         ResolvedAppearance app = resolveEffectiveAppearance();
 
-        actor.sceneNode.applyHologramSettings(main.hologram());
+        actor.sceneNode.applyHologramSettings(main.hologram(), cfg.revision());
         configureNodePoses(cfg, main, app);
 
         com.github.retrooper.packetevents.protocol.item.ItemStack displayPacket = buildDisplayPacketItem(app.model());
@@ -138,7 +139,7 @@ final class MinionVisualController {
             }
         }
         syncVisualAndAlertState(main, resolveLevelSpec());
-        refreshHologram(false);
+        hologramDirty = true;
         resolvePlayerSkinAsyncIfNeeded(app.model().resolvedType(), app.model().playerSkin());
     }
 
@@ -150,7 +151,7 @@ final class MinionVisualController {
         MainConfig main = cfg.main();
         ResolvedAppearance app = resolveEffectiveAppearance();
 
-        actor.sceneNode.applyHologramSettings(main.hologram());
+        actor.sceneNode.applyHologramSettings(main.hologram(), cfg.revision());
         configureNodePoses(cfg, main, app);
 
         EntityModelType nextType = app.model().resolvedType();
@@ -213,6 +214,16 @@ final class MinionVisualController {
         if (actor.sceneNode == null) {
             return;
         }
+        boolean alertToggled = updateVisualStateOnly(main, lv);
+        flushDirtyNodePackets();
+        if (alertToggled) {
+            actor.services.syncAlertIconToggle(actor.sceneNode);
+        } else if (actor.sceneNode.isAlertIconVisible()) {
+            actor.services.refreshHologramViewers(actor.sceneNode);
+        }
+    }
+
+    private boolean updateVisualStateOnly(MainConfig main, @Nullable JobSpec.JobLevelSpec lv) {
         MinionSceneNode.VisualState nextState;
         if (!actor.settings.working() || actor.recoveryRequired()) {
             nextState = MinionSceneNode.VisualState.PAUSED;
@@ -233,12 +244,7 @@ final class MinionVisualController {
 
         boolean alertToggled = actor.sceneNode.updateVisualAndAlertState(nextState, main.hologram(), actor.services.itemFactory());
         actor.lastVisualState = nextState;
-        flushDirtyNodePackets();
-        if (alertToggled) {
-            actor.services.syncAlertIconToggle(actor.sceneNode);
-        } else if (actor.sceneNode.isAlertIconVisible()) {
-            actor.services.refreshHologramViewers(actor.sceneNode);
-        }
+        return alertToggled;
     }
 
     @Nullable JobSpec.JobLevelSpec resolveLevelSpec() {
@@ -321,13 +327,31 @@ final class MinionVisualController {
     }
 
     void refreshHologram(boolean skipSendIfClean) {
+        refreshHologramInternal(skipSendIfClean, true);
+    }
+
+    void onHologramViewerEnter() {
+        if (!hologramDirty || actor.sceneNode == null) {
+            return;
+        }
+        // Update the node's base hologram state without broadcasting a separate metadata packet;
+        // the first viewer's spawn bundle carries the fresh metadata in the correct order.
+        refreshHologramInternal(false, false);
+    }
+
+    private void refreshHologramInternal(boolean skipSendIfClean, boolean sendViewers) {
         if (actor.sceneNode == null) {
             return;
         }
         var cfg = actor.services.config();
         MainConfig.HologramSettings holoCfg = cfg.main().hologram();
-        actor.sceneNode.applyHologramSettings(holoCfg);
+        actor.sceneNode.applyHologramSettings(holoCfg, cfg.revision());
         if (!actor.settings.hologramEnabled() || !holoCfg.enabled()) {
+            hologramDirty = false;
+            return;
+        }
+        if (!actor.services.hasHologramViewers(actor.id)) {
+            hologramDirty = true;
             return;
         }
         ensureHoloTemplateCompiled(cfg, holoCfg);
@@ -341,13 +365,13 @@ final class MinionVisualController {
         if (!hasExternal) {
             if (!localChanged && skipSendIfClean) return;
             if (localChanged || !skipSendIfClean) {
-                renderHologramOnShard(cfg, tpl, null, null, localFingerprint, skipSendIfClean);
+                renderHologramOnShard(cfg, tpl, null, null, localFingerprint, sendViewers);
             }
             return;
         }
 
         if (localChanged) {
-            renderHologramOnShard(cfg, tpl, extBackend, this.lastExternalValues, localFingerprint, skipSendIfClean);
+            renderHologramOnShard(cfg, tpl, extBackend, this.lastExternalValues, localFingerprint, sendViewers);
         }
 
         if (Bukkit.getServer() == null || !actor.services.hasHologramViewers(actor.id)) {
@@ -369,7 +393,7 @@ final class MinionVisualController {
                     actor.shard().execute(() -> {
                         if (actor.sceneNode == null || !actor.settings.hologramEnabled()) return;
                         String curFingerprint = buildLocalFingerprint(actor.services.config());
-                        renderHologramOnShard(actor.services.config(), tpl, extBackend, nextVals, curFingerprint, false);
+                        renderHologramOnShard(actor.services.config(), tpl, extBackend, nextVals, curFingerprint, true);
                     });
                 });
             } finally {
@@ -424,7 +448,7 @@ final class MinionVisualController {
         @Nullable ExternalPlaceholderBackend extBackend,
         @Nullable String[] preEvaluatedExtVals,
         String localFingerprint,
-        boolean skipSendIfClean
+        boolean sendViewers
     ) {
         JobSpec job = resolveJobSpec();
         JobSpec.JobLevelSpec lv = job != null ? job.levelConfig(actor.level) : null;
@@ -463,8 +487,9 @@ final class MinionVisualController {
             rendered = cfg.messages().deserialize(tpl.raw(), localResolver);
         }
         this.lastLocalFingerprint = localFingerprint;
+        this.hologramDirty = false;
         actor.sceneNode.setBaseHologramText(rendered);
-        if (!skipSendIfClean) {
+        if (sendViewers) {
             actor.services.refreshHologramViewers(actor.sceneNode);
         }
     }
@@ -481,14 +506,94 @@ final class MinionVisualController {
         return msgs.raw("ui-labels.status-working");
     }
 
+    void beginNodePacketBatch() {
+        flushScratch.clear();
+    }
+
+    List<PacketWrapper<?>> nodePacketBatch() {
+        return flushScratch;
+    }
+
+    void appendDirtyPrimaryPackets() {
+        if (actor.sceneNode != null && actor.sceneNode.primary().hasPendingDirty()) {
+            actor.sceneNode.primary().appendDirtyPackets(flushScratch);
+        }
+    }
+
+    void flushNodePacketBatch() {
+        if (!flushScratch.isEmpty()) {
+            actor.services.sendNodeUpdatePackets(actor.id, flushScratch);
+            flushScratch.clear();
+        }
+    }
+
     void flushDirtyNodePackets() {
         if (actor.sceneNode == null || !actor.sceneNode.primary().hasPendingDirty()) {
             return;
         }
         flushScratch.clear();
-        actor.sceneNode.primary().appendDirtyPackets(flushScratch);
-        if (!flushScratch.isEmpty()) {
-            actor.services.sendNodeUpdatePackets(actor.id, List.copyOf(flushScratch));
+        appendDirtyPrimaryPackets();
+        flushNodePacketBatch();
+    }
+
+    boolean commitWorkCycle(
+        boolean changed,
+        int dirtyBits,
+        @Nullable com.aether.runtime.spatial.BlockPos focusPoint,
+        MainConfig main,
+        @Nullable JobSpec.JobLevelSpec lv
+    ) {
+        if (actor.sceneNode == null) {
+            if (changed) {
+                commitSnapshotWithoutVisual(dirtyBits);
+                notifySnapshotListeners();
+            }
+            return false;
+        }
+        flushScratch.clear();
+        boolean lookSent = focusPoint != null && actor.sceneNode.appendLookAtPackets(focusPoint, flushScratch);
+        boolean alertToggled = false;
+        if (changed) {
+            alertToggled = commitSnapshot(main, lv, dirtyBits);
+            refreshHologramInternal(true, false);
+        }
+        appendDirtyPrimaryPackets();
+        flushNodePacketBatch();
+        if (changed) {
+            if (alertToggled) {
+                actor.services.syncAlertIconToggle(actor.sceneNode);
+            }
+            actor.services.refreshHologramViewers(actor.sceneNode);
+            notifySnapshotListeners();
+        }
+        return lookSent;
+    }
+
+    private boolean commitSnapshot(MainConfig main, @Nullable JobSpec.JobLevelSpec lv, int dirtyBits) {
+        commitSnapshotWithoutVisual(dirtyBits);
+        return updateVisualStateOnly(main, lv);
+    }
+
+    private void commitSnapshotWithoutVisual(int dirtyBits) {
+        actor.revision++;
+        MinionSnapshot snap = buildSnapshot();
+        actor.cachedSnapshot = snap;
+        int mask = actor.pendingDirtyMask | dirtyBits;
+        actor.pendingDirtyMask = 0;
+        if (mask == 0) mask = MinionStorage.DIRTY_CORE;
+        actor.services.markDirty(actor.id, mask);
+    }
+
+    private void notifySnapshotListeners() {
+        if (actor.snapshotListeners.isEmpty()) {
+            return;
+        }
+        MinionSnapshot snap = actor.cachedSnapshot;
+        for (Consumer<MinionSnapshot> listener : actor.snapshotListeners) {
+            try {
+                listener.accept(snap);
+            } catch (Throwable ignored) {
+            }
         }
     }
 
@@ -516,10 +621,9 @@ final class MinionVisualController {
         actor.revision++;
         MinionSnapshot snap = buildSnapshot();
         actor.cachedSnapshot = snap;
-        int mask = actor.pendingDirtyMask != 0 ? actor.pendingDirtyMask : MinionStorage.DIRTY_CORE;
-        actor.services.markDirty(actor.id, mask);
+        actor.services.markDirty(actor.id, actor.consumePendingDirtyMask());
         if (refreshHolo) {
-            refreshHologram(false);
+            refreshHologram(true);
         }
         if (!actor.snapshotListeners.isEmpty()) {
             for (Consumer<MinionSnapshot> listener : actor.snapshotListeners) {

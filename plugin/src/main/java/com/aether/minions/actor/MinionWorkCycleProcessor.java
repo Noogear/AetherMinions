@@ -11,7 +11,6 @@ import com.aether.minions.job.RegionJobSupport;
 import com.aether.minions.job.ToolSupport;
 import com.aether.minions.job.UpgradeModuleService;
 import com.aether.minions.storage.MinionStorage;
-import com.github.retrooper.packetevents.wrapper.PacketWrapper;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.List;
@@ -32,12 +31,24 @@ final class MinionWorkCycleProcessor {
     }
 
     void completeWorkCycle(JobStrategy.WorkOutcome outcome) {
-        JobSpec job = actor.resolveJobSpec();
+        var dispatcher = actor.services.packetDispatcher();
+        if (dispatcher != null) {
+            dispatcher.runInFrame(() -> completeWorkCycleInternal(outcome));
+        } else {
+            completeWorkCycleInternal(outcome);
+        }
+    }
+
+    private void completeWorkCycleInternal(JobStrategy.WorkOutcome outcome) {
+        JobSpec compiledJob = tickEngine.compiledJob();
+        JobSpec job = compiledJob != null ? compiledJob : actor.resolveJobSpec();
         if (job == null) return;
-        JobSpec.JobLevelSpec lv = job.levelConfig(actor.level);
+        JobSpec.JobLevelSpec compiledLevel = tickEngine.compiledLevel();
+        JobSpec.JobLevelSpec lv = compiledLevel != null ? compiledLevel : job.levelConfig(actor.level);
         MainConfig main = actor.services.config().main();
         boolean changed = false;
         List<ItemStack> finalDrops = outcome.drops();
+        long revisionBefore = actor.revision;
         actor.beginMutationBatch();
         try {
             int baseHungerCost = job.resolveHungerCost(main.gameplay().hungerCostPerCycle());
@@ -90,21 +101,6 @@ final class MinionWorkCycleProcessor {
                 }
             }
 
-            boolean trackLook = tickEngine.compiledJob() != null
-                ? tickEngine.compiledJob().allowsIdleHeadLook()
-                : actor.strategy.allowsIdleHeadLook();
-            if (outcome.focusPoint() != null
-                && actor.sceneNode != null
-                && main.gameplay().visuals().targetLookTracking()
-                && trackLook
-                && actor.services.hasEntityViewers(actor.id)) {
-                List<PacketWrapper<?>> look = actor.sceneNode.buildLookAtPackets(outcome.focusPoint());
-                if (!look.isEmpty()) {
-                    actor.services.sendNodeUpdatePackets(actor.id, look);
-                    tickEngine.setFocusHoldTicksRemaining(main.gameplay().visuals().focusLookHoldTicks());
-                }
-            }
-
             if (!outcome.effectPoints().isEmpty() && actor.settings.particleEnabled() && actor.services.hasEntityViewers(actor.id)) {
                 JobSpec.ParticleSpec ps = lv.appearance().particle();
                 String selected = actor.settings.selectedParticle() != null ? actor.settings.selectedParticle() : ps.type();
@@ -114,14 +110,40 @@ final class MinionWorkCycleProcessor {
             }
 
             if (changed) {
-                actor.publishChange(true, dirtyBits);
-                actor.syncVisualAndAlertState(main, lv);
+                actor.pendingDirtyMask |= dirtyBits;
             }
         } finally {
             actor.endMutationBatch();
         }
 
-        if (outcome.workCount() > 0 || !finalDrops.isEmpty() || outcome.expGained() > 0) {
+        boolean trackLook = tickEngine.compiledJob() != null
+            ? tickEngine.compiledJob().allowsIdleHeadLook()
+            : actor.strategy.allowsIdleHeadLook();
+        boolean lookEligible = outcome.focusPoint() != null
+            && actor.sceneNode != null
+            && main.gameplay().visuals().targetLookTracking()
+            && trackLook
+            && actor.services.hasEntityViewers(actor.id);
+        boolean alreadyCommitted = actor.revision != revisionBefore;
+        int pendingMask = actor.pendingDirtyMask;
+        actor.pendingDirtyMask = 0;
+        if (changed || lookEligible) {
+            boolean commitChanged = changed && !alreadyCommitted;
+            int commitMask = commitChanged ? (pendingMask == 0 ? MinionStorage.DIRTY_CORE : pendingMask) : 0;
+            boolean lookSent = actor.commitWorkCycleVisuals(
+                commitChanged, commitMask, lookEligible ? outcome.focusPoint() : null, main, lv
+            );
+            if (changed && !commitChanged) {
+                // A synchronous callback committed the snapshot first; still reconcile visual/alert state.
+                actor.syncVisualAndAlertState(main, lv);
+            }
+            if (lookSent) {
+                tickEngine.setFocusHoldTicksRemaining(main.gameplay().visuals().focusLookHoldTicks());
+            }
+        }
+
+        if ((outcome.workCount() > 0 || !finalDrops.isEmpty() || outcome.expGained() > 0)
+            && MinionWorkCompleteEvent.getHandlerList().getRegisteredListeners().length > 0) {
             actor.services.dispatchEvent(new MinionWorkCompleteEvent(
                 actor.cachedSnapshot,
                 outcome.workCount(),
@@ -145,9 +167,12 @@ final class MinionWorkCycleProcessor {
         }
         if (accepted && dmg.changed()) {
             actor.cachedCustomTool = dmg.updatedTool();
-            actor.customToolBytes = ToolSupport.serializeTool(dmg.updatedTool());
+            actor.toolDirty = true;
             tickEngine.recompileTickState(actor.services.config());
             if (dmg.status() == ToolSupport.DurabilityStatus.BROKEN) {
+                // The tool is gone: drop persisted bytes immediately so snapshots/jobs never see a ghost tool.
+                actor.customToolBytes = null;
+                actor.toolDirty = false;
                 actor.applyEquipmentToSceneNode();
             }
             if (dmg.status() == ToolSupport.DurabilityStatus.PAUSED_LOW_DURABILITY) {

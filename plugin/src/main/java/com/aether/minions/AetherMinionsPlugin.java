@@ -3,8 +3,8 @@ package com.aether.minions;
 import com.aether.command.AetherCommands;
 import com.aether.command.bridge.AetherCommandBridge;
 import com.aether.command.spi.CommandMessages;
+import com.aether.economy.TreasurySpaceNotifier;
 import com.aether.gui.menu.DeclarativeMenuHost;
-import com.aether.hook.DeferredPluginHook;
 import com.aether.item.CustomContentReloadBridge;
 import com.aether.item.CustomItemRegistry;
 import com.aether.kernel.AetherPlugin;
@@ -13,11 +13,9 @@ import com.aether.kernel.ModuleGraph;
 import com.aether.minions.api.port.MinionService;
 import com.aether.minions.command.MinionCommands;
 import com.aether.minions.gui.SparrowMenuEngine;
-import com.aether.minions.listener.BankSpaceListener;
 import com.aether.minions.listener.WorldAndPlayerBridge;
 import com.aether.minions.runtime.MinionRuntime;
 import com.aether.minions.service.MinionServiceImpl;
-import org.bukkit.Bukkit;
 import org.bukkit.plugin.ServicePriority;
 import org.jetbrains.annotations.Nullable;
 
@@ -47,7 +45,6 @@ public final class AetherMinionsPlugin extends AetherPlugin {
         service = new MinionServiceImpl(runtime);
         menuEngine = new SparrowMenuEngine(runtime, service);
         ctx.onClose(menuEngine::close);
-        ctx.onClose(() -> DeferredPluginHook.detachAll(this));
         runtime.setToolWearListener(menuEngine::syncToolWear);
         runtime.setClickOpenHandler((player, minionId, sneak, action) -> {
             if (player.isOnline()) {
@@ -64,9 +61,7 @@ public final class AetherMinionsPlugin extends AetherPlugin {
         CustomItemRegistry.register(new MinionItemProvider(this, service));
         ctx.onClose(() -> CustomItemRegistry.unregister("aetherminions"));
         ctx.registerListener(new WorldAndPlayerBridge(runtime));
-        if (Bukkit.getPluginManager().getPlugin("AetherSky") != null) {
-            ctx.registerListener(new BankSpaceListener(runtime));
-        }
+        TreasurySpaceNotifier.onSpaceFreed(this, runtime::bankSpaceFreed);
     }
 
     private void startCommands(ModuleContext ctx) {

@@ -88,7 +88,7 @@ icons:
         - '<lang:ui-menus.confirm.inline-lore>'
       actions:
         all:
-        - 'clear-state'
+        - 'clear_state'
         - 'sound: preset:ui-click'
         - 'call: upgrade'
     - condition: '{next_evolved} == true'

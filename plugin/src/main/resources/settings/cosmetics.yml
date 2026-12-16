@@ -95,7 +95,7 @@ skins:
     display-name: "<gradient:#67e8f9:#a855f7>以太浮晶机核（3D展示）"
     description:
       - "<gray>模型: <light_purple>ITEM_DISPLAY 悬浮 3D 模型"
-      - "<gray>可直接将 display.item 替换为 ce:/ia:/nexo: 模型物品"
+      - "<gray>可直接将 display.item 替换为 ce: 模型物品"
     model:
       type: ITEM_DISPLAY
       scale: 1.0

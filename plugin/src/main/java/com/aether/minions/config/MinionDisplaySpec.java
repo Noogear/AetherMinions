@@ -12,7 +12,7 @@ import java.util.Locale;
 /**
  * Declarative configuration for {@code ITEM_DISPLAY} virtual minion visuals,
  * natively compatible with vanilla 26.3+ {@code item-model}, {@code custom-model-data},
- * and third-party custom item/block plugins ({@code ce:}, {@code ia:}, {@code nexo:}, {@code oraxen:}).
+ * and CraftEngine custom item/block specs ({@code craftengine:}, {@code ce:}).
  */
 public record MinionDisplaySpec(
     @Nullable GuiItemSpec displayItem,

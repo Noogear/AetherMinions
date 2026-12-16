@@ -19,7 +19,6 @@ import net.kyori.adventure.text.Component;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -199,9 +198,7 @@ final class MinionTickEngine {
             holoRefreshTicks++;
             if (holoRefreshTicks >= main.hologram().updateIntervalTicks()) {
                 holoRefreshTicks = 0;
-                if (actor.services.hasHologramViewers(actor.id)) {
-                    actor.refreshHologram(false);
-                }
+                actor.refreshHologram(true);
             }
         }
 
@@ -284,22 +281,25 @@ final class MinionTickEngine {
             animStep = 0;
             return;
         }
+        actor.visuals.beginNodePacketBatch();
+        List<PacketWrapper<?>> batch = actor.visuals.nodePacketBatch();
         PacketWrapper<?> swingPacket = actor.sceneNode.applyArmAnimationStep(animStep);
         if (swingPacket != null) {
-            actor.services.sendNodeUpdatePackets(actor.id, List.of(swingPacket));
+            batch.add(swingPacket);
         } else {
-            actor.flushDirtyNodePackets();
+            actor.visuals.appendDirtyPrimaryPackets();
         }
         animStep++;
         if (animStep > totalSteps) {
             animStep = 0;
             PacketWrapper<?> resetPacket = actor.sceneNode.applyArmAnimationStep(0);
             if (resetPacket != null) {
-                actor.services.sendNodeUpdatePackets(actor.id, List.of(resetPacket));
+                batch.add(resetPacket);
             } else {
-                actor.flushDirtyNodePackets();
+                actor.visuals.appendDirtyPrimaryPackets();
             }
         }
+        actor.visuals.flushNodePacketBatch();
     }
 
     private void advanceFocusLookReturn() {
@@ -311,10 +311,9 @@ final class MinionTickEngine {
             if (!actor.services.hasEntityViewers(actor.id)) {
                 return;
             }
-            List<PacketWrapper<?>> reset = actor.sceneNode.buildResetFacingPackets();
-            if (!reset.isEmpty()) {
-                actor.services.sendNodeUpdatePackets(actor.id, reset);
-            }
+            actor.visuals.beginNodePacketBatch();
+            actor.sceneNode.appendResetFacingPackets(actor.visuals.nodePacketBatch());
+            actor.visuals.flushNodePacketBatch();
         }
     }
 
@@ -343,9 +342,9 @@ final class MinionTickEngine {
         if (chance > 0 && ThreadLocalRandom.current().nextInt(100) < chance) {
             MinionFacing[] values = MinionFacing.values();
             MinionFacing look = values[ThreadLocalRandom.current().nextInt(values.length)];
-            List<PacketWrapper<?>> rot = new ArrayList<>(2);
-            actor.sceneNode.primary().appendRotationPackets(look.yaw(), 0.0f, rot);
-            actor.services.sendNodeUpdatePackets(actor.id, rot);
+            actor.visuals.beginNodePacketBatch();
+            actor.sceneNode.primary().appendRotationPackets(look.yaw(), 0.0f, actor.visuals.nodePacketBatch());
+            actor.visuals.flushNodePacketBatch();
         }
     }
 

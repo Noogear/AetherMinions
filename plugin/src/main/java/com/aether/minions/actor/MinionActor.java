@@ -103,6 +103,7 @@ public final class MinionActor {
 
     @Nullable byte[] customToolBytes;
     volatile @Nullable ItemStack cachedCustomTool;
+    boolean toolDirty;
     long lastWorkAt;
 
     int batchMutationDepth;
@@ -462,6 +463,11 @@ public final class MinionActor {
     void applyEquipmentToSceneNode() { visuals.applyEquipmentToSceneNode(); }
     @Nullable SkinSource resolveDesiredSkinSource() { return visuals.resolveDesiredSkinSource(); }
     void refreshHologram(boolean skipSendIfClean) { visuals.refreshHologram(skipSendIfClean); }
+    public void onHologramViewerEnter() { visuals.onHologramViewerEnter(); }
+    boolean commitWorkCycleVisuals(boolean changed, int dirtyBits, @Nullable BlockPos focusPoint,
+                                   MainConfig main, @Nullable JobSpec.JobLevelSpec lv) {
+        return visuals.commitWorkCycle(changed, dirtyBits, focusPoint, main, lv);
+    }
     void flushDirtyNodePackets() { visuals.flushDirtyNodePackets(); }
     void publishChange(boolean refreshHolo) { visuals.publishChange(refreshHolo, MinionStorage.DIRTY_CORE); }
     void publishChange(boolean refreshHolo, int dirtyBits) { visuals.publishChange(refreshHolo, dirtyBits); }

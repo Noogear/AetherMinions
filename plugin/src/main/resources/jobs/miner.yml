@@ -128,7 +128,7 @@ behavior:
 #   scale: 1.0                  # ARMOR_STAND / PLAYER 通用等比缩放（0.15 ~ 6.0）
 #   visible: true               # false = 隐身盔甲架，仅展示穿戴装备/头颅
 #   animation: "mech_pulse"     # 引用 settings/cosmetics.yml -> animations
-#   display:                    # 仅 type: ITEM_DISPLAY 生效（兼容 ce:/ia:/nexo:/oraxen:）
+#   display:                    # 仅 type: ITEM_DISPLAY 生效（兼容 craftengine:/ce:）
 #     item: { material: "ce:crystal_drill" }
 #     scale: [1.0, 1.0, 1.0]
 #     translation: [0.0, 0.85, 0.0]

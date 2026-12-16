@@ -181,7 +181,7 @@ public final class RegionJobSupport {
     }
 
     /**
-     * Breaks a vanilla or custom block (CraftEngine/ItemsAdder/Nexo/Oraxen) and collects its drops.
+     * Breaks a vanilla or CraftEngine custom block and collects its drops.
      */
     public static List<ItemStack> breakBlockAndCollectDrops(
         Block block,

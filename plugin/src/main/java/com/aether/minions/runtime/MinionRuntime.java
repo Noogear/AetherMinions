@@ -6,6 +6,7 @@ import com.aether.hook.skin.SkinService;
 import com.aether.hook.stacker.RoseStackerBridge;
 import com.aether.item.CustomBlockRegistry;
 import com.aether.item.CustomItemRegistry;
+import com.aether.item.GuiItemSpec;
 import com.aether.kernel.ReloadCoordinator;
 import com.aether.kernel.ReloadPrepared;
 import com.aether.kernel.ReloadReport;
@@ -18,10 +19,12 @@ import com.aether.minions.api.model.MinionFacing;
 import com.aether.minions.api.model.MinionLogEntry;
 import com.aether.minions.api.model.MinionLogType;
 import com.aether.minions.api.model.MinionSnapshot;
+import com.aether.minions.config.CosmeticsConfig;
+import com.aether.minions.config.JobSpec;
 import com.aether.minions.config.MainConfig;
+import com.aether.minions.config.MinionDisplaySpec;
 import com.aether.minions.config.PluginConfig;
 import com.aether.minions.hook.AetherChestsBridge;
-import com.aether.minions.hook.AetherChestsProtectionProvider;
 import com.aether.minions.hook.LimitService;
 import com.aether.minions.hook.MachineDeposits;
 import com.aether.minions.hook.WorthService;
@@ -172,20 +175,17 @@ public final class MinionRuntime implements JobServices {
         this.worthService = new WorthService(config);
         this.protectionService = ProtectionService.sharedOrLocal(plugin, plugin.getSLF4JLogger(), BYPASS_PROTECTION_PERMISSION);
         configureProtection(main);
-        this.protectionService.addProvider(new AetherChestsProtectionProvider());
-        this.regionQuotaService = new RegionQuotaService();
-        this.limitService = new LimitService(config);
-        this.unifiedPermissions = Bukkit.getServer() != null ? new UnifiedPermissionService(plugin) : null;
+        this.regionQuotaService = Bukkit.getServer() != null ? RegionQuotaService.shared(plugin) : new RegionQuotaService();
+        this.unifiedPermissions = Bukkit.getServer() != null ? UnifiedPermissionService.shared(plugin) : null;
+        this.limitService = new LimitService(config, unifiedPermissions);
         this.spatialRegistry = new MinionSpatialRegistry();
         this.placeholderRegistrar = new MinionPlaceholderRegistrar(
             plugin, config, spatialRegistry, regionQuotaService, limitService, spatialIndex, this
         );
         this.lifecycle = new MinionLifecycleCoordinator(this, spatialRegistry);
+        this.spatialIndex.setOnFirstHologramViewerEnter(this::onFirstHologramViewerEnter);
         if (this.unifiedPermissions != null) {
-            this.unifiedPermissions.onPermissionRecalculate(pid -> {
-                limitService.invalidate(pid);
-                invalidatePlayerPapiCaches(pid);
-            });
+            this.unifiedPermissions.onPermissionRecalculate(plugin, this::invalidatePlayerPapiCaches);
         }
         this.jobRegistry = new JobRegistry();
         this.sellNotifier = new SellNotifierService(plugin, config);
@@ -241,12 +241,6 @@ public final class MinionRuntime implements JobServices {
         regionDispatcher.shutdown();
         lifecycle.cancelTicksAndFlushFinal(previous);
 
-        if (unifiedPermissions != null) {
-            try {
-                unifiedPermissions.close();
-            } catch (Exception ignored) {
-            }
-        }
         transactions.close();
         interactionRouter.close();
         spatialIndex.clearAll();
@@ -306,12 +300,94 @@ public final class MinionRuntime implements JobServices {
     }
 
     public void refreshCustomContent() {
-        itemFactory.clearCache();
-        for (MinionActor actor : spatialRegistry.actors()) {
-            actor.shard().execute(() -> {
-                actor.clearLinkedChestUnsellable();
-                actor.refreshAppearanceOnReload();
-            });
+        Runnable work = () -> {
+            itemFactory.clearCache();
+            prewarmCommonPacketItems();
+            for (MinionActor actor : spatialRegistry.actors()) {
+                actor.shard().execute(() -> {
+                    actor.clearLinkedChestUnsellable();
+                    actor.refreshAppearanceOnReload();
+                });
+            }
+        };
+        if (Bukkit.getServer() == null) {
+            work.run();
+        } else {
+            scheduler.runGlobal(work);
+        }
+    }
+
+    private void prewarmCommonPacketItems() {
+        java.util.HashSet<GuiItemSpec> seen = new java.util.HashSet<>();
+        MainConfig main = config.main();
+        prewarmSpec(seen, main.defaultPlaceItem());
+        MainConfig.HologramStyle style = main.hologram().style();
+        prewarmSpec(seen, style.resolveAlertItemSpec("HUNGRY"));
+        prewarmSpec(seen, style.resolveAlertItemSpec("PAUSED"));
+        prewarmSpec(seen, style.resolveAlertItemSpec("STORAGE_FULL"));
+        prewarmSpec(seen, style.hungryAlertIcon());
+        prewarmSpec(seen, style.pausedAlertIcon());
+        prewarmSpec(seen, style.fullAlertIcon());
+
+        for (JobSpec job : config.jobs().values()) {
+            prewarmSpec(seen, job.placeItemOverride());
+            prewarmSpec(seen, job.baseModel().display() != null ? job.baseModel().display().displayItem() : null);
+            prewarmJobArmor(seen, job.armor());
+            for (JobSpec.JobLevelSpec level : job.allLevels().values()) {
+                prewarmSpec(seen, level.handTool());
+                JobSpec.LevelAppearanceStage appearance = level.appearance();
+                if (appearance == null) continue;
+                prewarmJobArmor(seen, appearance.armor());
+                MinionDisplaySpec display = appearance.model() != null ? appearance.model().display() : null;
+                if (display != null) prewarmSpec(seen, display.displayItem());
+            }
+        }
+
+        for (CosmeticsConfig.SkinEntry skin : config.skinEntries().values()) {
+            prewarmSpec(seen, skin.icon());
+            if (skin.model() != null && skin.model().display() != null) {
+                prewarmSpec(seen, skin.model().display().displayItem());
+            }
+            CosmeticsConfig.ArmorOverride armor = skin.armor();
+            if (armor != null) {
+                prewarmSpec(seen, armor.helmet());
+                prewarmSpec(seen, armor.chestplate());
+                prewarmSpec(seen, armor.leggings());
+                prewarmSpec(seen, armor.boots());
+                prewarmSpec(seen, armor.offHand());
+            }
+        }
+    }
+
+    private void prewarmJobArmor(java.util.Set<GuiItemSpec> seen, @Nullable JobSpec.ArmorSpec armor) {
+        if (armor == null) return;
+        prewarmSpec(seen, armor.helmet());
+        prewarmSpec(seen, armor.chestplate());
+        prewarmSpec(seen, armor.leggings());
+        prewarmSpec(seen, armor.boots());
+        prewarmSpec(seen, armor.offHand());
+    }
+
+    private void prewarmSpec(java.util.Set<GuiItemSpec> seen, @Nullable GuiItemSpec spec) {
+        if (spec == null || !seen.add(spec)) return;
+        try {
+            itemFactory.toPacket(spec, (UUID) null, (String) null);
+        } catch (RuntimeException ignored) {
+        }
+    }
+
+    private void onFirstHologramViewerEnter(UUID minionId) {
+        MinionActor actor = spatialRegistry.actor(minionId);
+        if (actor == null) return;
+        Runnable work = () -> {
+            if (spatialRegistry.actor(minionId) == actor) {
+                actor.onHologramViewerEnter();
+            }
+        };
+        if (actor.shard().inEventLoop()) {
+            work.run();
+        } else {
+            actor.shard().execute(work);
         }
     }
 
@@ -451,15 +527,10 @@ public final class MinionRuntime implements JobServices {
             return Integer.MAX_VALUE;
         }
         int base = config.main().placeLimits().maxPerRegion();
-        if (region != null) {
-            var dynamic = regionQuotaService.resolveQuota(region, "minion_slots");
-            if (dynamic.isPresent()) {
-                int dyn = dynamic.getAsInt();
-                if (dyn <= 0) return base > 0 ? base : Integer.MAX_VALUE;
-                return base > 0 ? Math.max(base, dyn) : dyn;
-            }
-        }
-        return base <= 0 ? Integer.MAX_VALUE : base;
+        int resolved = regionQuotaService.resolveEffectiveCap(
+            region, "minion_slots", Math.max(0, base), RegionQuotaService.CapMergeMode.MAX
+        );
+        return resolved <= 0 ? Integer.MAX_VALUE : resolved;
     }
 
     public void refreshRegionIndex() { lifecycle.refreshRegionIndex(running); }

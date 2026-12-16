@@ -1,6 +1,6 @@
 # ==============================================================================
 # AetherMinions 经济、熔炼与食物统一配置文件 (v2.0)
-# 1. worth: 本地物品收购单价表（支持原版材质与 ce:/ia:/nexo: 自定义物品键），优先级由 config.yml -> hooks.worth-priority 控制
+# 1. worth: 本地物品收购单价表（支持原版材质与 craftengine:/ce: 自定义物品键），优先级由 config.yml -> hooks.worth-priority 控制
 # 2. smelt: 自动熔炼与仓库一键熔炼的原料 -> 成品映射表
 # 3. foods: 工偶食物投喂表（支持材质、custom-model-float、item-model 及自定义物品 ID 匹配）
 # ==============================================================================
@@ -67,7 +67,6 @@ worth:
     BLAZE_ROD: 15.0
     # 自定义物品定价示例（取消注释并填入你的物品 ID）：
     # "ce:ruby_gem": 180.0
-    # "ia:mythril_ingot": 240.0
 
 # 熔炼转化映射表（原料材质 -> 成品材质）
 smelt:
@@ -115,7 +114,7 @@ foods:
     name: "<gold>能量金苹果"
     lore:
       - "<gray>为工偶恢复 <green>+50</green> 饱食度"
-  # 自定义食物示例（CraftEngine / ItemsAdder / Nexo）：
+  # 自定义食物示例（CraftEngine）：
   # energy-pie:
   #   hunger-restore: 80
   #   custom-item: "ce:energy_pie"

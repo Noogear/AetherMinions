@@ -100,7 +100,7 @@ public final class BlockGeneratorJob implements JobStrategy {
             }
         }
 
-        // Phase A: fill an empty slot with a generated block (vanilla or custom CraftEngine/IA/Nexo/Oraxen)
+        // Phase A: fill an empty slot with a generated block (vanilla or CraftEngine custom block)
         if (!airSlots.isEmpty()) {
             Block chosen = airSlots.get(ThreadLocalRandom.current().nextInt(airSlots.size()));
             if (!RegionJobSupport.firePreWorkEvent(snapshot, List.of(chosen), List.of(), List.of())) {

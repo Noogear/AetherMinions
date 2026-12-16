@@ -1,5 +1,6 @@
 package com.aether.minions.hook;
 
+import com.aether.economy.LedgerOps;
 import com.aether.economy.MoneyMath128;
 import com.aether.economy.MoneyMath128.Rounding;
 import com.aether.economy.ledger.AccountId;
@@ -10,23 +11,16 @@ import com.aether.economy.ledger.EconomyError;
 import com.aether.economy.ledger.EconomyLedgerService;
 import com.aether.economy.ledger.ExpenseRequest;
 import com.aether.economy.ledger.FundingPolicy;
-import com.aether.economy.ledger.IncomeRequest;
-import com.aether.economy.ledger.IncomeRoutingPolicyProvider;
-import com.aether.economy.ledger.LedgerLeg;
-import com.aether.economy.ledger.MultiLegTransfer;
 import com.aether.economy.ledger.RoutedTransferReceipt;
-import com.aether.economy.ledger.RoutingPlan;
 import com.aether.economy.ledger.TxChannel;
 import com.aether.economy.pricing.PricingEngineSPI;
 import com.aether.economy.pricing.PricingEngineSPI.CommittedLine;
 import com.aether.economy.pricing.PricingEngineSPI.MarginalBatchQuote;
 import com.aether.economy.pricing.PricingEngineSPI.MarginalItem;
 import com.aether.economy.pricing.PricingEngineSPI.MarginalLineQuote;
-import com.aether.economy.pricing.PricingEngineSPI.TradeCommit;
 import com.aether.economy.pricing.PricingEngineSPI.TradeSide;
 import com.aether.minions.job.JobServices;
 import com.aether.runtime.spatial.BlockPos;
-import com.aether.runtime.hub.AetherServices;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.Nullable;
@@ -91,7 +85,7 @@ public final class MachineDeposits {
                         payouts.merge(line.overflowCurrency(), overflowMinor, Math::addExact);
                     }
                 } catch (ArithmeticException overflow) {
-                    return CompletableFuture.completedFuture(new Result(false, mapError(EconomyError.OVERFLOW), 0L, 0L));
+                    return CompletableFuture.completedFuture(new Result(false, LedgerOps.mapMachineError(EconomyError.OVERFLOW), 0L, 0L));
                 }
                 if (netMinor > 0L || overflowMinor > 0L) {
                     committedLines.add(new CommittedLine(
@@ -125,33 +119,31 @@ public final class MachineDeposits {
                 ? new AnchorLocation(position.world(), position.x(), position.y(), position.z())
                 : null;
 
+        var settlement = LedgerOps.settleSaleBatch(
+                ledger,
+                prices,
+                batch != null ? batch.quoteId() : null,
+                TxChannel.MINION_AUTO,
+                "AetherMinions",
+                ownerId,
+                anchor,
+                payouts,
+                committedLines,
+                "minion_auto",
+                "minion_sell"
+        );
+        if (!settlement.receipt().success()) {
+            return CompletableFuture.completedFuture(new Result(false, LedgerOps.mapMachineError(settlement.receipt().error()),
+                    0L, 0L, settlement.rejectedIslandId()));
+        }
         long primaryTreasuryMinor = 0L;
         long primaryWalletMinor = 0L;
         UUID routedIslandId = null;
-        UUID saleId = UUID.randomUUID();
-        List<IncomeRequest> requests = new ArrayList<>(payouts.size());
-        payouts.forEach((currency, amount) -> requests.add(new IncomeRequest(
-                saleId, TxChannel.MINION_AUTO, "AetherMinions", currency, ownerId, ownerId, null,
-                anchor, amount, AccountId.systemMint("minion_auto"), true, "minion_sell")));
-        var settlement = ledger.routeIncomeBatch(requests);
-        if (!settlement.receipt().success()) {
-            return CompletableFuture.completedFuture(new Result(false, mapError(settlement.receipt().error()),
-                    0L, 0L, settlement.rejectedIslandId()));
-        }
         var receipt = settlement.payouts().get(primary.id());
         if (receipt != null) {
             primaryTreasuryMinor = receipt.treasuryDeltaMinor() + receipt.rentDeltaMinor();
             primaryWalletMinor = receipt.walletDeltaMinor();
             routedIslandId = receipt.islandId();
-        }
-
-        if (prices != null && batch != null && !committedLines.isEmpty()) {
-            try {
-                prices.commitTrade(new TradeCommit(batch.quoteId(), TradeSide.SELL, TxChannel.MINION_AUTO, ownerId, committedLines));
-            } catch (RuntimeException failure) {
-                System.getLogger(MachineDeposits.class.getName()).log(System.Logger.Level.ERROR,
-                        "Market update failed after payment " + saleId, failure);
-            }
         }
 
         long treasuryScaled = MoneyMath128.scaleShift(primaryTreasuryMinor, primary.scale(), 2, Rounding.FLOOR);
@@ -181,60 +173,12 @@ public final class MachineDeposits {
         AnchorLocation anchor = position != null
                 ? new AnchorLocation(position.world(), position.x(), position.y(), position.z())
                 : null;
-        AccountId sink = AccountId.taxSink("minion_upgrade");
         ExpenseRequest req = new ExpenseRequest(
                 UUID.randomUUID(), TxChannel.MINION_UPGRADE, "AetherMinions", currency.id(),
                 payer, payer, null, anchor, amount, FundingPolicy.TREASURY_FIRST,
-                true, sink, false, "minion_upgrade"
+                true, AccountId.taxSink("minion_upgrade"), false, "minion_upgrade"
         );
-
-        IncomeRoutingPolicyProvider policy = ledger.routingPolicy();
-        List<LedgerLeg> chargeLegs;
-        List<LedgerLeg> refundLegs;
-        Runnable onCommitted;
-
-        if (policy != null) {
-            RoutingPlan plan = policy.planExpense(req, ledger);
-            if (!plan.allowed()) {
-                return CompletableFuture.completedFuture(null);
-            }
-            chargeLegs = plan.legs();
-            onCommitted = plan.onCommitted();
-            refundLegs = new ArrayList<>(3);
-            refundLegs.add(new LedgerLeg(AccountId.systemMint("minion_upgrade_refund"), currency.id(), -amount, false, Long.MAX_VALUE));
-            if (plan.treasuryDeltaMinor() < 0L && plan.islandId() != null) {
-                refundLegs.add(new LedgerLeg(AccountId.island(plan.islandId()), currency.id(), -plan.treasuryDeltaMinor(), false, Long.MAX_VALUE));
-            }
-            if (plan.walletDeltaMinor() < 0L) {
-                refundLegs.add(new LedgerLeg(AccountId.player(payer), currency.id(), -plan.walletDeltaMinor(), false, Long.MAX_VALUE));
-            }
-        } else {
-            chargeLegs = List.of(
-                    new LedgerLeg(AccountId.player(payer), currency.id(), -amount, true, currency.maxBalanceMinor()),
-                    new LedgerLeg(sink, currency.id(), amount, false, Long.MAX_VALUE)
-            );
-            refundLegs = List.of(
-                    new LedgerLeg(AccountId.systemMint("minion_upgrade_refund"), currency.id(), -amount, false, Long.MAX_VALUE),
-                    new LedgerLeg(AccountId.player(payer), currency.id(), amount, false, currency.maxBalanceMinor())
-            );
-            onCommitted = null;
-        }
-
-        MultiLegTransfer charge = new MultiLegTransfer(
-                req.txId(), TxChannel.MINION_UPGRADE, "AetherMinions", payer, chargeLegs, false, "minion_upgrade"
-        );
-        MultiLegTransfer refund = new MultiLegTransfer(
-                UUID.randomUUID(), TxChannel.REFUND, "AetherMinions", payer, refundLegs, false, "minion_upgrade_rollback"
-        );
-        return ledger.submit(charge).<Supplier<CompletableFuture<Boolean>>>thenApply(receipt -> {
-            if (!receipt.success()) {
-                return null;
-            }
-            if (onCommitted != null) {
-                onCommitted.run();
-            }
-            return () -> ledger.submit(refund).thenApply(r -> r.success()).toCompletableFuture();
-        }).toCompletableFuture();
+        return LedgerOps.submitRoutedExpenseWithRollback(ledger, req, "minion_upgrade_refund", "minion_upgrade_rollback");
     }
 
     /** Routes UI / teleport / feed / cosmetic purchases natively via {@link EconomyLedgerService}. */
@@ -296,25 +240,16 @@ public final class MachineDeposits {
     }
 
     static @Nullable PricingEngineSPI prices() {
-        return AetherServices.find(PricingEngineSPI.class);
+        return LedgerOps.resolvePricing();
     }
 
     static @Nullable EconomyLedgerService ledger() {
-        return AetherServices.find(EconomyLedgerService.class);
+        return LedgerOps.resolveLedger(null);
     }
 
     private static long applyFactor(long minor, double factor) {
         if (minor <= 0L || factor <= 0.0) return 0L;
         if (factor >= 1.0) return minor;
         return Math.max(0L, (long) Math.floor(minor * factor));
-    }
-
-    private static @Nullable String mapError(@Nullable EconomyError error) {
-        if (error == null) return "economy-unavailable";
-        return switch (error) {
-            case CAPACITY -> "bank-cap-reached";
-            case NO_PERMISSION -> "machine-no-access";
-            default -> error.name().toLowerCase(java.util.Locale.ROOT);
-        };
     }
 }

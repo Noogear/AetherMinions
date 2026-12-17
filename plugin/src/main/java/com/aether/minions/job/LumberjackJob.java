@@ -33,6 +33,37 @@ public final class LumberjackJob implements JobStrategy {
     }
 
     @Override
+    public String defaultAnimationId() {
+        return "chop";
+    }
+
+    @Override
+    public com.aether.minions.config.JobBehaviorSpec defaultBehavior() {
+        return com.aether.minions.config.JobBehaviorSpec.LumberjackBehavior.DEFAULT;
+    }
+
+    @Override
+    public com.aether.minions.config.JobBehaviorSpec parseBehavior(@org.jetbrains.annotations.Nullable com.aether.config.view.ConfigSection sec) {
+        return sec == null || sec.isEmpty() ? defaultBehavior() : com.aether.minions.config.JobBehaviorSpec.parseLumberjack(sec);
+    }
+
+    @Override
+    public @org.jetbrains.annotations.Nullable org.bukkit.Material offlineSampleMaterial(JobSpec job) {
+        return com.aether.minions.runtime.OfflineCatchupService.firstValidBlockMaterial(job, org.bukkit.Material.OAK_LOG);
+    }
+
+    @Override
+    public List<com.aether.registry.SchemaDescriptor.FieldDescriptor> behaviorFields() {
+        return List.of(
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.integer("max-tree-height", false, 12, 4.0, 32.0),
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.integer("leaf-extra-range", false, 2, 0.0, 6.0),
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.bool("plant-saplings", false, true),
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.bool("collect-logs", false, true),
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.bool("collect-leaves", false, true)
+        );
+    }
+
+    @Override
     public void executeAsyncTick(
         MinionActor actor,
         JobSpec job,

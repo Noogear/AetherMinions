@@ -44,6 +44,30 @@ public final class FeederJob implements JobStrategy {
     }
 
     @Override
+    public String defaultAnimationId() {
+        return "feed";
+    }
+
+    @Override
+    public com.aether.minions.config.JobBehaviorSpec defaultBehavior() {
+        return com.aether.minions.config.JobBehaviorSpec.FeederBehavior.DEFAULT;
+    }
+
+    @Override
+    public com.aether.minions.config.JobBehaviorSpec parseBehavior(@org.jetbrains.annotations.Nullable com.aether.config.view.ConfigSection sec) {
+        return sec == null || sec.isEmpty() ? defaultBehavior() : com.aether.minions.config.JobBehaviorSpec.parseFeeder(sec);
+    }
+
+    @Override
+    public java.util.List<com.aether.registry.SchemaDescriptor.FieldDescriptor> behaviorFields() {
+        return java.util.List.of(
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.choice("mode", false, java.util.List.of("FIXED", "FULL", "PERCENT"), "FIXED"),
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.integer("fixed-amount", false, 0, 0.0, null),
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.bool("feed-other-feeders", false, false)
+        );
+    }
+
+    @Override
     public boolean requiresAvailableStorage() {
         return false;
     }

@@ -33,6 +33,32 @@ public final class HealerJob implements JobStrategy {
     }
 
     @Override
+    public String defaultAnimationId() {
+        return "feed";
+    }
+
+    @Override
+    public com.aether.minions.config.JobBehaviorSpec defaultBehavior() {
+        return com.aether.minions.config.JobBehaviorSpec.HealerBehavior.DEFAULT;
+    }
+
+    @Override
+    public com.aether.minions.config.JobBehaviorSpec parseBehavior(@org.jetbrains.annotations.Nullable com.aether.config.view.ConfigSection sec) {
+        return sec == null || sec.isEmpty() ? defaultBehavior() : com.aether.minions.config.JobBehaviorSpec.parseHealer(sec);
+    }
+
+    @Override
+    public java.util.List<com.aether.registry.SchemaDescriptor.FieldDescriptor> behaviorFields() {
+        return java.util.List.of(
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.number("min-range", false, 2.0, 1.0, 32.0),
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.number("base-amount", false, 2.0, 0.5, null),
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.number("level-step", false, 1.0, 0.0, null),
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.integer("food-restore", false, 2, 0.0, 20.0),
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.choice("target-mode", false, java.util.List.of("OWNER_TRUSTED", "OWNER_ONLY", "ALL_PLAYERS"), "OWNER_TRUSTED")
+        );
+    }
+
+    @Override
     public boolean requiresAvailableStorage() {
         return false;
     }

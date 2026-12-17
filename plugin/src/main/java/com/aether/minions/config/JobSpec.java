@@ -200,7 +200,8 @@ public final class JobSpec {
         if (baseModel.idleHeadLook() != null) {
             return baseModel.idleHeadLook();
         }
-        return !"miner".equalsIgnoreCase(strategy);
+        var found = com.aether.minions.job.JobRegistry.defaults().find(strategy);
+        return found == null || found.allowsIdleHeadLook();
     }
 
     public String resolvedAnimationId() {

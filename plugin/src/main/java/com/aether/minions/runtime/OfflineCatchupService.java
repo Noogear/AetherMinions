@@ -7,6 +7,8 @@ import com.aether.minions.config.JobBehaviorSpec;
 import com.aether.minions.config.JobSpec;
 import com.aether.minions.config.MainConfig;
 import com.aether.minions.config.PluginConfig;
+import com.aether.minions.job.JobRegistry;
+import com.aether.minions.job.JobStrategy;
 import com.aether.minions.job.ToolSupport;
 import com.aether.minions.job.UpgradeModuleService;
 import org.bukkit.Material;
@@ -187,7 +189,7 @@ public final class OfflineCatchupService {
         );
     }
 
-    private static boolean hasCatchupOutput(String strategy, JobSpec job) {
+    private static boolean hasCatchupOutput(String strategyId, JobSpec job) {
         String customSample = job.behavior().offlineSampleMaterial();
         if (customSample != null && !customSample.isBlank()) {
             Material m = PaperMaterials.find(customSample.trim());
@@ -195,28 +197,11 @@ public final class OfflineCatchupService {
                 return true;
             }
         }
-        if ("generator".equals(strategy)) {
-            var gen = job.behaviorAs(JobBehaviorSpec.GeneratorBehavior.class, JobBehaviorSpec.GeneratorBehavior.DEFAULT);
-            for (JobBehaviorSpec.GeneratorLoot loot : gen.loot()) {
-                if (loot.vanillaMaterial() != null && loot.vanillaMaterial() != Material.AIR
-                    && job.isTargetAllowed(loot.vanillaMaterial().name())) {
-                    return true;
-                }
-            }
-        }
-        if ("fisher".equals(strategy)) {
-            var fish = job.behaviorAs(JobBehaviorSpec.FisherBehavior.class, JobBehaviorSpec.FisherBehavior.DEFAULT);
-            for (JobBehaviorSpec.FishLoot loot : fish.loot()) {
-                if (loot.material() != null && loot.material() != Material.AIR && job.isTargetAllowed(loot.material().name())) {
-                    return true;
-                }
-            }
-        }
-        Material fallback = offlineSampleMaterial(strategy, job);
-        return fallback != null && fallback != Material.AIR;
+        JobStrategy strategy = JobRegistry.defaults().find(strategyId);
+        return strategy != null && strategy.hasOfflineCatchup(job);
     }
 
-    static Map<Material, Integer> rollCatchupMaterials(String strategy, JobSpec job, int cycles) {
+    static Map<Material, Integer> rollCatchupMaterials(String strategyId, JobSpec job, int cycles) {
         if (cycles <= 0) {
             return Map.of();
         }
@@ -227,32 +212,11 @@ public final class OfflineCatchupService {
                 return Map.of(m, cycles);
             }
         }
-        if ("generator".equals(strategy)) {
-            var gen = job.behaviorAs(JobBehaviorSpec.GeneratorBehavior.class, JobBehaviorSpec.GeneratorBehavior.DEFAULT);
-            if (!gen.loot().isEmpty()) {
-                Map<Material, Integer> rolled = rollWeightedGeneratorLoot(job, gen, cycles);
-                if (!rolled.isEmpty()) {
-                    return rolled;
-                }
-            }
-        }
-        if ("fisher".equals(strategy)) {
-            var fish = job.behaviorAs(JobBehaviorSpec.FisherBehavior.class, JobBehaviorSpec.FisherBehavior.DEFAULT);
-            if (!fish.loot().isEmpty()) {
-                Map<Material, Integer> rolled = rollWeightedFishLoot(job, fish, cycles);
-                if (!rolled.isEmpty()) {
-                    return rolled;
-                }
-            }
-        }
-        Material mat = offlineSampleMaterial(strategy, job);
-        if (mat == null || mat == Material.AIR) {
-            return Map.of();
-        }
-        return Map.of(mat, cycles);
+        JobStrategy strategy = JobRegistry.defaults().find(strategyId);
+        return strategy != null ? strategy.rollOfflineCatchup(job, cycles) : Map.of();
     }
 
-    private static Map<Material, Integer> rollWeightedGeneratorLoot(
+    public static Map<Material, Integer> rollWeightedGeneratorLoot(
         JobSpec job,
         JobBehaviorSpec.GeneratorBehavior gen,
         int cycles
@@ -293,7 +257,7 @@ public final class OfflineCatchupService {
         return counts;
     }
 
-    private static Map<Material, Integer> rollWeightedFishLoot(
+    public static Map<Material, Integer> rollWeightedFishLoot(
         JobSpec job,
         JobBehaviorSpec.FisherBehavior fish,
         int cycles
@@ -334,28 +298,7 @@ public final class OfflineCatchupService {
         return counts;
     }
 
-    private static @Nullable Material offlineSampleMaterial(String strategy, JobSpec job) {
-        String customSample = job.behavior().offlineSampleMaterial();
-        if (customSample != null && !customSample.isBlank()) {
-            Material m = PaperMaterials.find(customSample.trim());
-            if (m != null && m != Material.AIR) {
-                return m;
-            }
-        }
-        return switch (strategy) {
-            case "miner", "generator" -> firstValidBlockMaterial(job, Material.COBBLESTONE);
-            case "lumberjack" -> firstValidBlockMaterial(job, Material.OAK_LOG);
-            case "farmer" -> Material.WHEAT;
-            case "fisher" -> {
-                var fish = job.behaviorAs(JobBehaviorSpec.FisherBehavior.class, JobBehaviorSpec.FisherBehavior.DEFAULT);
-                yield !fish.loot().isEmpty() ? fish.loot().getFirst().material() : Material.COD;
-            }
-            case "slayer" -> Material.ROTTEN_FLESH;
-            default -> null;
-        };
-    }
-
-    private static @Nullable Material firstValidBlockMaterial(JobSpec job, Material fallback) {
+    public static @Nullable Material firstValidBlockMaterial(JobSpec job, Material fallback) {
         if (job.filterMode() == com.aether.minions.api.model.FilterMode.WHITE_LIST) {
             for (String target : job.filterTargets()) {
                 Material m = PaperMaterials.find(target);

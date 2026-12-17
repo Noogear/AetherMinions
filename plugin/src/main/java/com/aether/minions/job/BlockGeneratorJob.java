@@ -32,6 +32,51 @@ public final class BlockGeneratorJob implements JobStrategy {
     }
 
     @Override
+    public com.aether.minions.config.JobBehaviorSpec defaultBehavior() {
+        return com.aether.minions.config.JobBehaviorSpec.GeneratorBehavior.DEFAULT;
+    }
+
+    @Override
+    public com.aether.minions.config.JobBehaviorSpec parseBehavior(@org.jetbrains.annotations.Nullable com.aether.config.view.ConfigSection sec) {
+        return sec == null || sec.isEmpty() ? defaultBehavior() : com.aether.minions.config.JobBehaviorSpec.parseGenerator(sec);
+    }
+
+    @Override
+    public @org.jetbrains.annotations.Nullable org.bukkit.Material offlineSampleMaterial(JobSpec job) {
+        return com.aether.minions.runtime.OfflineCatchupService.firstValidBlockMaterial(job, org.bukkit.Material.COBBLESTONE);
+    }
+
+    @Override
+    public boolean hasOfflineCatchup(JobSpec job) {
+        var gen = job.behaviorAs(com.aether.minions.config.JobBehaviorSpec.GeneratorBehavior.class, com.aether.minions.config.JobBehaviorSpec.GeneratorBehavior.DEFAULT);
+        for (var loot : gen.loot()) {
+            if (loot.vanillaMaterial() != null && loot.vanillaMaterial() != org.bukkit.Material.AIR && job.isTargetAllowed(loot.vanillaMaterial().name())) {
+                return true;
+            }
+        }
+        return JobStrategy.super.hasOfflineCatchup(job);
+    }
+
+    @Override
+    public java.util.Map<org.bukkit.Material, Integer> rollOfflineCatchup(JobSpec job, int cycles) {
+        var gen = job.behaviorAs(com.aether.minions.config.JobBehaviorSpec.GeneratorBehavior.class, com.aether.minions.config.JobBehaviorSpec.GeneratorBehavior.DEFAULT);
+        if (!gen.loot().isEmpty()) {
+            var rolled = com.aether.minions.runtime.OfflineCatchupService.rollWeightedGeneratorLoot(job, gen, cycles);
+            if (!rolled.isEmpty()) return rolled;
+        }
+        return JobStrategy.super.rollOfflineCatchup(job, cycles);
+    }
+
+    @Override
+    public List<com.aether.registry.SchemaDescriptor.FieldDescriptor> behaviorFields() {
+        return List.of(
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.integer("max-range", false, 4, 1.0, 16.0),
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.integer("y-offset", false, -1, -4.0, 4.0),
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.list("loot", false, com.aether.registry.SchemaDescriptor.ParamKind.MAP)
+        );
+    }
+
+    @Override
     public void executeAsyncTick(
         MinionActor actor,
         JobSpec job,

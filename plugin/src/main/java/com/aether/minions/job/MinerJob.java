@@ -35,6 +35,32 @@ public final class MinerJob implements JobStrategy {
     }
 
     @Override
+    public com.aether.minions.config.JobBehaviorSpec defaultBehavior() {
+        return com.aether.minions.config.JobBehaviorSpec.MinerBehavior.DEFAULT;
+    }
+
+    @Override
+    public com.aether.minions.config.JobBehaviorSpec parseBehavior(@org.jetbrains.annotations.Nullable com.aether.config.view.ConfigSection sec) {
+        return sec == null || sec.isEmpty() ? defaultBehavior() : com.aether.minions.config.JobBehaviorSpec.parseMiner(sec);
+    }
+
+    @Override
+    public @org.jetbrains.annotations.Nullable org.bukkit.Material offlineSampleMaterial(JobSpec job) {
+        return com.aether.minions.runtime.OfflineCatchupService.firstValidBlockMaterial(job, org.bukkit.Material.COBBLESTONE);
+    }
+
+    @Override
+    public List<com.aether.registry.SchemaDescriptor.FieldDescriptor> behaviorFields() {
+        return List.of(
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.choice("scan-mode", false, List.of("LINE", "PLANE", "CUBE"), "LINE"),
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.integer("y-offset", false, 0, -4.0, 4.0),
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.integer("plane-width", false, 3, 1.0, 11.0),
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.integer("plane-height", false, 3, 1.0, 8.0),
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.integer("max-blocks-per-cycle", false, 0, 0.0, 64.0)
+        );
+    }
+
+    @Override
     public void executeAsyncTick(
         MinionActor actor,
         JobSpec job,

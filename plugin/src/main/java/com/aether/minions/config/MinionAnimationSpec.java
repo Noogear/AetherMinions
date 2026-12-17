@@ -340,15 +340,8 @@ public record MinionAnimationSpec(
     }
 
     public static String defaultIdForStrategy(@Nullable String strategy) {
-        if (strategy == null) return "swing";
-        return switch (strategy.trim().toLowerCase(Locale.ROOT)) {
-            case "lumberjack" -> "chop";
-            case "fisher" -> "cast";
-            case "farmer" -> "harvest";
-            case "feeder", "healer" -> "feed";
-            case "seller", "collector" -> "inspect";
-            default -> "swing";
-        };
+        var found = com.aether.minions.job.JobRegistry.defaults().find(strategy);
+        return found != null ? found.defaultAnimationId() : "swing";
     }
 
     public static MinionAnimationSpec parse(@Nullable ConfigSection sec) {

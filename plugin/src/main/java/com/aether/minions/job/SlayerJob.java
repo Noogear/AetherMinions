@@ -68,6 +68,34 @@ public final class SlayerJob implements JobStrategy {
     }
 
     @Override
+    public com.aether.minions.config.JobBehaviorSpec defaultBehavior() {
+        return com.aether.minions.config.JobBehaviorSpec.SlayerBehavior.DEFAULT;
+    }
+
+    @Override
+    public com.aether.minions.config.JobBehaviorSpec parseBehavior(@org.jetbrains.annotations.Nullable com.aether.config.view.ConfigSection sec) {
+        return sec == null || sec.isEmpty() ? defaultBehavior() : com.aether.minions.config.JobBehaviorSpec.parseSlayer(sec);
+    }
+
+    @Override
+    public @org.jetbrains.annotations.Nullable org.bukkit.Material offlineSampleMaterial(JobSpec job) {
+        return org.bukkit.Material.ROTTEN_FLESH;
+    }
+
+    @Override
+    public List<com.aether.registry.SchemaDescriptor.FieldDescriptor> behaviorFields() {
+        return List.of(
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.number("damage", false, 20.0, 1.0, null),
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.bool("act-like-player", false, true),
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.bool("scale-with-tool", false, true),
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.integer("max-targets-per-tick", false, 6, 1.0, 32.0),
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.bool("protect-named", false, false),
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.bool("protect-tamed", false, false),
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.bool("protect-villagers", false, false)
+        );
+    }
+
+    @Override
     public void executeAsyncTick(
         MinionActor actor,
         JobSpec job,

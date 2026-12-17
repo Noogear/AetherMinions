@@ -26,6 +26,29 @@ public final class SellerJob implements JobStrategy {
     }
 
     @Override
+    public String defaultAnimationId() {
+        return "inspect";
+    }
+
+    @Override
+    public com.aether.minions.config.JobBehaviorSpec defaultBehavior() {
+        return com.aether.minions.config.JobBehaviorSpec.SellerBehavior.DEFAULT;
+    }
+
+    @Override
+    public com.aether.minions.config.JobBehaviorSpec parseBehavior(@org.jetbrains.annotations.Nullable com.aether.config.view.ConfigSection sec) {
+        return sec == null || sec.isEmpty() ? defaultBehavior() : com.aether.minions.config.JobBehaviorSpec.parseSeller(sec);
+    }
+
+    @Override
+    public java.util.List<com.aether.registry.SchemaDescriptor.FieldDescriptor> behaviorFields() {
+        return java.util.List.of(
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.bool("notify-owner", false, true),
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.number("min-notify-money", false, 50.0, 0.0, null)
+        );
+    }
+
+    @Override
     public boolean requiresAvailableStorage() {
         return false;
     }

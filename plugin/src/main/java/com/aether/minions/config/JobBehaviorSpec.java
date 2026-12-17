@@ -1,9 +1,11 @@
 package com.aether.minions.config;
 
-import com.aether.runtime.PaperMaterials;
 import com.aether.config.view.ConfigSection;
 import com.aether.item.CustomBlockRegistry;
 import com.aether.minions.api.model.FilterMode;
+import com.aether.minions.job.JobRegistry;
+import com.aether.minions.job.JobStrategy;
+import com.aether.runtime.PaperMaterials;
 import org.bukkit.Material;
 import org.jetbrains.annotations.Nullable;
 
@@ -21,7 +23,7 @@ import java.util.Set;
 /**
  * Strongly-typed, per-strategy job behavior configuration replacing the monolithic 65-field {@code JobExtras}.
  */
-public sealed interface JobBehaviorSpec {
+public interface JobBehaviorSpec {
 
     @Nullable String offlineSampleMaterial();
 
@@ -213,71 +215,99 @@ public sealed interface JobBehaviorSpec {
     }
 
     static JobBehaviorSpec parse(String strategyId, @Nullable ConfigSection sec) {
-        String s = strategyId == null ? "" : strategyId.trim().toLowerCase(Locale.ROOT);
-        if (sec == null || sec.isEmpty()) {
-            return defaultFor(s);
+        JobStrategy strategy = JobRegistry.defaults().find(strategyId);
+        if (strategy == null) {
+            return parseGeneric(sec);
         }
-        String sample = blankToNull(sec.getString("offline-sample-material", null));
-        return switch (s) {
-            case "miner" -> new MinerBehavior(
-                sec.getString("scan-mode", "LINE").trim().toUpperCase(Locale.ROOT),
-                Math.max(-4, Math.min(4, sec.getInt("y-offset", 0))),
-                Math.max(1, Math.min(11, sec.getInt("plane-width", 3))),
-                Math.max(1, Math.min(8, sec.getInt("plane-height", 3))),
-                Math.max(0, Math.min(64, sec.getInt("max-blocks-per-cycle", 0))),
-                sample
-            );
-            case "lumberjack" -> parseLumberjack(sec, sample);
-            case "farmer" -> parseFarmer(sec, sample);
-            case "fisher" -> parseFisher(sec, sample);
-            case "slayer" -> new SlayerBehavior(
-                Math.max(1.0, sec.getDouble("damage", 20.0)),
-                sec.getBoolean("act-like-player", true),
-                sec.getBoolean("scale-with-tool", true),
-                Math.max(1, Math.min(32, sec.getInt("max-targets-per-tick", 6))),
-                sec.getBoolean("protect-named", false),
-                sec.getBoolean("protect-tamed", false),
-                sec.getBoolean("protect-villagers", false),
-                sample
-            );
-            case "feeder" -> new FeederBehavior(
-                sec.getString("mode", "FIXED").trim().toUpperCase(Locale.ROOT),
-                Math.max(0, sec.getInt("fixed-amount", 0)),
-                sec.getBoolean("feed-other-feeders", false),
-                sample
-            );
-            case "collector" -> new CollectorBehavior(
-                Math.max(1, Math.min(4096, sec.getInt("max-items-per-cycle", 576))),
-                Math.max(0L, sec.getLong("overflow-cooldown-ms", 10_000L)),
-                sample
-            );
-            case "seller" -> new SellerBehavior(
-                sec.getBoolean("notify-owner", true),
-                Math.max(0.0, sec.getDouble("min-notify-money", 50.0)),
-                sample
-            );
-            case "generator" -> parseGenerator(sec, sample);
-            case "spawner" -> parseSpawner(sec, sample);
-            case "healer" -> parseHealer(sec, sample);
-            default -> new GenericBehavior(sample);
-        };
+        return (sec == null || sec.isEmpty()) ? strategy.defaultBehavior() : strategy.parseBehavior(sec);
     }
 
     static JobBehaviorSpec defaultFor(String strategyId) {
-        return switch (strategyId == null ? "" : strategyId.trim().toLowerCase(Locale.ROOT)) {
-            case "miner" -> MinerBehavior.DEFAULT;
-            case "lumberjack" -> LumberjackBehavior.DEFAULT;
-            case "farmer" -> FarmerBehavior.DEFAULT;
-            case "fisher" -> FisherBehavior.DEFAULT;
-            case "slayer" -> SlayerBehavior.DEFAULT;
-            case "feeder" -> FeederBehavior.DEFAULT;
-            case "collector" -> CollectorBehavior.DEFAULT;
-            case "seller" -> SellerBehavior.DEFAULT;
-            case "generator" -> GeneratorBehavior.DEFAULT;
-            case "spawner" -> SpawnerBehavior.DEFAULT;
-            case "healer" -> HealerBehavior.DEFAULT;
-            default -> GenericBehavior.DEFAULT;
-        };
+        JobStrategy strategy = JobRegistry.defaults().find(strategyId);
+        return strategy != null ? strategy.defaultBehavior() : GenericBehavior.DEFAULT;
+    }
+
+    static GenericBehavior parseGeneric(@Nullable ConfigSection sec) {
+        if (sec == null || sec.isEmpty()) return GenericBehavior.DEFAULT;
+        return new GenericBehavior(blankToNull(sec.getString("offline-sample-material", null)));
+    }
+
+    static MinerBehavior parseMiner(ConfigSection sec) {
+        String sample = blankToNull(sec.getString("offline-sample-material", null));
+        return new MinerBehavior(
+            sec.getString("scan-mode", "LINE").trim().toUpperCase(Locale.ROOT),
+            Math.max(-4, Math.min(4, sec.getInt("y-offset", 0))),
+            Math.max(1, Math.min(11, sec.getInt("plane-width", 3))),
+            Math.max(1, Math.min(8, sec.getInt("plane-height", 3))),
+            Math.max(0, Math.min(64, sec.getInt("max-blocks-per-cycle", 0))),
+            sample
+        );
+    }
+
+    static SlayerBehavior parseSlayer(ConfigSection sec) {
+        String sample = blankToNull(sec.getString("offline-sample-material", null));
+        return new SlayerBehavior(
+            Math.max(1.0, sec.getDouble("damage", 20.0)),
+            sec.getBoolean("act-like-player", true),
+            sec.getBoolean("scale-with-tool", true),
+            Math.max(1, Math.min(32, sec.getInt("max-targets-per-tick", 6))),
+            sec.getBoolean("protect-named", false),
+            sec.getBoolean("protect-tamed", false),
+            sec.getBoolean("protect-villagers", false),
+            sample
+        );
+    }
+
+    static FeederBehavior parseFeeder(ConfigSection sec) {
+        String sample = blankToNull(sec.getString("offline-sample-material", null));
+        return new FeederBehavior(
+            sec.getString("mode", "FIXED").trim().toUpperCase(Locale.ROOT),
+            Math.max(0, sec.getInt("fixed-amount", 0)),
+            sec.getBoolean("feed-other-feeders", false),
+            sample
+        );
+    }
+
+    static CollectorBehavior parseCollector(ConfigSection sec) {
+        String sample = blankToNull(sec.getString("offline-sample-material", null));
+        return new CollectorBehavior(
+            Math.max(1, Math.min(4096, sec.getInt("max-items-per-cycle", 576))),
+            Math.max(0L, sec.getLong("overflow-cooldown-ms", 10_000L)),
+            sample
+        );
+    }
+
+    static SellerBehavior parseSeller(ConfigSection sec) {
+        String sample = blankToNull(sec.getString("offline-sample-material", null));
+        return new SellerBehavior(
+            sec.getBoolean("notify-owner", true),
+            Math.max(0.0, sec.getDouble("min-notify-money", 50.0)),
+            sample
+        );
+    }
+
+    static LumberjackBehavior parseLumberjack(ConfigSection sec) {
+        return parseLumberjack(sec, blankToNull(sec.getString("offline-sample-material", null)));
+    }
+
+    static FarmerBehavior parseFarmer(ConfigSection sec) {
+        return parseFarmer(sec, blankToNull(sec.getString("offline-sample-material", null)));
+    }
+
+    static FisherBehavior parseFisher(ConfigSection sec) {
+        return parseFisher(sec, blankToNull(sec.getString("offline-sample-material", null)));
+    }
+
+    static GeneratorBehavior parseGenerator(ConfigSection sec) {
+        return parseGenerator(sec, blankToNull(sec.getString("offline-sample-material", null)));
+    }
+
+    static SpawnerBehavior parseSpawner(ConfigSection sec) {
+        return parseSpawner(sec, blankToNull(sec.getString("offline-sample-material", null)));
+    }
+
+    static HealerBehavior parseHealer(ConfigSection sec) {
+        return parseHealer(sec, blankToNull(sec.getString("offline-sample-material", null)));
     }
 
     private static LumberjackBehavior parseLumberjack(ConfigSection sec, @Nullable String sample) {

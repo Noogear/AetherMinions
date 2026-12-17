@@ -31,6 +31,29 @@ public final class CollectorJob implements JobStrategy {
     }
 
     @Override
+    public String defaultAnimationId() {
+        return "inspect";
+    }
+
+    @Override
+    public com.aether.minions.config.JobBehaviorSpec defaultBehavior() {
+        return com.aether.minions.config.JobBehaviorSpec.CollectorBehavior.DEFAULT;
+    }
+
+    @Override
+    public com.aether.minions.config.JobBehaviorSpec parseBehavior(@org.jetbrains.annotations.Nullable com.aether.config.view.ConfigSection sec) {
+        return sec == null || sec.isEmpty() ? defaultBehavior() : com.aether.minions.config.JobBehaviorSpec.parseCollector(sec);
+    }
+
+    @Override
+    public java.util.List<com.aether.registry.SchemaDescriptor.FieldDescriptor> behaviorFields() {
+        return java.util.List.of(
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.integer("max-items-per-cycle", false, 576, 1.0, 4096.0),
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.integer("overflow-cooldown-ms", false, 10000, 0.0, null)
+        );
+    }
+
+    @Override
     public void executeAsyncTick(
         MinionActor actor,
         JobSpec job,

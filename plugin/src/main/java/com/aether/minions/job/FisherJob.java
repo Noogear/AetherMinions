@@ -28,6 +28,59 @@ public final class FisherJob implements JobStrategy {
     }
 
     @Override
+    public String defaultAnimationId() {
+        return "cast";
+    }
+
+    @Override
+    public com.aether.minions.config.JobBehaviorSpec defaultBehavior() {
+        return com.aether.minions.config.JobBehaviorSpec.FisherBehavior.DEFAULT;
+    }
+
+    @Override
+    public com.aether.minions.config.JobBehaviorSpec parseBehavior(@org.jetbrains.annotations.Nullable com.aether.config.view.ConfigSection sec) {
+        return sec == null || sec.isEmpty() ? defaultBehavior() : com.aether.minions.config.JobBehaviorSpec.parseFisher(sec);
+    }
+
+    @Override
+    public @org.jetbrains.annotations.Nullable org.bukkit.Material offlineSampleMaterial(JobSpec job) {
+        var fish = job.behaviorAs(com.aether.minions.config.JobBehaviorSpec.FisherBehavior.class, com.aether.minions.config.JobBehaviorSpec.FisherBehavior.DEFAULT);
+        return !fish.loot().isEmpty() ? fish.loot().getFirst().material() : org.bukkit.Material.COD;
+    }
+
+    @Override
+    public boolean hasOfflineCatchup(JobSpec job) {
+        var fish = job.behaviorAs(com.aether.minions.config.JobBehaviorSpec.FisherBehavior.class, com.aether.minions.config.JobBehaviorSpec.FisherBehavior.DEFAULT);
+        for (var loot : fish.loot()) {
+            if (loot.material() != null && loot.material() != org.bukkit.Material.AIR && job.isTargetAllowed(loot.material().name())) {
+                return true;
+            }
+        }
+        return JobStrategy.super.hasOfflineCatchup(job);
+    }
+
+    @Override
+    public java.util.Map<org.bukkit.Material, Integer> rollOfflineCatchup(JobSpec job, int cycles) {
+        var fish = job.behaviorAs(com.aether.minions.config.JobBehaviorSpec.FisherBehavior.class, com.aether.minions.config.JobBehaviorSpec.FisherBehavior.DEFAULT);
+        if (!fish.loot().isEmpty()) {
+            var rolled = com.aether.minions.runtime.OfflineCatchupService.rollWeightedFishLoot(job, fish, cycles);
+            if (!rolled.isEmpty()) return rolled;
+        }
+        return JobStrategy.super.rollOfflineCatchup(job, cycles);
+    }
+
+    @Override
+    public List<com.aether.registry.SchemaDescriptor.FieldDescriptor> behaviorFields() {
+        return List.of(
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.integer("water-search-x", false, 3, 1.0, 12.0),
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.integer("water-search-y", false, 2, 1.0, 8.0),
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.integer("water-search-z", false, 3, 1.0, 12.0),
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.number("luck-bonus-per-level", false, 1.0, 0.0, null),
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.bool("scale-with-tool", false, true)
+        );
+    }
+
+    @Override
     public void executeAsyncTick(
         MinionActor actor,
         JobSpec job,

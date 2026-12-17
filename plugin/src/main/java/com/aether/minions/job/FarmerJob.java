@@ -32,6 +32,37 @@ public final class FarmerJob implements JobStrategy {
     }
 
     @Override
+    public String defaultAnimationId() {
+        return "harvest";
+    }
+
+    @Override
+    public com.aether.minions.config.JobBehaviorSpec defaultBehavior() {
+        return com.aether.minions.config.JobBehaviorSpec.FarmerBehavior.DEFAULT;
+    }
+
+    @Override
+    public com.aether.minions.config.JobBehaviorSpec parseBehavior(@org.jetbrains.annotations.Nullable com.aether.config.view.ConfigSection sec) {
+        return sec == null || sec.isEmpty() ? defaultBehavior() : com.aether.minions.config.JobBehaviorSpec.parseFarmer(sec);
+    }
+
+    @Override
+    public @org.jetbrains.annotations.Nullable org.bukkit.Material offlineSampleMaterial(JobSpec job) {
+        return org.bukkit.Material.WHEAT;
+    }
+
+    @Override
+    public List<com.aether.registry.SchemaDescriptor.FieldDescriptor> behaviorFields() {
+        return List.of(
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.bool("harvest-tall-crops", false, true),
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.integer("tall-crop-max-height", false, 3, 1.0, 16.0),
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.bool("till-soil", false, true),
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.bool("replant-crops", false, true),
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.bool("hydrate-farmland", false, true)
+        );
+    }
+
+    @Override
     public void executeAsyncTick(
         MinionActor actor,
         JobSpec job,

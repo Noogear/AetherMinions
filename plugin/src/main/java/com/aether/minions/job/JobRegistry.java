@@ -1,19 +1,31 @@
 package com.aether.minions.job;
 
+import com.aether.registry.RegistrationHandle;
+import com.aether.registry.TypeRegistry;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.Objects;
 
 /**
- * Registry mapping configured job strategy IDs to stateless {@link JobStrategy} implementations.
+ * {@link TypeRegistry}-backed registry mapping configured job strategy IDs and aliases to
+ * self-describing {@link JobStrategy} implementations.
  */
 public final class JobRegistry {
 
-    private final ConcurrentHashMap<String, JobStrategy> strategies = new ConcurrentHashMap<>();
+    private static final JobRegistry DEFAULTS = new JobRegistry();
+
+    private final TypeRegistry<JobStrategy> strategies = new TypeRegistry<>();
 
     public JobRegistry() {
+        registerBuiltins();
+    }
+
+    public static JobRegistry defaults() {
+        return DEFAULTS;
+    }
+
+    private void registerBuiltins() {
         register(new MinerJob());
         register(new LumberjackJob());
         register(new FarmerJob());
@@ -27,23 +39,33 @@ public final class JobRegistry {
         register(new HealerJob());
     }
 
-    public void register(JobStrategy strategy) {
-        strategies.put(strategy.id().toLowerCase(Locale.ROOT), strategy);
+    public RegistrationHandle register(JobStrategy strategy) {
+        return register(strategy, "aetherminions", TypeRegistry.DEFAULT_PRIORITY);
+    }
+
+    public RegistrationHandle register(JobStrategy strategy, String owner, int priority) {
+        Objects.requireNonNull(strategy, "strategy");
+        return strategies.register(strategy.id(), strategy, owner, priority, strategy.aliases());
+    }
+
+    public int unregisterOwner(@Nullable String owner) {
+        return strategies.unregisterOwner(owner);
+    }
+
+    public TypeRegistry<JobStrategy> typeRegistry() {
+        return strategies;
     }
 
     public @Nullable JobStrategy find(@Nullable String strategyId) {
-        if (strategyId == null || strategyId.isBlank()) {
-            return null;
-        }
-        return strategies.get(strategyId.trim().toLowerCase(Locale.ROOT));
+        return strategies.find(strategyId).orElse(null);
     }
 
     public JobStrategy findOrDefault(@Nullable String strategyId) {
         JobStrategy found = find(strategyId);
-        return found != null ? found : strategies.get("miner");
+        return found != null ? found : strategies.find("miner").orElseThrow();
     }
 
     public Map<String, JobStrategy> all() {
-        return Map.copyOf(strategies);
+        return strategies.asMap();
     }
 }

@@ -33,6 +33,29 @@ public final class SpawnerJob implements JobStrategy {
     }
 
     @Override
+    public com.aether.minions.config.JobBehaviorSpec defaultBehavior() {
+        return com.aether.minions.config.JobBehaviorSpec.SpawnerBehavior.DEFAULT;
+    }
+
+    @Override
+    public com.aether.minions.config.JobBehaviorSpec parseBehavior(@org.jetbrains.annotations.Nullable com.aether.config.view.ConfigSection sec) {
+        return sec == null || sec.isEmpty() ? defaultBehavior() : com.aether.minions.config.JobBehaviorSpec.parseSpawner(sec);
+    }
+
+    @Override
+    public java.util.List<com.aether.registry.SchemaDescriptor.FieldDescriptor> behaviorFields() {
+        return java.util.List.of(
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.integer("max-nearby-mobs", false, 12, 1.0, 128.0),
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.integer("max-range", false, 6, 1.0, 16.0),
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.integer("spawn-count", false, 1, 1.0, 16.0),
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.bool("baby", false, false),
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.bool("no-ai", false, false),
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.bool("require-darkness", false, false),
+                com.aether.registry.SchemaDescriptor.FieldDescriptor.integer("max-light-level", false, 7, 0.0, 15.0)
+        );
+    }
+
+    @Override
     public boolean requiresAvailableStorage() {
         return false;
     }

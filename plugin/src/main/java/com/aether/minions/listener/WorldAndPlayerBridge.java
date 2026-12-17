@@ -19,6 +19,7 @@ import org.bukkit.GameMode;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.entity.Player;
+import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -160,7 +161,7 @@ public final class WorldAndPlayerBridge implements Listener {
         if (pendingMinionId == null) {
             return;
         }
-        if (event.isCancelled()) {
+        if (event.useInteractedBlock() == Event.Result.DENY) {
             // Either genuine protection (region, lock) or a false positive (inventory transition, shop GUI).
             // Refuse the binding either way, but say who blocked it so it stays diagnosable.
             if (runtime.protection().config().reportCulprit()) {
